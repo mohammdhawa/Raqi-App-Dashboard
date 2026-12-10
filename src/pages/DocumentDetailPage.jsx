@@ -527,10 +527,11 @@ function mapActionError(e) {
   return map[code] ?? extractErrorMessage(e, 'تعذّر تنفيذ الإجراء.')
 }
 
-function ApprovalCard({ docId, onDone }) {
+function ApprovalCard({ docId, stampMissing, onDone }) {
   const toast = useToast()
   const [note, setNote] = useState('')
   const [submitting, setSubmitting] = useState(null)
+  const blockedStyle = stampMissing ? { opacity: 0.45, cursor: 'not-allowed' } : {}
 
   async function act(action) {
     setSubmitting(action)
@@ -567,17 +568,27 @@ function ApprovalCard({ docId, onDone }) {
             }}
           />
         </div>
+        {stampMissing && (
+          <div style={{
+            display: 'flex', gap: 9, alignItems: 'flex-start', marginBottom: 12,
+            padding: '10px 12px', borderRadius: 4, background: 'var(--c-rejected-bg)',
+            fontSize: 12.5, color: 'var(--c-rejected)', lineHeight: 1.7,
+          }}>
+            <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 3 }} />
+            لا يمكنك اعتماد أو رفض المستندات لأن قسمك بلا ختم. يرجى التواصل مع مدير النظام لرفع ختم القسم.
+          </div>
+        )}
         <div style={{ display: 'flex', gap: 10 }}>
           <Button
-            variant="primary" style={{ flex: 1, background: 'var(--c-approved)' }}
-            disabled={!!submitting} onClick={() => act('approve')}
+            variant="primary" style={{ flex: 1, background: 'var(--c-approved)', ...blockedStyle }}
+            disabled={!!submitting || stampMissing} onClick={() => act('approve')}
           >
             {submitting === 'approve' ? '...' : 'موافقة'}
             <CheckCircle2 size={15} />
           </Button>
           <Button
-            variant="danger" style={{ flex: 1 }}
-            disabled={!!submitting} onClick={() => act('reject')}
+            variant="danger" style={{ flex: 1, ...blockedStyle }}
+            disabled={!!submitting || stampMissing} onClick={() => act('reject')}
           >
             {submitting === 'reject' ? '...' : 'رفض'}
             <XCircle size={15} />
@@ -715,7 +726,7 @@ export default function DocumentDetailPage() {
     )
   }
 
-  const { document, file_mime, next_pending_users } = data
+  const { document, file_mime, next_pending_users, stamp_missing } = data
   const { isMyTurn } = getApprovalContext(document, user?.id)
   const hasDecisions = (document.workflows ?? []).some(w => w.signed_at)
 
@@ -737,6 +748,7 @@ export default function DocumentDetailPage() {
           {isMyTurn && (
             <ApprovalCard
               docId={document.id}
+              stampMissing={Boolean(stamp_missing)}
               onDone={({ document: updated, next_pending_users: npu }) => {
                 setData(prev => ({ ...prev, document: updated, next_pending_users: npu ?? prev.next_pending_users }))
               }}

@@ -9,7 +9,7 @@ import {
 import Button from '../components/ui/Button'
 import { emitSectionsChanged } from '../utils/dataEvents'
 import { movedUsersMessage } from '../utils/adminForms'
-import { fetchSectionStampUrl } from '../components/documents/shared'
+import { fetchSectionStampUrl, extractErrorMessage } from '../components/documents/shared'
 
 // ── Primitive components ──────────────────────────────────────────────────────
 
@@ -135,9 +135,25 @@ function useStampImage(section) {
 
 // ── Stamp preview modal ───────────────────────────────────────────────────────
 
-function StampPreviewModal({ section, onClose, onReplace }) {
+function StampPreviewModal({ section, onClose, onReplace, onDeleted }) {
   const hasStamp = Boolean(section.stamp)
   const stamp = useStampImage(section)
+  const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting]     = useState(false)
+  const [error, setError]           = useState('')
+
+  const handleDelete = async () => {
+    if (deleting) return
+    setDeleting(true)
+    setError('')
+    try {
+      await api.delete(`/admin/sections/${section.id}/stamp`)
+      onDeleted()
+    } catch (e) {
+      setError(extractErrorMessage(e, 'تعذّر حذف الختم. يرجى المحاولة مرة أخرى.'))
+      setDeleting(false)
+    }
+  }
 
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape') onClose() }
@@ -216,11 +232,42 @@ function StampPreviewModal({ section, onClose, onReplace }) {
         </div>
 
         {/* Footer */}
-        <div style={{ padding: '14px 20px', borderTop: '1px solid var(--c-border)' }}>
-          <Button variant="primary" style={{ width: '100%', height: 42 }} onClick={onReplace}>
-            {hasStamp ? 'استبدال الختم' : 'رفع ختم'}
-          </Button>
-        </div>
+        {confirming ? (
+          <div style={{ padding: '14px 20px', borderTop: '1px solid var(--c-border)' }}>
+            <div style={{
+              display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 14,
+              fontSize: 12.5, color: 'var(--c-text-2)', lineHeight: 1.8,
+            }}>
+              <AlertTriangle size={16} style={{ color: 'var(--c-rejected)', flexShrink: 0, marginTop: 3 }} />
+              <span>
+                سيُحذف الختم نهائياً، و<strong>لن يتمكن موظفو هذا القسم من اعتماد المستندات أو رفضها</strong> حتى
+                يُرفع ختم جديد. كما سيختفي الختم من قرارات القسم السابقة على المستندات التي لم يكتمل اعتمادها بعد.
+              </span>
+            </div>
+            {error && (
+              <p style={{ margin: '0 0 12px', fontSize: 12.5, fontWeight: 600, color: 'var(--c-rejected)' }}>{error}</p>
+            )}
+            <div style={{ display: 'flex', gap: 10 }}>
+              <Button variant="danger" style={{ flex: 1, height: 42 }} disabled={deleting} onClick={handleDelete}>
+                {deleting ? '...' : 'تأكيد الحذف'}
+              </Button>
+              <Button variant="ghost" style={{ flex: 1, height: 42 }} disabled={deleting} onClick={() => setConfirming(false)}>
+                إلغاء
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div style={{ padding: '14px 20px', borderTop: '1px solid var(--c-border)', display: 'flex', gap: 10 }}>
+            <Button variant="primary" style={{ flex: 1, height: 42 }} onClick={onReplace}>
+              {hasStamp ? 'استبدال الختم' : 'رفع ختم'}
+            </Button>
+            {hasStamp && (
+              <Button variant="danger" style={{ flex: 1, height: 42 }} onClick={() => setConfirming(true)}>
+                حذف الختم
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -295,7 +342,7 @@ function StampUpload({ file, existing, onChange }) {
               : 'تعذّر تحميل صورة الختم الحالي، ويمكنك رفع صورة بديلة.'}
         </p>
       )}
-      {/* Only undoes the new pick: the API has no way to clear a saved stamp. */}
+      {/* Only undoes the new pick. Deleting the saved stamp is in the preview modal. */}
       {file && (
         <button
           type="button"
@@ -841,6 +888,12 @@ export default function SectionsPage() {
     emitSectionsChanged({ movedUsers: 0 })
   }
 
+  const handleStampDeleted = () => {
+    toast.success('تم حذف الختم بنجاح')
+    setPreview(null)
+    fetchSections(page)
+  }
+
   const handleRowEdit = section => setDrawer({ mode: 'edit', section })
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -1031,6 +1084,7 @@ export default function SectionsPage() {
           section={previewTarget}
           onClose={() => setPreview(null)}
           onReplace={() => { handleRowEdit(previewTarget); setPreview(null) }}
+          onDeleted={handleStampDeleted}
         />
       )}
     </div>
