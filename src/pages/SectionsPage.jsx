@@ -9,6 +9,7 @@ import {
 import Button from '../components/ui/Button'
 import { emitSectionsChanged } from '../utils/dataEvents'
 import { movedUsersMessage } from '../utils/adminForms'
+import { fetchSectionStampUrl } from '../components/documents/shared'
 
 // ── Primitive components ──────────────────────────────────────────────────────
 
@@ -92,10 +93,51 @@ function SelectInput({ placeholder, value, onChange, options, disabled }) {
   )
 }
 
+// ── Stamp image ───────────────────────────────────────────────────────────────
+
+/**
+ * Loads a section's current stamp. `section.stamp` is a storage path, not an
+ * address an <img> can load, so it only tells us whether there is a stamp (and,
+ * since every upload gets a new path, when it changed). The image itself comes
+ * from the authorized API route.
+ */
+function useStampImage(section) {
+  const id   = section?.id
+  const path = section?.stamp ?? null
+  const [result, setResult] = useState(null)
+
+  useEffect(() => {
+    if (!path) return undefined
+    let active = true
+    let objectUrl = null
+
+    fetchSectionStampUrl(id)
+      .then(url => {
+        if (!active) { URL.revokeObjectURL(url); return }
+        objectUrl = url
+        setResult({ path, url })
+      })
+      .catch(() => { if (active) setResult({ path, failed: true }) })
+
+    return () => {
+      active = false
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [id, path])
+
+  const current = path && result?.path === path ? result : null
+  return {
+    url:     current?.url ?? null,
+    loading: Boolean(path) && !current,
+    failed:  Boolean(current?.failed),
+  }
+}
+
 // ── Stamp preview modal ───────────────────────────────────────────────────────
 
-function StampPreviewModal({ section, onClose }) {
+function StampPreviewModal({ section, onClose, onReplace }) {
   const hasStamp = Boolean(section.stamp)
+  const stamp = useStampImage(section)
 
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape') onClose() }
@@ -151,27 +193,33 @@ function StampPreviewModal({ section, onClose }) {
           padding: 28, display: 'flex', alignItems: 'center', justifyContent: 'center',
           background: 'var(--c-surface)', minHeight: 220,
         }}>
-          {hasStamp ? (
-            <div style={{
-              width: 160, height: 160, borderRadius: '50%',
-              border: '1.5px dashed var(--c-accent)',
-              overflow: 'hidden',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: 'rgba(255,255,255,0.85)',
-            }}>
-              <img
-                src={section.stamp} alt={section.name}
-                style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-              />
-            </div>
+          {stamp.url ? (
+            <img
+              src={stamp.url} alt={`ختم ${section.name}`}
+              style={{
+                width: 240, height: 240, objectFit: 'contain', padding: 12,
+                background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8,
+              }}
+            />
+          ) : stamp.loading ? (
+            <p style={{ margin: 0, fontSize: 12.5, fontWeight: 600, color: 'var(--c-text-2)' }}>
+              جارٍ تحميل الختم...
+            </p>
           ) : (
             <div style={{ textAlign: 'center' }}>
               <ImageOff size={26} style={{ color: 'var(--c-text-3)', marginBottom: 8 }} />
               <p style={{ margin: 0, fontSize: 12.5, fontWeight: 600, color: 'var(--c-text-2)' }}>
-                لم يتم رفع ختم لهذا القسم بعد
+                {stamp.failed ? 'تعذّر تحميل صورة الختم' : 'لم يتم رفع ختم لهذا القسم بعد'}
               </p>
             </div>
           )}
+        </div>
+
+        {/* Footer */}
+        <div style={{ padding: '14px 20px', borderTop: '1px solid var(--c-border)' }}>
+          <Button variant="primary" style={{ width: '100%', height: 42 }} onClick={onReplace}>
+            {hasStamp ? 'استبدال الختم' : 'رفع ختم'}
+          </Button>
         </div>
       </div>
     </div>
@@ -180,10 +228,10 @@ function StampPreviewModal({ section, onClose }) {
 
 // ── Stamp upload zone ─────────────────────────────────────────────────────────
 
-function StampUpload({ file, existingUrl, onChange }) {
+function StampUpload({ file, existing, onChange }) {
   const inputRef = useRef()
   const [dragOver, setDragOver] = useState(false)
-  const preview = file ? URL.createObjectURL(file) : existingUrl ?? null
+  const preview = file ? URL.createObjectURL(file) : existing.url
 
   const handleDrop = e => {
     e.preventDefault()
@@ -240,17 +288,29 @@ function StampUpload({ file, existingUrl, onChange }) {
         style={{ display: 'none' }}
         onChange={e => { const f = e.target.files?.[0]; if (f) onChange(f) }}
       />
-      {preview && (
+      {!file && (existing.url || existing.loading || existing.failed) && (
+        <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--c-text-3)' }}>
+          {existing.url ? 'هذا هو الختم الحالي — انقر عليه أو أفلت صورة جديدة لاستبداله.'
+            : existing.loading ? 'جارٍ تحميل الختم الحالي...'
+              : 'تعذّر تحميل صورة الختم الحالي، ويمكنك رفع صورة بديلة.'}
+        </p>
+      )}
+      {/* Only undoes the new pick: the API has no way to clear a saved stamp. */}
+      {file && (
         <button
           type="button"
-          onClick={e => { e.stopPropagation(); onChange(null) }}
+          onClick={() => {
+            // Otherwise picking the same file again would not fire onChange.
+            if (inputRef.current) inputRef.current.value = ''
+            onChange(null)
+          }}
           style={{
             marginTop: 6, border: 0, background: 'transparent',
             fontSize: 12, color: 'var(--c-text-3)', cursor: 'pointer',
             fontFamily: 'var(--font-sans)',
           }}
         >
-          × إزالة الصورة
+          × إلغاء الصورة المختارة
         </button>
       )}
     </div>
@@ -270,6 +330,7 @@ function SectionDrawer({ mode, section, departments, onClose, onSave }) {
   })
   const [saving, setSaving] = useState(false)
   const [error, setError]   = useState('')
+  const currentStamp = useStampImage(section)
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
@@ -401,7 +462,7 @@ function SectionDrawer({ mode, section, departments, onClose, onSave }) {
 
           <StampUpload
             file={form.stamp instanceof File ? form.stamp : null}
-            existingUrl={isEdit ? (section?.stamp ?? null) : null}
+            existing={currentStamp}
             onChange={f => set('stamp', f)}
           />
         </div>
@@ -969,6 +1030,7 @@ export default function SectionsPage() {
         <StampPreviewModal
           section={previewTarget}
           onClose={() => setPreview(null)}
+          onReplace={() => { handleRowEdit(previewTarget); setPreview(null) }}
         />
       )}
     </div>
