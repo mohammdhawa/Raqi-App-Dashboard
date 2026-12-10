@@ -36,6 +36,11 @@ export function fetchAttachmentFileUrl(documentId, attachmentId) {
   return fetchFileBlobUrl(`/documents/${documentId}/attachments/${attachmentId}/file`)
 }
 
+/** Object URL for a section's official stamp image. */
+export function fetchSectionStampUrl(sectionId) {
+  return fetchFileBlobUrl(`/admin/sections/${sectionId}/stamp`)
+}
+
 /** Fetches a document's stamped PDF and opens it in a new tab. */
 export async function openStampedPdf(documentId) {
   const url = await fetchFileBlobUrl(`/documents/${documentId}/stamped-pdf`)
