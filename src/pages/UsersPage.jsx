@@ -6,6 +6,7 @@ import {
   Users, Settings, Shield, Search, Pencil, Trash2,
   X, User, Mail, Lock, Eye, EyeOff, Star, AlertCircle, Crown,
   UserPlus, KeyRound, Copy, Check, Clock, Building2, WandSparkles, LoaderCircle,
+  RotateCcw, UserX,
 } from 'lucide-react'
 import Button from '../components/ui/Button'
 import { onSectionsChanged } from '../utils/dataEvents'
@@ -828,7 +829,7 @@ function DeleteModal({ user, onClose, onConfirm }) {
             حذف المستخدم
           </h3>
           <p style={{ margin: '0 auto', maxWidth: 340, fontSize: 13, color: 'var(--c-text-2)', lineHeight: 1.7 }}>
-            هل أنت متأكد من حذف <strong>{user.name}</strong>؟ لا يمكن التراجع عن هذا الإجراء.
+            هل أنت متأكد من حذف <strong>{user.name}</strong>؟ يمكنك استعادته لاحقاً من قائمة «المحذوفون».
           </p>
           {error && (
             <div style={{
@@ -894,6 +895,10 @@ export default function UsersPage() {
   const [roleCounts, setRoleCounts] = useState({})
   const [drawer, setDrawer]         = useState(null) // { mode: 'create'|'edit', user? }
   const [deleteTarget, setDelete]   = useState(null)
+  // Deleting is a soft delete; this switches the table to the deleted
+  // accounts (GET /admin/users?trashed=only) so they can be restored.
+  const [showDeleted, setShowDeleted] = useState(false)
+  const [restoringId, setRestoringId] = useState(null)
 
   // ── API ──────────────────────────────────────────────────────────────────────
   const fetchUsers = useCallback(async (targetPage = page) => {
@@ -906,6 +911,7 @@ export default function UsersPage() {
       const role = roleFilter || TAB_ROLES[tab]
       if (role)       params.role          = role
       if (deptFilter) params.department_id = deptFilter
+      if (showDeleted) params.trashed      = 'only'
       const res = await api.get('/admin/users', { params })
       const pagination = res.data.users
       setUsers(pagination.data ?? [])
@@ -918,7 +924,7 @@ export default function UsersPage() {
     } finally {
       setLoading(false)
     }
-  }, [search, roleFilter, deptFilter, tab, page])
+  }, [search, roleFilter, deptFilter, tab, page, showDeleted])
 
   const fetchDepts = useCallback(async () => {
     try {
@@ -932,7 +938,7 @@ export default function UsersPage() {
     setPage(1)
     fetchUsers(1)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, roleFilter, deptFilter, tab])
+  }, [search, roleFilter, deptFilter, tab, showDeleted])
 
   // Fetch when page changes (without resetting)
   useEffect(() => { fetchUsers(page) }, [page]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -1001,6 +1007,21 @@ export default function UsersPage() {
 
   const handleDeleted = () => { toast.success('تم حذف المستخدم بنجاح'); setDelete(null); fetchUsers(page) }
 
+  // Restoring is undone by deleting again, so it needs no confirmation step.
+  const handleRestore = async (u) => {
+    if (restoringId) return
+    setRestoringId(u.id)
+    try {
+      await api.post(`/admin/users/${u.id}/restore`)
+      toast.success(`تمت استعادة ${u.name}. سيحتاج إلى تسجيل الدخول من جديد.`)
+      fetchUsers(page)
+    } catch (e) {
+      toast.error(e.response?.data?.message ?? 'تعذّرت استعادة المستخدم.')
+    } finally {
+      setRestoringId(null)
+    }
+  }
+
   // ── Render ───────────────────────────────────────────────────────────────────
   return (
     <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 1180, margin: '0 auto' }}>
@@ -1054,7 +1075,9 @@ export default function UsersPage() {
           {/* Title + count */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
             <Users size={17} style={{ color: 'var(--c-primary)' }} />
-            <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--c-text)' }}>قائمة المستخدمين</span>
+            <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--c-text)' }}>
+              {showDeleted ? 'المستخدمون المحذوفون' : 'قائمة المستخدمين'}
+            </span>
             <span style={{
               fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)',
               background: 'var(--c-surface-2)', borderRadius: 2, padding: '2px 9px',
@@ -1091,6 +1114,25 @@ export default function UsersPage() {
               </button>
             ))}
           </div>
+
+          {/* Deleted accounts */}
+          <button
+            onClick={() => setShowDeleted(v => !v)}
+            aria-pressed={showDeleted}
+            title={showDeleted ? 'العودة إلى المستخدمين الحاليين' : 'عرض المستخدمين المحذوفين لاستعادتهم'}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 6,
+              height: 38, padding: '0 12px', borderRadius: 4,
+              border: showDeleted ? '1px solid var(--c-rejected)' : '1px solid var(--c-border)',
+              background: showDeleted ? 'var(--c-rejected-bg)' : '#fff',
+              color: showDeleted ? 'var(--c-rejected)' : 'var(--c-text-2)',
+              fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700,
+              cursor: 'pointer', transition: 'all .14s',
+            }}
+          >
+            <UserX size={14} />
+            المحذوفون
+          </button>
 
           <div style={{ flex: 1 }} />
 
@@ -1174,6 +1216,9 @@ export default function UsersPage() {
                     isSelf={u.id === authUser?.id}
                     onEdit={() => setDrawer({ mode: 'edit', user: u })}
                     onDelete={() => setDelete(u)}
+                    deleted={showDeleted}
+                    restoring={restoringId === u.id}
+                    onRestore={() => handleRestore(u)}
                   />
                 ))
               }
@@ -1185,7 +1230,9 @@ export default function UsersPage() {
         {!loading && users.length === 0 && (
           <div className="site-grid-light" style={{ padding: '48px 20px', textAlign: 'center' }}>
             <Users size={32} style={{ color: 'var(--c-text-3)', marginBottom: 12 }} />
-            <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 14, fontWeight: 600 }}>لا توجد نتائج</p>
+            <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 14, fontWeight: 600 }}>
+              {showDeleted ? 'لا يوجد مستخدمون محذوفون' : 'لا توجد نتائج'}
+            </p>
           </div>
         )}
 
@@ -1229,7 +1276,7 @@ export default function UsersPage() {
 }
 
 // ── UserRow (separated to avoid hook-in-loop) ─────────────────────────────────
-function UserRow({ user: u, last, isSelf, onEdit, onDelete }) {
+function UserRow({ user: u, last, isSelf, onEdit, onDelete, deleted, restoring, onRestore }) {
   const [hov, setHov] = useState(false)
   return (
     <tr
@@ -1265,6 +1312,17 @@ function UserRow({ user: u, last, isSelf, onEdit, onDelete }) {
         <LiveDot on={u.attendance_check} />
       </td>
       <td style={{ padding: '12px 16px' }}>
+        {deleted ? (
+          <RowBtn
+            disabled={restoring}
+            onClick={restoring ? undefined : onRestore}
+            title="استعادة المستخدم"
+          >
+            {restoring
+              ? <LoaderCircle size={14} style={{ animation: 'spin 0.9s linear infinite' }} />
+              : <RotateCcw size={14} />}
+          </RowBtn>
+        ) : (
         <div style={{ display: 'inline-flex', gap: 6 }}>
           <RowBtn onClick={onEdit} title="تعديل المستخدم"><Pencil size={14} /></RowBtn>
           {/* The API refuses self-deletion with a 422; don't offer the action. */}
@@ -1276,6 +1334,7 @@ function UserRow({ user: u, last, isSelf, onEdit, onDelete }) {
             <Trash2 size={14} />
           </RowBtn>
         </div>
+        )}
       </td>
     </tr>
   )
