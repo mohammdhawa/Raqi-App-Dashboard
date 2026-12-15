@@ -20,9 +20,12 @@ import { CSS } from '@dnd-kit/utilities'
 import { Search, X, GripVertical, Check, UserCheck, ChevronLeft } from 'lucide-react'
 import InitialsAvatar from './InitialsAvatar'
 
-// Second line of a roster row / chip: where the person sits, falling back to
-// their email when the payload carries no department.
+// Second line of a roster row / chip: why they cannot be picked, else the unit
+// they manage, else where the person sits, falling back to their email when
+// the payload carries no department.
 function metaLine(manager) {
+  if (manager?.unavailable) return manager.unavailable
+  if (manager?.managed_unit) return `${manager.managed_unit.label}: ${manager.managed_unit.name}`
   const place = [manager?.department?.name, manager?.section?.name].filter(Boolean).join(' · ')
   return place || manager?.email || ''
 }
@@ -316,7 +319,7 @@ export default function ApproverPickerBase({
           return (
             <ManagerRow
               key={m.id} manager={m} selected={selected}
-              disabled={!selected && atMax} badge={badge} onToggle={toggle}
+              disabled={!selected && (atMax || Boolean(m.unavailable))} badge={badge} onToggle={toggle}
             />
           )
         })}

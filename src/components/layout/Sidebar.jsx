@@ -6,7 +6,7 @@ import {
   LayoutDashboard, Inbox, Send, Plus,
   Users, Building2, Layers, LayoutTemplate, History,
   Settings, LogOut, Files, Fingerprint, CalendarCheck, ClipboardList, CalendarRange, WalletCards,
-  Megaphone, Tags,
+  Megaphone, Tags, Network,
 } from 'lucide-react'
 
 // Grouped by what the person is doing rather than by who may do it: every
@@ -50,6 +50,7 @@ const NAV = [
     label: 'المؤسسة',
     items: [
       { label: 'الأشخاص والصلاحيات', icon: Users,     path: '/admin/users',       roles: ['admin'] },
+      { label: 'الهيكل التنظيمي',    icon: Network,   path: '/admin/org-structure', roles: ['admin'] },
       { label: 'الإدارات',           icon: Building2, path: '/admin/departments', roles: ['admin'] },
       { label: 'الأقسام',            icon: Layers,    path: '/admin/sections',    roles: ['admin'] },
     ],

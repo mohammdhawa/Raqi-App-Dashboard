@@ -41,6 +41,33 @@ export function fetchSectionStampUrl(sectionId) {
   return fetchFileBlobUrl(`/admin/sections/${sectionId}/stamp`)
 }
 
+// ── Organizational units: General Manager → Department → Section → Office ────
+
+export const UNIT_TYPES = ['general_management', 'department', 'section', 'office']
+
+export const UNIT_LABELS = {
+  general_management: 'الإدارة العامة',
+  department:         'الإدارة',
+  section:            'القسم',
+  office:             'المكتب',
+}
+
+/** The admin API path of one unit (the general management has no id). */
+export function unitPath(type, id) {
+  switch (type) {
+    case 'general_management': return '/admin/general-management'
+    case 'department':         return `/admin/departments/${id}`
+    case 'section':            return `/admin/sections/${id}`
+    case 'office':             return `/admin/offices/${id}`
+    default: throw new Error(`Unknown unit type ${type}`)
+  }
+}
+
+/** Object URL for any unit's official stamp, through the authorizing route. */
+export function fetchUnitStampUrl(type, id) {
+  return fetchFileBlobUrl(`${unitPath(type, id)}/stamp`)
+}
+
 /** Fetches a document's stamped PDF and opens it in a new tab. */
 export async function openStampedPdf(documentId) {
   const url = await fetchFileBlobUrl(`/documents/${documentId}/stamped-pdf`)

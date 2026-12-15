@@ -13,6 +13,7 @@ const DocumentsPage = lazyPage(() => import('./pages/DocumentsPage'))
 const UsersPage = lazyPage(() => import('./pages/UsersPage'))
 const DepartmentsPage = lazyPage(() => import('./pages/DepartmentsPage'))
 const SectionsPage = lazyPage(() => import('./pages/SectionsPage'))
+const OrgStructurePage = lazyPage(() => import('./pages/OrgStructurePage'))
 const TemplatesPage = lazyPage(() => import('./pages/TemplatesPage'))
 const TemplateBuilderPage = lazyPage(() => import('./pages/TemplateBuilderPage'))
 const AttendancePage = lazyPage(() => import('./pages/AttendancePage'))
@@ -66,6 +67,7 @@ export default function App() {
                   <Route path="/admin/users" element={<UsersPage />} />
                   <Route path="/admin/departments" element={<DepartmentsPage />} />
                   <Route path="/admin/sections" element={<SectionsPage />} />
+                  <Route path="/admin/org-structure" element={<OrgStructurePage />} />
                   <Route path="/admin/templates" element={<TemplatesPage />} />
                   <Route path="/admin/templates/new" element={<TemplateBuilderPage />} />
                   <Route path="/admin/templates/:id/edit" element={<TemplateBuilderPage />} />
