@@ -24,6 +24,7 @@ const PAGE_META = {
   '/admin/leave-balances': { name: 'أرصدة الإجازات', section: 'الإدارة' },
   '/admin/departments': { name: 'الإدارات',           section: 'الإدارة' },
   '/admin/sections':    { name: 'الأقسام',            section: 'الإدارة' },
+  '/admin/org-structure': { name: 'الهيكل التنظيمي', section: 'الإدارة' },
   '/admin/templates':   { name: 'قوالب المستندات',    section: 'الإدارة' },
   '/admin/broadcast':   { name: 'إشعار عام',          section: 'الإدارة' },
   '/admin/audit':       { name: 'سجل التدقيق',        section: 'الإدارة' },
@@ -34,6 +35,7 @@ const ACTION_LABELS = {
   '/admin/users':       '+ مستخدم جديد',
   '/admin/departments': '+ إدارة جديدة',
   '/admin/sections':    '+ قسم جديد',
+  '/admin/org-structure': '+ إدارة جديدة',
   '/admin/templates':   '+ قالب جديد',
 }
 

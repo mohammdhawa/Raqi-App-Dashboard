@@ -21,6 +21,7 @@ export function buildUserCreatePayload(form) {
     team_attendance_access: form.team_attendance_access,
     department_id:        idOrNull(form.department_id),
     section_id:            idOrNull(form.section_id),
+    office_id:             idOrNull(form.office_id),
     password:              form.password,
     password_confirmation: form.password_confirmation,
   }
@@ -72,6 +73,16 @@ export function buildUserUpdatePayload(initial, form) {
     payload.section_id    = departmentId === null ? null : sectionId
   } else if (sectionId !== idOrNull(initial.section_id)) {
     payload.section_id = sectionId
+  }
+
+  // The office sits under the section, so it travels with it the same way:
+  // the endpoint refuses a section change that doesn't say what the office
+  // becomes.
+  const officeId = idOrNull(form.office_id)
+  if ('section_id' in payload) {
+    payload.office_id = payload.section_id === null ? null : officeId
+  } else if (officeId !== idOrNull(initial.office_id)) {
+    payload.office_id = officeId
   }
 
   return payload

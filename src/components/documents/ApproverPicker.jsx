@@ -31,7 +31,12 @@ export default function ApproverPicker({ value, onChange, workflowMode, refreshK
           if (!active) return
           const raw = res.data.managers ?? res.data.data ?? []
           const list = Array.isArray(raw) ? raw : (raw.data ?? [])
-          setManagers(list.filter(m => m.role !== 'chief'))
+          // Only a unit's designated manager may decide (and stamp) — the
+          // server refuses anyone else, so they are listed but not pickable.
+          setManagers(list
+            .filter(m => m.role !== 'chief')
+            .map(m => (m.managed_unit ? m : { ...m, unavailable: 'ليس مديراً معتمداً لأي وحدة تنظيمية' }))
+            .sort((a, b) => Number(Boolean(a.unavailable)) - Number(Boolean(b.unavailable))))
         })
         .catch(() => { if (active) setManagers([]) })
         .finally(() => { if (active) setLoading(false) })

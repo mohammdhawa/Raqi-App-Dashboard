@@ -523,14 +523,63 @@ function mapActionError(e) {
     document_already_finalized: 'تم اتخاذ قرار نهائي بشأن هذا المستند بالفعل.',
     no_pending_action: 'لا يوجد إجراء معلّق بانتظارك على هذا المستند.',
     forbidden: 'ليس لديك صلاحية لتنفيذ هذا الإجراء.',
+    not_unit_manager: e?.response?.data?.message,
+    unit_stamp_missing: e?.response?.data?.message,
   }
   return map[code] ?? extractErrorMessage(e, 'تعذّر تنفيذ الإجراء.')
 }
 
-function ApprovalCard({ docId, stampMissing, onDone }) {
+// Why this approver cannot decide, from GET /documents/{id}'s stamp_status.
+// The server enforces the same rule on approve/reject; this only explains it
+// up front. A unit never borrows a parent's stamp.
+function stampBlockMessage(stampStatus, stampMissing) {
+  const state = stampStatus?.state ?? (stampMissing ? 'unit_stamp_missing' : 'ok')
+  if (state === 'ok') return null
+  const unit = stampStatus?.unit
+  if (state === 'not_unit_manager') {
+    return 'لا يمكنك الاعتماد أو الرفض لأنك لست المدير المعتمد لأي وحدة تنظيمية، ولا يُستخدم ختم وحدة أخرى بدلاً من ختم وحدتك.'
+  }
+  return unit
+    ? `لم يتم إعداد ختم رسمي لـ${unit.label} «${unit.name}» التي تديرها، لذلك لا يمكنك الاعتماد أو الرفض حتى تضيف إدارة النظام ختمها.`
+    : 'لم يتم إعداد ختم رسمي لوحدتك التنظيمية، لذلك لا يمكنك الاعتماد أو الرفض حتى تضيف إدارة النظام ختمها.'
+}
+
+function StampRequestButton() {
+  const toast = useToast()
+  const [state, setState] = useState('idle') // idle | sending | sent
+  async function send() {
+    setState('sending')
+    try {
+      const res = await api.post('/me/stamp-request')
+      toast.success(res.data?.message ?? 'تم إرسال طلبك إلى إدارة النظام.')
+      setState('sent')
+    } catch (e) {
+      toast.error(e?.response?.status === 429
+        ? 'أرسلت طلبات كثيرة. حاول لاحقاً.'
+        : extractErrorMessage(e, 'تعذّر إرسال الطلب.'))
+      setState('idle')
+    }
+  }
+  return (
+    <button
+      type="button" onClick={send} disabled={state !== 'idle'}
+      style={{
+        marginTop: 8, padding: '6px 12px', borderRadius: 4, fontSize: 12, fontWeight: 700,
+        border: '1px solid var(--c-rejected)', background: '#fff', color: 'var(--c-rejected)',
+        cursor: state === 'idle' ? 'pointer' : 'default', fontFamily: 'var(--font-sans)',
+      }}
+    >
+      {state === 'sent' ? 'تم إرسال الطلب' : state === 'sending' ? '...' : 'التواصل مع إدارة النظام لطلب إضافة الختم'}
+    </button>
+  )
+}
+
+function ApprovalCard({ docId, stampStatus, stampMissing: legacyStampMissing, onDone }) {
   const toast = useToast()
   const [note, setNote] = useState('')
   const [submitting, setSubmitting] = useState(null)
+  const blockMessage = stampBlockMessage(stampStatus, legacyStampMissing)
+  const stampMissing = Boolean(blockMessage)
   const blockedStyle = stampMissing ? { opacity: 0.45, cursor: 'not-allowed' } : {}
 
   async function act(action) {
@@ -575,7 +624,10 @@ function ApprovalCard({ docId, stampMissing, onDone }) {
             fontSize: 12.5, color: 'var(--c-rejected)', lineHeight: 1.7,
           }}>
             <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 3 }} />
-            لا يمكنك اعتماد أو رفض المستندات لأن قسمك بلا ختم. يرجى التواصل مع مدير النظام لرفع ختم القسم.
+            <div>
+              {blockMessage}
+              <div><StampRequestButton /></div>
+            </div>
           </div>
         )}
         <div style={{ display: 'flex', gap: 10 }}>
@@ -726,7 +778,7 @@ export default function DocumentDetailPage() {
     )
   }
 
-  const { document, file_mime, next_pending_users, stamp_missing } = data
+  const { document, file_mime, next_pending_users, stamp_missing, stamp_status } = data
   const { isMyTurn } = getApprovalContext(document, user?.id)
   const hasDecisions = (document.workflows ?? []).some(w => w.signed_at)
 
@@ -748,6 +800,7 @@ export default function DocumentDetailPage() {
           {isMyTurn && (
             <ApprovalCard
               docId={document.id}
+              stampStatus={stamp_status}
               stampMissing={Boolean(stamp_missing)}
               onDone={({ document: updated, next_pending_users: npu }) => {
                 setData(prev => ({ ...prev, document: updated, next_pending_users: npu ?? prev.next_pending_users }))

@@ -6,8 +6,9 @@ import {
   Users, Settings, Shield, Search, Pencil, Trash2,
   X, User, Mail, Lock, Eye, EyeOff, Star, AlertCircle, Crown,
   UserPlus, KeyRound, Copy, Check, Clock, Building2, WandSparkles, LoaderCircle,
-  RotateCcw, UserX,
+  RotateCcw, UserX, ShieldCheck,
 } from 'lucide-react'
+import UserPermissionsDrawer from '../components/users/UserPermissionsDrawer'
 import Button from '../components/ui/Button'
 import { onSectionsChanged } from '../utils/dataEvents'
 import {
@@ -20,7 +21,7 @@ import {
 // The role tabs, as the `role` filter GET /admin/users understands.
 const TAB_ROLES = { all: '', manager: 'admin,manager,chief', employee: 'employee' }
 
-const PERMISSION_KEYS = ['role', 'attendance_check', 'can_view_attendance', 'team_attendance_access', 'department_id', 'section_id']
+const PERMISSION_KEYS = ['role', 'attendance_check', 'can_view_attendance', 'team_attendance_access', 'department_id', 'section_id', 'office_id']
 
 // ── Primitive components ──────────────────────────────────────────────────────
 
@@ -325,6 +326,7 @@ function buildInitialForm(mode, user) {
       role: user.role ?? 'employee',
       department_id: user.department?.id ?? user.department_id ?? '',
       section_id: user.section?.id ?? user.section_id ?? '',
+      office_id: user.office?.id ?? user.office_id ?? '',
       attendance_check: Boolean(user.attendance_check),
       can_view_attendance: Boolean(user.can_view_attendance),
       // On unless the server says otherwise — the column defaults to true.
@@ -333,21 +335,21 @@ function buildInitialForm(mode, user) {
   }
   return {
     name: '', email: '', password: '', password_confirmation: '',
-    role: 'employee', department_id: '', section_id: '',
+    role: 'employee', department_id: '', section_id: '', office_id: '',
     attendance_check: false, can_view_attendance: false, team_attendance_access: true,
   }
 }
 
 // The fields that render their own error line; anything else the server
 // rejects is shown in the footer.
-const INLINE_ERROR_KEYS = ['name', 'email', 'password', 'password_confirmation', 'department_id', 'section_id']
+const INLINE_ERROR_KEYS = ['name', 'email', 'password', 'password_confirmation', 'department_id', 'section_id', 'office_id']
 
 function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
   const isEdit = mode === 'edit'
   const titleId = useId()
   const ids = {
     name: useId(), email: useId(), password: useId(), password_confirmation: useId(),
-    department_id: useId(), section_id: useId(),
+    department_id: useId(), section_id: useId(), office_id: useId(),
   }
 
   // Frozen snapshot of what the server currently holds — the PATCH diff is
@@ -356,6 +358,7 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
   const [form, setForm] = useState(initial)
 
   const [sections, setSections]   = useState([])
+  const [offices, setOffices]     = useState([])
   // Editing leaves the password alone unless the admin opens it on purpose.
   const [changingPw, setChangingPw] = useState(!isEdit)
   const [showPw, setShowPw]       = useState(false)
@@ -380,6 +383,14 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
       .then(res => setSections(res.data.sections?.data ?? res.data.sections ?? []))
       .catch(() => setSections([]))
   }, [form.department_id])
+
+  // …and offices whenever the section changes.
+  useEffect(() => {
+    if (!form.section_id) { setOffices([]); return }
+    api.get('/admin/offices', { params: { section_id: form.section_id } })
+      .then(res => setOffices(res.data.offices?.data ?? res.data.offices ?? []))
+      .catch(() => setOffices([]))
+  }, [form.section_id])
 
   // Escape closes, as with any dialog.
   useEffect(() => {
@@ -482,6 +493,7 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
 
   const deptOptions    = departments.map(d => ({ value: d.id, label: d.name }))
   const sectionOptions = sections.map(s => ({ value: s.id, label: s.name }))
+  const officeOptions  = offices.map(o => ({ value: o.id, label: o.name }))
 
   const eyeBtn = (
     <FieldIconBtn label={showPw ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} onClick={() => setShowPw(p => !p)}>
@@ -686,7 +698,7 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
             )}
 
             {/* ── Department / Section ── */}
-            <DrawerSection icon={Building2} label="الإدارة والقسم" />
+            <DrawerSection icon={Building2} label="الإدارة والقسم والمكتب" />
 
             <div className="grid grid-cols-1 sm:grid-cols-2" style={{ gap: 12 }}>
               <FieldWrap label="الإدارة" htmlFor={ids.department_id} error={fieldErrors.department_id}>
@@ -701,7 +713,8 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
                     // as an explicit null rather than being dropped.
                     set('department_id', e.target.value)
                     set('section_id', '')
-                    setFieldErrors(fe => ({ ...fe, department_id: undefined, section_id: undefined }))
+                    set('office_id', '')
+                    setFieldErrors(fe => ({ ...fe, department_id: undefined, section_id: undefined, office_id: undefined }))
                   }}
                   options={deptOptions}
                 />
@@ -714,8 +727,23 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
                   placeholder={form.department_id ? 'بدون قسم' : '—'}
                   value={form.section_id}
                   error={fieldErrors.section_id}
-                  onChange={e => set('section_id', e.target.value)}
+                  onChange={e => {
+                    set('section_id', e.target.value)
+                    set('office_id', '')
+                  }}
                   options={sectionOptions}
+                />
+              </FieldWrap>
+              <FieldWrap label="المكتب" htmlFor={ids.office_id} error={fieldErrors.office_id}
+                hint={!form.section_id && <FieldHint>اختر القسم أولاً</FieldHint>}>
+                <SelectInput
+                  id={ids.office_id}
+                  disabled={!form.section_id || offices.length === 0}
+                  placeholder={form.section_id ? (offices.length ? 'بدون مكتب' : 'لا مكاتب في هذا القسم') : '—'}
+                  value={form.office_id}
+                  error={fieldErrors.office_id}
+                  onChange={e => set('office_id', e.target.value)}
+                  options={officeOptions}
                 />
               </FieldWrap>
             </div>
@@ -894,6 +922,7 @@ export default function UsersPage() {
   const [deptFilter, setDeptFilter] = useState('')
   const [roleCounts, setRoleCounts] = useState({})
   const [drawer, setDrawer]         = useState(null) // { mode: 'create'|'edit', user? }
+  const [permsFor, setPermsFor]     = useState(null)
   const [deleteTarget, setDelete]   = useState(null)
   // Deleting is a soft delete; this switches the table to the deleted
   // accounts (GET /admin/users?trashed=only) so they can be restored.
@@ -1216,6 +1245,7 @@ export default function UsersPage() {
                     isSelf={u.id === authUser?.id}
                     onEdit={() => setDrawer({ mode: 'edit', user: u })}
                     onDelete={() => setDelete(u)}
+                    onPermissions={() => setPermsFor(u)}
                     deleted={showDeleted}
                     restoring={restoringId === u.id}
                     onRestore={() => handleRestore(u)}
@@ -1263,6 +1293,17 @@ export default function UsersPage() {
         />
       )}
 
+      {permsFor && (
+        <UserPermissionsDrawer
+          user={permsFor}
+          onClose={() => setPermsFor(null)}
+          onSaved={async () => {
+            toast.success('تم حفظ صلاحيات المستخدم')
+            if (permsFor.id === authUser?.id) await refreshUser()
+          }}
+        />
+      )}
+
       {/* Delete modal */}
       {deleteTarget && (
         <DeleteModal
@@ -1276,7 +1317,7 @@ export default function UsersPage() {
 }
 
 // ── UserRow (separated to avoid hook-in-loop) ─────────────────────────────────
-function UserRow({ user: u, last, isSelf, onEdit, onDelete, deleted, restoring, onRestore }) {
+function UserRow({ user: u, last, isSelf, onEdit, onDelete, onPermissions, deleted, restoring, onRestore }) {
   const [hov, setHov] = useState(false)
   return (
     <tr
@@ -1307,6 +1348,9 @@ function UserRow({ user: u, last, isSelf, onEdit, onDelete, deleted, restoring, 
       </td>
       <td style={{ padding: '12px 16px', fontSize: 13, color: 'var(--c-text-2)' }}>
         {u.section?.name ?? '—'}
+        {u.office?.name && (
+          <div style={{ fontSize: 11.5, color: 'var(--c-text-3)', marginTop: 2 }}>{u.office.name}</div>
+        )}
       </td>
       <td style={{ padding: '12px 16px' }}>
         <LiveDot on={u.attendance_check} />
@@ -1325,6 +1369,7 @@ function UserRow({ user: u, last, isSelf, onEdit, onDelete, deleted, restoring, 
         ) : (
         <div style={{ display: 'inline-flex', gap: 6 }}>
           <RowBtn onClick={onEdit} title="تعديل المستخدم"><Pencil size={14} /></RowBtn>
+          <RowBtn onClick={onPermissions} title="صلاحيات المستخدم"><ShieldCheck size={14} /></RowBtn>
           {/* The API refuses self-deletion with a 422; don't offer the action. */}
           <RowBtn
             danger disabled={isSelf}
