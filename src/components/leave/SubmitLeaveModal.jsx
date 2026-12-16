@@ -3,8 +3,8 @@
 // LeaveApproverChainPicker, fed from GET /attendance/leave-managers.
 // Only components are exported from this module (react-refresh).
 
-import { useState, useEffect, useRef } from 'react'
-import { CalendarPlus, Loader2, Check, AlertTriangle } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { CalendarPlus, Loader2, Check, AlertTriangle, Lock } from 'lucide-react'
 import api from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
 import {
@@ -57,16 +57,52 @@ function calendarDays(start, end) {
  * `onSubmitted(balance)` fires after a 201 — the response carries the caller's
  * refreshed balance, so the parent can update without a second request.
  */
+const MANAGER_TITLES = {
+  office: 'مدير المكتب',
+  section: 'مدير القسم',
+  department: 'مدير الإدارة',
+  general_management: 'المدير العام',
+}
+
+// The fixed chain: the direct manager, with no way to remove, reorder or
+// replace them.
+function LockedApprover({ manager }) {
+  const title = MANAGER_TITLES[manager.unit?.type] ?? 'المدير المباشر'
+  const unitName = manager.unit?.type === 'general_management' ? null : manager.unit?.name
+  return (
+    <div
+      data-testid="locked-leave-approver"
+      style={{
+        display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
+        border: '1px solid var(--c-border)', borderRadius: 6, background: 'var(--c-surface)',
+      }}
+    >
+      <span style={{
+        width: 24, height: 24, borderRadius: '50%', background: 'var(--c-primary)', color: '#fff',
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700,
+      }}>1</span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 13, fontWeight: 700 }}>{manager.name}</div>
+        <div style={{ fontSize: 11.5, color: 'var(--c-text-3)' }}>
+          {unitName ? `${title} · ${unitName}` : title}
+        </div>
+      </div>
+      <Lock size={15} color="var(--c-text-3)" aria-label="لا يمكن تغيير المعتمد" />
+    </div>
+  )
+}
+
 export default function SubmitLeaveModal({ onClose, onSubmitted }) {
   const { user, refreshUser } = useAuth()
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
-  // Ordered approval chain — array order is decision order (`approver_ids`).
-  // It opens on the direct manager, the default first and last approver, when
-  // the leave rules accept them; the requester can still change it.
-  const defaultApprover = user?.direct_manager?.can_approve_leave ? user.direct_manager.id : null
-  const [approverIds, setApproverIds] = useState(() => (defaultApprover ? [defaultApprover] : []))
-  const prefilled = useRef(defaultApprover != null)
+  // The direct manager, when the leave rules accept them, is the whole chain —
+  // the first and last approver — and cannot be changed (the server refuses
+  // any other). Only without one does the requester pick an ordered chain;
+  // array order is decision order (`approver_ids`).
+  const lockedApprover = user?.direct_manager?.can_approve_leave ? user.direct_manager : null
+  const [pickedIds, setApproverIds] = useState([])
+  const approverIds = lockedApprover ? [lockedApprover.id] : pickedIds
   // The type is named by id: it carries the balance policy with it, and the
   // legacy free-text `leave_type` is no longer sent.
   const [leaveTypeId, setLeaveTypeId] = useState('')
@@ -81,17 +117,11 @@ export default function SubmitLeaveModal({ onClose, onSubmitted }) {
   const [submitting, setSubmitting] = useState(false)
 
   // A session cached before `direct_manager` existed has no such key: read
-  // /me once, and pre-fill when it arrives — unless the chain was already
-  // touched, so a deliberate removal is never undone.
+  // /me once, and the chain locks to the direct manager when it arrives.
   const needsDirectManager = user != null && !('direct_manager' in user)
   useEffect(() => {
     if (needsDirectManager) refreshUser?.().catch(() => {})
   }, [needsDirectManager, refreshUser])
-  useEffect(() => {
-    if (prefilled.current || defaultApprover == null) return
-    prefilled.current = true
-    setApproverIds(ids => (ids.length === 0 ? [defaultApprover] : ids))
-  }, [defaultApprover])
 
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape' && !submitting) onClose() }
@@ -270,19 +300,28 @@ export default function SubmitLeaveModal({ onClose, onSubmitted }) {
             </div>
           )}
 
-          <Field
-            label="سلسلة الاعتماد" required error={errors.approverIds}
-            hint="لا يمكنك اختيار نفسك — يجب أن يراجع الطلب مسؤول آخر."
-          >
-            <LeaveApproverChainPicker
-              value={approverIds} excludeId={user?.id} rowErrors={approverRowErrors}
-              onChange={next => {
-                setApproverIds(next)
-                setErrors(x => ({ ...x, approverIds: undefined }))
-                setApproverRowErrors({})
-              }}
-            />
-          </Field>
+          {lockedApprover ? (
+            <Field
+              label="المعتمد" required error={errors.approverIds}
+              hint="يُرسل الطلب إلى مديرك المباشر للموافقة، ولا يمكن تغيير المعتمد."
+            >
+              <LockedApprover manager={lockedApprover} />
+            </Field>
+          ) : (
+            <Field
+              label="سلسلة الاعتماد" required error={errors.approverIds}
+              hint="لا يمكنك اختيار نفسك — يجب أن يراجع الطلب مسؤول آخر."
+            >
+              <LeaveApproverChainPicker
+                value={approverIds} excludeId={user?.id} rowErrors={approverRowErrors}
+                onChange={next => {
+                  setApproverIds(next)
+                  setErrors(x => ({ ...x, approverIds: undefined }))
+                  setApproverRowErrors({})
+                }}
+              />
+            </Field>
+          )}
 
           <Field
             label="نوع الإجازة" required
