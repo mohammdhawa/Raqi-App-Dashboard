@@ -8,7 +8,8 @@ import {
   AlertTriangle, Plane, Clock, ImageOff, ExternalLink, Loader2,
   ShieldCheck, ShieldX, Building2, Layers, ArrowLeft, Undo2, CalendarCheck,
 } from 'lucide-react'
-import { DepartmentSelect, SectionSelect, SearchInput } from '../components/attendance/filters'
+import { DepartmentSelect, SectionSelect, SearchInput, WorkLocationSelect } from '../components/attendance/filters'
+import GeoIndicators from '../components/attendance/GeoIndicators'
 import { ExportButton, SortableTh } from '../components/attendance/controls'
 import RejectRecordModal from '../components/attendance/RejectRecordModal'
 import CorrectCheckoutModal from '../components/attendance/CorrectCheckoutModal'
@@ -18,6 +19,7 @@ import ReturnToWorkModal from '../components/leave/ReturnToWorkModal'
 import { sortParams } from '../utils/attendanceQuery'
 import { damascusToday } from '../utils/attendanceCapture'
 import { useDeptSections } from '../utils/useDeptSections'
+import { attendanceFilterScope } from '../utils/attendanceScope'
 import { leaveTypeName, deductsBalance, EXCUSED_META, LEAVE_COPY } from '../utils/leave'
 import {
   readRejection, canRejectRecord, formatRejectedAt, REJECTION_COPY,
@@ -577,11 +579,16 @@ const dateInputStyle = {
 }
 
 export default function AttendanceReportPage() {
-  const { user } = useAuth()
+  const { user, canViewLocations } = useAuth()
   const toast = useToast()
-  const hasFullAccess = user?.role === 'admin' || !!user?.can_view_attendance
+  // Which unit pickers this viewer gets — the server scopes every listing to
+  // the people they supervise (D2); see utils/attendanceScope.
+  const filterScope = attendanceFilterScope(user)
+  const hasFullAccess = filterScope.pickDepartment
+  const showSections = hasFullAccess || filterScope.departmentId != null
 
   const [date, setDate]           = useState('')
+  const [workLocationId, setWorkLocationId] = useState('')
   const [departmentId, setDepartmentId] = useState('')
   const [sectionId, setSectionId] = useState('')
   const [search, setSearch]       = useState('')
@@ -602,9 +609,10 @@ export default function AttendanceReportPage() {
   // per-section default order.
   const [sort, setSort] = useState(null)
 
-  // Managers/chiefs have no department picker (dept-locked server-side) but
-  // may still filter by section — feed them their own department's sections.
-  const sectionDeptId = hasFullAccess ? departmentId : (user?.department_id ?? '')
+  // A department manager has no department picker but may filter by the
+  // sections of the department they run; section and office managers get
+  // neither (their scope is a single unit).
+  const sectionDeptId = hasFullAccess ? departmentId : (filterScope.departmentId ?? '')
   const sections = useDeptSections(sectionDeptId, departments, { canFetch: user?.role === 'admin' })
   const reqRef = useRef(0)
 
@@ -626,8 +634,9 @@ export default function AttendanceReportPage() {
     if (departmentId)  params.department_id = departmentId
     if (sectionId)     params.section_id    = sectionId
     if (search.trim()) params.search        = search.trim()
+    if (workLocationId) params.work_location_id = workLocationId
     return { ...params, ...sortParams(sort) }
-  }, [date, departmentId, sectionId, search, sort])
+  }, [date, departmentId, sectionId, search, workLocationId, sort])
 
   const fetchReport = useCallback(async () => {
     const reqId = ++reqRef.current
@@ -708,7 +717,7 @@ export default function AttendanceReportPage() {
     rejected:         REJECTION_COPY.sectionEmpty,
   }[section]
 
-  const hasFilters = Boolean(date || departmentId || sectionId || search)
+  const hasFilters = Boolean(date || departmentId || sectionId || search || workLocationId)
 
   // A configured holiday (the weekly calendar is currently all seven days) —
   // the board would otherwise read as if everyone is absent, so show an
@@ -742,15 +751,16 @@ export default function AttendanceReportPage() {
       }}>
         <SearchInput value={search} onChange={setSearch} />
         {hasFullAccess && <DepartmentSelect departments={departments} value={departmentId} onChange={setDepartmentId} />}
-        {/* Managers/chiefs see it too — fed from their own department */}
-        <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={hasFullAccess && !departmentId} />
+        {/* A department manager sees it too — fed from the department they run */}
+        {showSections && <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={hasFullAccess && !departmentId} />}
+        {canViewLocations && <WorkLocationSelect value={workLocationId} onChange={setWorkLocationId} />}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Calendar size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
           <input type="date" value={date} onChange={e => setDate(e.target.value)} style={dateInputStyle} />
         </div>
         {hasFilters && (
           <button
-            onClick={() => { setDate(''); setDepartmentId(''); setSectionId(''); setSearch('') }}
+            onClick={() => { setDate(''); setDepartmentId(''); setSectionId(''); setSearch(''); setWorkLocationId('') }}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 6, height: 38, padding: '0 12px', borderRadius: 4,
               background: 'var(--c-surface)', border: '1px solid var(--c-border)',
@@ -798,6 +808,8 @@ export default function AttendanceReportPage() {
         </div>
       ) : (
       <>
+      <GeoIndicators geo={report?.geo} daily />
+
       {/* Summary tiles / section switcher */}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
         {SECTIONS.map(meta => (

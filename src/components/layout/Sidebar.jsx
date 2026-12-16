@@ -6,7 +6,7 @@ import {
   LayoutDashboard, Inbox, Send, Plus,
   Users, Building2, Layers, LayoutTemplate, History,
   Settings, LogOut, Files, Fingerprint, CalendarCheck, ClipboardList, CalendarRange, WalletCards,
-  Megaphone, Tags, Network, UsersRound,
+  Megaphone, Tags, Network, UsersRound, MapPin, Radar, FileCheck2,
 } from 'lucide-react'
 
 // Grouped by what the person is doing rather than by who may do it: every
@@ -37,6 +37,9 @@ const NAV = [
       { label: 'الحضور والانصراف', icon: Fingerprint,   path: '/admin/attendance',         show: (auth) => auth.canViewAttendance },
       { label: 'التقرير اليومي',    icon: ClipboardList, path: '/admin/attendance/report',  show: (auth) => auth.canViewAttendance },
       { label: 'التقرير الشهري',    icon: CalendarRange, path: '/admin/attendance/monthly', show: (auth) => auth.canViewAttendance },
+      { label: 'تبريرات الحضور',    icon: FileCheck2,    path: '/admin/attendance/justifications', show: (auth) => auth.canReviewJustification },
+      { label: 'محاولات الحضور',    icon: Radar,         path: '/admin/attendance/attempts', show: (auth) => auth.canViewAttempts },
+      { label: 'أماكن العمل',       icon: MapPin,        path: '/admin/work-locations',    show: (auth) => auth.canViewLocations },
     ],
   },
   {

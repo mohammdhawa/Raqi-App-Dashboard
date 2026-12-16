@@ -15,6 +15,9 @@ import {
   readRejectionMessage,
 } from '../utils/attendanceCapture'
 import { getLeaveStart, getLeaveEnd, leaveTypeLabel, getLeaveType } from '../utils/leave'
+import {
+  LEGACY_CONTEXT, buildAttemptForm, classifyAttemptAnswer, needsFreshFix, newRequestId, readAttendanceContext,
+} from '../utils/attendanceAttempt'
 
 // Laravel paginators arrive under different wrapper keys depending on the
 // resource; read the common ones and fall back to a flat array.
@@ -309,7 +312,10 @@ export default function MyAttendancePage() {
 
   // 'idle' | 'locating' — the capture modal owns the rest of the flow.
   const [phase, setPhase] = useState('idle')
-  const [pending, setPending] = useState(null) // { type, position }
+  const [pending, setPending] = useState(null) // { type, position, requestId }
+  // The server's attendance policy (geo mode, work location). An older API
+  // without /attendance/context means the classic flow.
+  const [context, setContext] = useState(LEGACY_CONTEXT)
   const [actionError, setActionError] = useState('')
 
   const [now, setNow] = useState(() => Date.now())
@@ -368,10 +374,19 @@ export default function MyAttendancePage() {
     }
   }, [dateKey])
 
+  const fetchContext = useCallback(async () => {
+    try {
+      const res = await api.get('/attendance/context')
+      setContext(readAttendanceContext(res.data))
+    } catch {
+      setContext(LEGACY_CONTEXT)
+    }
+  }, [])
+
   useEffect(() => {
-    const initialFetch = window.setTimeout(() => { fetchToday(); fetchLeave() }, 0)
+    const initialFetch = window.setTimeout(() => { fetchToday(); fetchLeave(); fetchContext() }, 0)
     return () => window.clearTimeout(initialFetch)
-  }, [fetchToday, fetchLeave])
+  }, [fetchToday, fetchLeave, fetchContext])
 
   useEffect(() => watchGeoPermission(setGeoPermission), [retryKey])
 
@@ -383,10 +398,10 @@ export default function MyAttendancePage() {
   }, [waitMs])
 
   useEffect(() => {
-    const handler = () => { fetchToday(); fetchLeave() }
+    const handler = () => { fetchToday(); fetchLeave(); fetchContext() }
     window.addEventListener('topbar:refresh', handler)
     return () => window.removeEventListener('topbar:refresh', handler)
-  }, [fetchToday, fetchLeave])
+  }, [fetchToday, fetchLeave, fetchContext])
 
   // ── Pre-flight gates ──────────────────────────────────────────────────────
   // Mirrors the app's client-side checks so a doomed round-trip (and a wasted
@@ -430,7 +445,9 @@ export default function MyAttendancePage() {
     try {
       const position = await getPosition()
       setGeoDeniedByError(false)
-      setPending({ type: nextType, position })
+      // One request id per tap: retries of this capture reuse it, so a retry
+      // after a dropped response cannot record twice.
+      setPending({ type: nextType, position, requestId: newRequestId() })
     } catch (err) {
       // code 1 = PERMISSION_DENIED → the recovery panel, not a toast-style error.
       if (err?.code === 1) setGeoDeniedByError(true)
@@ -444,6 +461,7 @@ export default function MyAttendancePage() {
   // without losing the shot the employee already took.
   const submit = async (selfie) => {
     if (!pending) return
+    if (context.onlineOnly) return submitAttempt(selfie)
     try {
       await submitAttendance({
         type: pending.type,
@@ -457,6 +475,36 @@ export default function MyAttendancePage() {
     }
     setPending(null)
     toast.success(pending.type === 'check_in' ? 'تم تسجيل حضورك بنجاح' : 'تم تسجيل انصرافك بنجاح')
+    fetchToday()
+  }
+
+  // Geographic attendance: the server stamps the time and judges the reading.
+  // A definite answer (accepted or refused) closes the capture; only a request
+  // that may not have arrived is retried, with the same request id.
+  const submitAttempt = async (selfie) => {
+    let position = pending.position
+    if (needsFreshFix(position, context.maxFixAgeS)) {
+      position = await getPosition()
+      setPending(p => (p ? { ...p, position } : p))
+    }
+
+    let answer
+    try {
+      const res = await api.post('/attendance/attempts', buildAttemptForm({
+        type: pending.type, position, selfie, clientRequestId: pending.requestId,
+      }))
+      answer = classifyAttemptAnswer(res.status, res.data)
+    } catch (err) {
+      answer = err?.response ? classifyAttemptAnswer(err.response.status, err.response.data) : { outcome: 'retry' }
+      if (answer.outcome === 'retry') throw new Error(readAttendanceError(err), { cause: err })
+    }
+
+    setPending(null)
+    if (answer.outcome === 'accepted') {
+      toast.success(pending.type === 'check_in' ? 'تم تسجيل حضورك بنجاح' : 'تم تسجيل انصرافك بنجاح')
+    } else {
+      setActionError(answer.message)
+    }
     fetchToday()
   }
 
@@ -496,6 +544,12 @@ export default function MyAttendancePage() {
       </div>
 
       <StatusCard status={status} loading={loading} />
+
+      {context.onlineOnly && context.workLocation && (
+        <Notice icon={MapPin} tone="info">
+          مكان عملك: {context.workLocation.name}. يُسجَّل الحضور بوقت الخادم ويتطلب اتصالاً بالإنترنت.
+        </Notice>
+      )}
 
       {/* Approved leave today */}
       {leaveToday && (

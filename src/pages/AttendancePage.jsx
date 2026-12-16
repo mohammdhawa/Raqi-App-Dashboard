@@ -22,10 +22,11 @@ import { getLeaveUser, getLeaveStart, getLeaveEnd, getLeaveDays, leaveTypeName, 
 import {
   isRejected, canRejectRecord, REJECTION_COPY, REJECTION_REASON_KEYS, REJECTION_REASONS,
 } from '../utils/attendanceRejection'
-import { SearchInput } from '../components/attendance/filters'
+import { SearchInput, WorkLocationSelect } from '../components/attendance/filters'
 import { ExportButton, SortableTh, PerPageSelect, ToggleChip, MultiSelect } from '../components/attendance/controls'
 import { sortParams } from '../utils/attendanceQuery'
 import { useDeptsSections } from '../utils/useDeptSections'
+import { attendanceFilterScope } from '../utils/attendanceScope'
 
 // The system is single-timezone (Asia/Damascus). `recorded_at` is serialized
 // as UTC ISO by the backend, so pin formatting to Damascus — otherwise times
@@ -196,6 +197,36 @@ function LocationCell({ lat, lng }) {
     </a>
   )
 }
+
+// The work location the record was made against (a snapshot — moving the
+// employee later doesn't change it) and how it was accepted, when not the
+// ordinary automatic way. Records from before geographic attendance have no
+// location, and show nothing here.
+function RecordPlace({ record }) {
+  const place = record.work_location?.name
+  const special = record.origin && record.origin !== 'auto' ? ORIGIN_LABELS[record.origin] : null
+  if (!place && !special) return null
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3, flexWrap: 'wrap' }}>
+      {place && <span style={{ fontSize: 11.5, color: 'var(--c-text-3)' }}>{place}</span>}
+      {special && (
+        <span style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--c-primary)', background: 'var(--c-primary-light)', borderRadius: 3, padding: '1px 6px' }}>
+          {special}
+        </span>
+      )}
+    </div>
+  )
+}
+
+const ORIGIN_LABELS = { exception: 'استثناء معتمد', admin_correction: 'تصحيح إداري' }
+
+const GEO_STATUS_OPTIONS = [
+  ['inside', 'داخل النطاق'],
+  ['outside', 'خارج النطاق'],
+  ['uncertain', 'غير مؤكد'],
+  ['unavailable', 'تعذر التحقق'],
+  ['not_checked', 'لم يُتحقق'],
+]
 
 function SelfieTag({ record, onView }) {
   // Gate on the public URL (null for admin-created checkouts), not selfie_path.
@@ -407,6 +438,7 @@ function RecordRow({ record, last, onViewSelfie, onReject, onUndoReject, canReje
       </td>
       <td style={{ padding: '12px 16px' }}>
         <LocationCell lat={record.latitude} lng={record.longitude} />
+        <RecordPlace record={record} />
       </td>
       <td style={{ padding: '12px 16px' }}>
         <SelfieTag record={record} onView={onViewSelfie} />
@@ -665,12 +697,13 @@ function PagBtn({ children, active, disabled, onClick }) {
 // ── Single-date filters (shared by the absent + approved-leave tabs) ─────────
 // Mirrors the records filter set: department(s) → dependent section(s) cascade,
 // employee multi-select, a name/email search box, and a single date. The
-// department picker is gated to full-access viewers (managers/chiefs are
-// auto-scoped to their own department server-side); the section picker shows
-// for everyone, fed from the manager's own department when there's no picker.
+// department picker is for viewers who see everyone (admins, HR, the General
+// Manager); the section picker also shows for a department manager, fed from
+// the department they run. The server scopes every list to the people the
+// viewer supervises (D2), so section and office managers get neither.
 
 function SingleDateFilters({
-  hasFullAccess, departments, departmentIds, setDepartmentIds,
+  hasFullAccess, showSections, departments, departmentIds, setDepartmentIds,
   sections, sectionIds, setSectionIds,
   employees, userIds, setUserIds,
   search, setSearch, date, setDate,
@@ -684,12 +717,13 @@ function SingleDateFilters({
           values={departmentIds} onChange={setDepartmentIds}
         />
       )}
-      {/* Managers/chiefs see it too — fed from their own department */}
-      <MultiSelect
-        icon={Layers} label="القسم" options={sections}
-        values={sectionIds} onChange={setSectionIds}
-        disabled={hasFullAccess && !departmentIds.length} disabledTitle="اختر الإدارة أولاً"
-      />
+      {showSections && (
+        <MultiSelect
+          icon={Layers} label="القسم" options={sections}
+          values={sectionIds} onChange={setSectionIds}
+          disabled={hasFullAccess && !departmentIds.length} disabledTitle="اختر الإدارة أولاً"
+        />
+      )}
       {employees.length > 0 && (
         <MultiSelect
           icon={UserIcon} label="الموظف" options={employees}
@@ -722,9 +756,13 @@ function SingleDateFilters({
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function AttendancePage() {
-  const { user } = useAuth()
+  const { user, canViewLocations, canViewAttempts } = useAuth()
   const toast = useToast()
-  const hasFullAccess = user?.role === 'admin' || !!user?.can_view_attendance
+  // Which unit pickers this viewer gets — the server scopes every listing to
+  // the people they supervise (D2); see utils/attendanceScope.
+  const filterScope = attendanceFilterScope(user)
+  const hasFullAccess = filterScope.pickDepartment
+  const showSections = hasFullAccess || filterScope.departmentId != null
   // The daily report's «تسجيلات مرفوضة» tab links here with ?rejected=1 to show
   // every refused row — including the two the report deliberately omits (a day
   // re-recorded correctly, and a check-out refused on its own).
@@ -777,6 +815,9 @@ export default function AttendancePage() {
   const [type, setType]             = useState('')
   const [missingCheckout, setMissingCheckout] = useState(false)
   const [isCorrected, setIsCorrected]         = useState(false)
+  const [workLocationId, setWorkLocationId]   = useState('')
+  const [origin, setOrigin]                   = useState('')
+  const [geoStatus, setGeoStatus]             = useState('')
   const [whMin, setWhMin] = useState('')
   const [whMax, setWhMax] = useState('')
   const [perPage, setPerPage] = useState(25)
@@ -786,14 +827,14 @@ export default function AttendancePage() {
 
   // Section options depend on the chosen departments (avoids the 422 the
   // backend raises when a section doesn't belong to the selected departments).
-  // Managers/chiefs have no department picker (they're dept-locked server-side)
-  // but may still filter by section — feed them their own department's sections.
-  const ownDeptId = user?.department_id ?? null
+  // A department manager has no department picker but may filter by the
+  // sections of the department they run.
+  const scopeDeptId = filterScope.departmentId
   const sectionDeptIds = useMemo(
     () => hasFullAccess
       ? departmentIds
-      : (ownDeptId != null ? [String(ownDeptId)] : []),
-    [hasFullAccess, departmentIds, ownDeptId]
+      : (scopeDeptId != null ? [String(scopeDeptId)] : []),
+    [hasFullAccess, departmentIds, scopeDeptId]
   )
   const sections = useDeptsSections(sectionDeptIds, departments, { canFetch: user?.role === 'admin' })
 
@@ -884,9 +925,14 @@ export default function AttendancePage() {
     if (rejectionReason)      params.rejection_reason = rejectionReason
     if (whMin !== '')         params.work_hours_min = whMin
     if (whMax !== '')         params.work_hours_max = whMax
+    if (workLocationId)       params.work_location_id = workLocationId
+    if (origin)               params.origin = origin
+    // The server ignores it for viewers who may not see geographic results.
+    if (geoStatus && canViewAttempts) params.geo_status = geoStatus
     return { ...params, ...sortParams(sort) }
   }, [dateFrom, dateTo, monthValue, departmentIds, sectionIds, userIds, search,
-      type, missingCheckout, isCorrected, rejectedOnly, rejectionReason, whMin, whMax, sort])
+      type, missingCheckout, isCorrected, rejectedOnly, rejectionReason, whMin, whMax,
+      workLocationId, origin, geoStatus, canViewAttempts, sort])
 
   // ── API ──────────────────────────────────────────────────────────────────
   const fetchRecords = useCallback(async (targetPage) => {
@@ -993,7 +1039,7 @@ export default function AttendancePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateFrom, dateTo, monthValue, departmentIds, sectionIds, userIds, search,
       type, missingCheckout, isCorrected, rejectedOnly, rejectionReason,
-      whMin, whMax, sort, perPage, dateRangeInvalid, view])
+      whMin, whMax, workLocationId, origin, geoStatus, sort, perPage, dateRangeInvalid, view])
 
   // The selected sections only belong to the selected departments — clear them
   // whenever the departments change so we never send an orphan section_id (422).
@@ -1038,12 +1084,14 @@ export default function AttendancePage() {
   const hasFilters = Boolean(
     dateFrom || dateTo || monthValue || departmentIds.length || sectionIds.length ||
     userIds.length || search || type || missingCheckout || isCorrected ||
-    rejectedOnly || rejectionReason || whMin !== '' || whMax !== ''
+    rejectedOnly || rejectionReason || whMin !== '' || whMax !== '' ||
+    workLocationId || origin || geoStatus
   )
   const clearFilters = () => {
     setDateFrom(''); setDateTo(''); setMonthValue('')
     setDepartmentIds([]); setSectionIds([]); setUserIds([]); setSearch('')
     setType(''); setMissingCheckout(false); setIsCorrected(false)
+    setWorkLocationId(''); setOrigin(''); setGeoStatus('')
     // Clears the query string too, so a refresh (or the same URL sent to
     // someone else) doesn't bring the rejected filters back.
     updateQuery({ rejected: '', rejection_reason: '' })
@@ -1108,7 +1156,7 @@ export default function AttendancePage() {
         <p style={{ margin: 0, fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
           {hasFullAccess
             ? 'متابعة سجلات حضور وانصراف جميع الموظفين، مع موقع التسجيل والصورة الموثّقة لكل عملية.'
-            : 'متابعة سجلات حضور وانصراف موظفي إدارتك، مع موقع التسجيل والصورة الموثّقة لكل عملية.'}
+            : 'متابعة سجلات حضور وانصراف الموظفين الذين تشرف عليهم، مع موقع التسجيل والصورة الموثّقة لكل عملية.'}
         </p>
       </div>
 
@@ -1182,7 +1230,7 @@ export default function AttendancePage() {
 
           {isAbsent ? (
             <SingleDateFilters
-              hasFullAccess={hasFullAccess} departments={departments}
+              hasFullAccess={hasFullAccess} showSections={showSections} departments={departments}
               departmentIds={departmentIds} setDepartmentIds={setDepartmentIds}
               sections={sections} sectionIds={sectionIds} setSectionIds={setSectionIds}
               employees={employees} userIds={userIds} setUserIds={setUserIds}
@@ -1191,7 +1239,7 @@ export default function AttendancePage() {
             />
           ) : isLeave ? (
             <SingleDateFilters
-              hasFullAccess={hasFullAccess} departments={departments}
+              hasFullAccess={hasFullAccess} showSections={showSections} departments={departments}
               departmentIds={departmentIds} setDepartmentIds={setDepartmentIds}
               sections={sections} sectionIds={sectionIds} setSectionIds={setSectionIds}
               employees={employees} userIds={userIds} setUserIds={setUserIds}
@@ -1203,7 +1251,7 @@ export default function AttendancePage() {
               {/* Name/email search */}
               <SearchInput value={search} onChange={setSearch} />
 
-              {/* Department filter — only meaningful for admin / can_view_attendance users */}
+              {/* Department filter — for viewers who see everyone */}
               {hasFullAccess && (
                 <MultiSelect
                   icon={Building2} label="الإدارة" options={departments}
@@ -1212,13 +1260,15 @@ export default function AttendancePage() {
               )}
 
               {/* Section filter — dependent on the chosen departments for
-                  full-access users; managers/chiefs get their own dept's
-                  sections without a department picker */}
-              <MultiSelect
-                icon={Layers} label="القسم" options={sections}
-                values={sectionIds} onChange={setSectionIds}
-                disabled={hasFullAccess && !departmentIds.length} disabledTitle="اختر الإدارة أولاً"
-              />
+                  viewers who see everyone; a department manager gets the
+                  sections of the department they run */}
+              {showSections && (
+                <MultiSelect
+                  icon={Layers} label="القسم" options={sections}
+                  values={sectionIds} onChange={setSectionIds}
+                  disabled={hasFullAccess && !departmentIds.length} disabledTitle="اختر الإدارة أولاً"
+                />
+              )}
 
               {/* Employee filter (admin users list) */}
               {employees.length > 0 && (
@@ -1237,6 +1287,29 @@ export default function AttendancePage() {
                 <option value="check_in">تسجيل دخول</option>
                 <option value="check_out">تسجيل خروج</option>
               </select>
+
+              {/* Geographic attendance: the record's work location (as it was
+                  when recorded), how it was accepted, and — HR only — the
+                  geographic result of the attempt behind it. */}
+              {canViewLocations && <WorkLocationSelect value={workLocationId} onChange={setWorkLocationId} />}
+              <select
+                value={origin} onChange={e => setOrigin(e.target.value)}
+                style={{ ...deptSelectStyle, minWidth: 0, color: origin ? 'var(--c-text)' : 'var(--c-text-2)' }}
+              >
+                <option value="">طريقة الاعتماد: الكل</option>
+                <option value="auto">تلقائي</option>
+                <option value="exception">استثناء معتمد</option>
+                <option value="admin_correction">تصحيح إداري</option>
+              </select>
+              {canViewAttempts && (
+                <select
+                  value={geoStatus} onChange={e => setGeoStatus(e.target.value)}
+                  style={{ ...deptSelectStyle, minWidth: 0, color: geoStatus ? 'var(--c-text)' : 'var(--c-text-2)' }}
+                >
+                  <option value="">النتيجة الجغرافية: الكل</option>
+                  {GEO_STATUS_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              )}
 
               {/* Date range */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

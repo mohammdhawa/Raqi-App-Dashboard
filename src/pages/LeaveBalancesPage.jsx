@@ -6,6 +6,7 @@ import { DepartmentSelect, SearchInput, SectionSelect } from '../components/atte
 import { PerPageSelect, SortableTh } from '../components/attendance/controls'
 import { sortParams } from '../utils/attendanceQuery'
 import { useDeptSections } from '../utils/useDeptSections'
+import { attendanceFilterScope } from '../utils/attendanceScope'
 import { EXCUSED_META, LEAVE_COPY } from '../utils/leave'
 import EditLeaveBalanceModal from '../components/leave/EditLeaveBalanceModal'
 
@@ -66,7 +67,11 @@ function BalanceRow({ row, defaultDays, last, onEdit }) {
 
 export default function LeaveBalancesPage() {
   const { user } = useAuth()
-  const hasFullAccess = user?.role === 'admin' || !!user?.can_view_attendance
+  // Which unit pickers this viewer gets — the server scopes every listing to
+  // the people they supervise (D2); see utils/attendanceScope.
+  const filterScope = attendanceFilterScope(user)
+  const hasFullAccess = filterScope.pickDepartment
+  const showSections = hasFullAccess || filterScope.departmentId != null
   const [year, setYear] = useState(currentYear)
   const [departmentId, setDepartmentId] = useState('')
   const [sectionId, setSectionId] = useState('')
@@ -83,7 +88,7 @@ export default function LeaveBalancesPage() {
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(null)
   const reqRef = useRef(0)
-  const sectionDeptId = hasFullAccess ? departmentId : (user?.department_id ?? '')
+  const sectionDeptId = hasFullAccess ? departmentId : (filterScope.departmentId ?? '')
   const sections = useDeptSections(sectionDeptId, departments, { canFetch: user?.role === 'admin' })
 
   useEffect(() => {
@@ -147,7 +152,7 @@ export default function LeaveBalancesPage() {
           <div style={{ flex: 1 }} />
           <SearchInput value={search} onChange={setSearch} />
           {hasFullAccess && <DepartmentSelect departments={departments} value={departmentId} onChange={changeDepartment} />}
-          <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={hasFullAccess && !departmentId} />
+          {showSections && <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={hasFullAccess && !departmentId} />}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <Calendar size={13} style={{ color: 'var(--c-text-3)' }} />
             <select value={year} onChange={event => setYear(Number(event.target.value))} style={{ height: 38, padding: '0 10px', borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff', fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700, color: 'var(--c-text-2)' }}>

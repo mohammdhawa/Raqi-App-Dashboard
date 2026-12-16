@@ -6,11 +6,12 @@ import {
   Users, Settings, Shield, Search, Pencil, Trash2,
   X, User, Mail, Lock, Eye, EyeOff, Star, AlertCircle, Crown,
   UserPlus, KeyRound, Copy, Check, Clock, Building2, WandSparkles, LoaderCircle,
-  RotateCcw, UserX, ShieldCheck,
+  RotateCcw, UserX, ShieldCheck, MapPin,
 } from 'lucide-react'
 import UserPermissionsDrawer from '../components/users/UserPermissionsDrawer'
 import Button from '../components/ui/Button'
 import { onSectionsChanged } from '../utils/dataEvents'
+import { liteWorkLocations } from '../components/workLocations/api'
 import {
   buildUserCreatePayload, buildUserUpdatePayload, userUpdateBody,
   validateUserForm, generatePassword, PASSWORD_MIN,
@@ -327,6 +328,7 @@ function buildInitialForm(mode, user) {
       department_id: user.department?.id ?? user.department_id ?? '',
       section_id: user.section?.id ?? user.section_id ?? '',
       office_id: user.office?.id ?? user.office_id ?? '',
+      work_location_id: user.work_location?.id ?? user.work_location_id ?? '',
       attendance_check: Boolean(user.attendance_check),
       can_view_attendance: Boolean(user.can_view_attendance),
       // On unless the server says otherwise — the column defaults to true.
@@ -335,21 +337,21 @@ function buildInitialForm(mode, user) {
   }
   return {
     name: '', email: '', password: '', password_confirmation: '',
-    role: 'employee', department_id: '', section_id: '', office_id: '',
+    role: 'employee', department_id: '', section_id: '', office_id: '', work_location_id: '',
     attendance_check: false, can_view_attendance: false, team_attendance_access: true,
   }
 }
 
 // The fields that render their own error line; anything else the server
 // rejects is shown in the footer.
-const INLINE_ERROR_KEYS = ['name', 'email', 'password', 'password_confirmation', 'department_id', 'section_id', 'office_id']
+const INLINE_ERROR_KEYS = ['name', 'email', 'password', 'password_confirmation', 'department_id', 'section_id', 'office_id', 'work_location_id']
 
 function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
   const isEdit = mode === 'edit'
   const titleId = useId()
   const ids = {
     name: useId(), email: useId(), password: useId(), password_confirmation: useId(),
-    department_id: useId(), section_id: useId(), office_id: useId(),
+    department_id: useId(), section_id: useId(), office_id: useId(), work_location_id: useId(),
   }
 
   // Frozen snapshot of what the server currently holds — the PATCH diff is
@@ -359,6 +361,7 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
 
   const [sections, setSections]   = useState([])
   const [offices, setOffices]     = useState([])
+  const [workLocations, setWorkLocations] = useState([])
   // Editing leaves the password alone unless the admin opens it on purpose.
   const [changingPw, setChangingPw] = useState(!isEdit)
   const [showPw, setShowPw]       = useState(false)
@@ -367,7 +370,12 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
   const [error, setError]         = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
 
-  const dirty = JSON.stringify(form) !== JSON.stringify(initial)
+  // The default location pre-filled on a new account is not a change of the
+  // admin's, so it alone must not make the form "dirty".
+  const [autoLocation, setAutoLocation] = useState('')
+  const dirty = JSON.stringify(
+    !isEdit && form.work_location_id === autoLocation ? { ...form, work_location_id: '' } : form,
+  ) !== JSON.stringify(initial)
 
   const set = (key, val) => {
     setForm(f => ({ ...f, [key]: val }))
@@ -395,6 +403,23 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
       .then(res => setOffices(res.data.offices?.data ?? res.data.offices ?? []))
       .catch(() => setOffices([]))
   }, [form.section_id, form.department_id])
+
+  // Work locations for the «مكان العمل» select. A new account starts on the
+  // default one (what the server would pick anyway), shown so it is a choice.
+  useEffect(() => {
+    liteWorkLocations()
+      .then(list => {
+        setWorkLocations(list)
+        if (!isEdit) {
+          const fallback = list.find(l => l.is_default && l.is_active)
+          if (fallback) {
+            setAutoLocation(String(fallback.id))
+            setForm(f => (f.work_location_id === '' ? { ...f, work_location_id: String(fallback.id) } : f))
+          }
+        }
+      })
+      .catch(() => setWorkLocations([]))
+  }, [isEdit])
 
   // Escape closes, as with any dialog.
   useEffect(() => {
@@ -498,6 +523,10 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
   const deptOptions    = departments.map(d => ({ value: d.id, label: d.name }))
   const sectionOptions = sections.map(s => ({ value: s.id, label: s.name }))
   const officeOptions  = offices.map(o => ({ value: o.id, label: o.name }))
+  // Active locations, plus the account's current one if it has been stopped.
+  const locationOptions = workLocations
+    .filter(l => l.is_active || String(l.id) === String(initial.work_location_id))
+    .map(l => ({ value: l.id, label: `${l.name}${l.is_default ? ' (الافتراضي)' : ''}${l.is_active ? '' : ' (موقوف)'}` }))
 
   const eyeBtn = (
     <FieldIconBtn label={showPw ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} onClick={() => setShowPw(p => !p)}>
@@ -765,6 +794,20 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
               </div>
             )}
 
+            {/* ── Work location ── */}
+            <DrawerSection icon={MapPin} label="مكان العمل" />
+            <FieldWrap label="مكان العمل" htmlFor={ids.work_location_id} error={fieldErrors.work_location_id}
+              hint={<FieldHint>مستقل عن الإدارة والقسم. يُستخدم للتحقق من موقع الحضور، ويُسجَّل كل تغيير في سجل الموظف.</FieldHint>}>
+              <SelectInput
+                id={ids.work_location_id}
+                placeholder={workLocations.length ? 'اختر مكان العمل' : '—'}
+                value={form.work_location_id}
+                error={fieldErrors.work_location_id}
+                onChange={e => set('work_location_id', e.target.value)}
+                options={locationOptions}
+              />
+            </FieldWrap>
+
             {/* ── Attendance ── */}
             <DrawerSection icon={Clock} label="الحضور" />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -905,7 +948,7 @@ function DeleteModal({ user, onClose, onConfirm }) {
 // ── Skeleton row ──────────────────────────────────────────────────────────────
 
 function SkeletonRow() {
-  const widths = ['160px', '80px', '100px', '120px', '110px', '70px', '60px']
+  const widths = ['160px', '80px', '100px', '120px', '100px', '110px', '70px', '60px']
   return (
     <tr>
       <td style={{ padding: '14px 16px', width: 40 }}>
@@ -922,7 +965,7 @@ function SkeletonRow() {
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-const TABLE_COLS = ['المستخدم', 'الدور', 'الإدارة', 'القسم', 'المدير المباشر', 'تسجيل الحضور', 'إجراءات']
+const TABLE_COLS = ['المستخدم', 'الدور', 'الإدارة', 'القسم', 'مكان العمل', 'المدير المباشر', 'تسجيل الحضور', 'إجراءات']
 
 export default function UsersPage() {
   const toast = useToast()
@@ -937,6 +980,8 @@ export default function UsersPage() {
   const [search, setSearch]         = useState('')
   const [roleFilter, setRoleFilter] = useState('')
   const [deptFilter, setDeptFilter] = useState('')
+  const [locationFilter, setLocationFilter] = useState('')
+  const [locations, setLocations]   = useState([])
   const [roleCounts, setRoleCounts] = useState({})
   const [drawer, setDrawer]         = useState(null) // { mode: 'create'|'edit', user? }
   const [permsFor, setPermsFor]     = useState(null)
@@ -957,6 +1002,7 @@ export default function UsersPage() {
       const role = roleFilter || TAB_ROLES[tab]
       if (role)       params.role          = role
       if (deptFilter) params.department_id = deptFilter
+      if (locationFilter) params.work_location_id = locationFilter
       if (showDeleted) params.trashed      = 'only'
       const res = await api.get('/admin/users', { params })
       const pagination = res.data.users
@@ -970,7 +1016,7 @@ export default function UsersPage() {
     } finally {
       setLoading(false)
     }
-  }, [search, roleFilter, deptFilter, tab, page, showDeleted])
+  }, [search, roleFilter, deptFilter, locationFilter, tab, page, showDeleted])
 
   const fetchDepts = useCallback(async () => {
     try {
@@ -984,12 +1030,13 @@ export default function UsersPage() {
     setPage(1)
     fetchUsers(1)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, roleFilter, deptFilter, tab, showDeleted])
+  }, [search, roleFilter, deptFilter, locationFilter, tab, showDeleted])
 
   // Fetch when page changes (without resetting)
   useEffect(() => { fetchUsers(page) }, [page]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { fetchDepts() }, [fetchDepts])
+  useEffect(() => { liteWorkLocations().then(setLocations).catch(() => {}) }, [])
 
   // Topbar action button → open create drawer
   useEffect(() => {
@@ -1231,6 +1278,21 @@ export default function UsersPage() {
             <option value="">الإدارة: الكل</option>
             {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
+
+          {/* Work location filter */}
+          <select
+            value={locationFilter} onChange={e => setLocationFilter(e.target.value)}
+            style={{
+              height: 38, padding: '0 10px', borderRadius: 4,
+              background: '#fff', border: '1px solid var(--c-border)',
+              fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
+              color: locationFilter ? 'var(--c-text)' : 'var(--c-text-2)',
+              cursor: 'pointer', direction: 'rtl', minWidth: 130, outline: 'none',
+            }}
+          >
+            <option value="">مكان العمل: الكل</option>
+            {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
         </div>
 
         {/* Table */}
@@ -1391,6 +1453,9 @@ function UserRow({ user: u, last, isSelf, onEdit, onDelete, onPermissions, delet
         {u.office?.name && (
           <div style={{ fontSize: 11.5, color: 'var(--c-text-3)', marginTop: 2 }}>{u.office.name}</div>
         )}
+      </td>
+      <td style={{ padding: '12px 16px', fontSize: 13, color: 'var(--c-text-2)' }}>
+        {u.work_location?.name ?? '—'}
       </td>
       <td style={{ padding: '12px 16px', fontSize: 13, color: 'var(--c-text-2)' }}>
         <DirectManager manager={u.direct_manager} />

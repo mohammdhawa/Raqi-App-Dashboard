@@ -174,6 +174,9 @@ export function getPosition({ timeout = 20000 } = {}) {
         latitude: pos.coords.latitude,
         longitude: pos.coords.longitude,
         accuracy: pos.coords.accuracy,
+        // When the fix was taken, by this device's clock — compared with the
+        // same clock at send time to report the fix's age.
+        timestamp: pos.timestamp,
       }),
       err => {
         const wrapped = new Error(GEO_ERRORS[err?.code] ?? 'تعذّر تحديد موقعك الحالي، حاول مرة أخرى.', { cause: err })

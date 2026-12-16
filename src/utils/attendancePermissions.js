@@ -26,3 +26,30 @@ export function isAttendanceRejectCapabilityDenied(response) {
   return response?.status === 403
     && response?.data?.error === ATTENDANCE_REJECT_FORBIDDEN
 }
+
+/**
+ * Every check-in/check-out attempt with its geographic result and precise
+ * coordinates — the backend's `attendance.attempts.view`: admin and HR, or an
+ * explicit grant. Managers do not see monitoring results (decision D13).
+ */
+export function canViewAttendanceAttempts(user) {
+  if (!user) return false
+  return user.role === 'admin' || Boolean(user.can_view_attendance)
+    || (Array.isArray(user.permissions) && user.permissions.includes('attendance.attempts.view'))
+}
+
+/**
+ * Reviewing attendance justifications (approve / reject) — the backend's
+ * `attendance.justification.review`: admin and HR. Never managers: watching
+ * a team's attendance is not approving its exceptions.
+ */
+export function canReviewJustifications(user) {
+  if (!user) return false
+  return user.role === 'admin' || Boolean(user.can_view_attendance)
+    || (Array.isArray(user.permissions) && user.permissions.includes('attendance.justification.review'))
+}
+
+/** Switching the geographic attendance mode: administrators only (D11). */
+export function canManageGeoSettings(user) {
+  return user?.role === 'admin'
+}

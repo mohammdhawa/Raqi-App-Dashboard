@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom'
-import { AuthProvider, RequireAuth, RequireAttendanceAccess, RequireAttendanceCheck, RequireLeaveRegisterAccess, RequireNotEmployee, RequireRole, useAuth } from './context/AuthContext'
+import { AuthProvider, RequireAuth, RequireAttendanceAccess, RequireAttendanceCheck, RequireLeaveRegisterAccess, RequireNotEmployee, RequireWorkLocationAccess, RequireAttemptsAccess, RequireJustificationReview, RequireRole, useAuth } from './context/AuthContext'
 import { ToastProvider } from './components/ui/Toast'
 import AdminLayout from './layouts/AdminLayout'
 import LoginPage from './pages/LoginPage'
@@ -32,6 +32,9 @@ const DocumentDetailPage = lazyPage(() => import('./pages/DocumentDetailPage'))
 const MyAttendancePage = lazyPage(() => import('./pages/MyAttendancePage'))
 const MyAttendanceHistoryPage = lazyPage(() => import('./pages/MyAttendanceHistoryPage'))
 const MyTeamPage = lazyPage(() => import('./pages/MyTeamPage'))
+const WorkLocationsPage = lazyPage(() => import('./pages/WorkLocationsPage'))
+const AttendanceAttemptsPage = lazyPage(() => import('./pages/AttendanceAttemptsPage'))
+const AttendanceJustificationsPage = lazyPage(() => import('./pages/AttendanceJustificationsPage'))
 
 function HomeRedirect() {
   const { user } = useAuth()
@@ -64,6 +67,9 @@ export default function App() {
                     rather than shown a page that can only 403. */}
                 <Route path="/admin/leave-register" element={<RequireLeaveRegisterAccess><LeaveRegisterPage /></RequireLeaveRegisterAccess>} />
                 <Route path="/admin/leave-balances" element={<RequireAttendanceAccess><LeaveBalancesPage /></RequireAttendanceAccess>} />
+                <Route path="/admin/work-locations" element={<RequireWorkLocationAccess><WorkLocationsPage /></RequireWorkLocationAccess>} />
+                <Route path="/admin/attendance/attempts" element={<RequireAttemptsAccess><AttendanceAttemptsPage /></RequireAttemptsAccess>} />
+                <Route path="/admin/attendance/justifications" element={<RequireJustificationReview><AttendanceJustificationsPage /></RequireJustificationReview>} />
 
                 <Route element={<RequireRole roles="admin"><Outlet /></RequireRole>}>
                   <Route path="/admin/documents" element={<DocumentsPage />} />
