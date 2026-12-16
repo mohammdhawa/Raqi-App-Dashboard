@@ -11,7 +11,8 @@ import { UNIT_LABELS, unitPath, fetchUnitStampUrl, extractErrorMessage } from '.
 import { Field, Drawer, ErrorBar } from '../components/ui/SideDrawer'
 import { inputStyle, formError } from '../components/ui/sideDrawerForm'
 
-// The structure is General Manager → Department → Section → Office. Every unit
+// The structure is General Manager → Department → Section → Office; an office
+// may also sit directly under a department, with no section. Every unit
 // has one designated manager and its own official stamp: only that manager may
 // apply it, and no unit ever borrows a parent's stamp. Each unit also carries
 // roles that all its members inherit (e.g. HR sees every employee).
@@ -188,7 +189,11 @@ function StampField({ unit, file, onFile, onDeleted }) {
 
 // ── Unit drawer (create + edit) ───────────────────────────────────────────────
 
-function UnitDrawer({ target, onClose, onSaved }) {
+// Where an office sits: in a section (`s:<id>`) or directly under a
+// department (`d:<id>`).
+const officePlacement = o => (o.section_id ? `s:${o.section_id}` : `d:${o.department_id}`)
+
+function UnitDrawer({ target, departments, onClose, onSaved }) {
   // target: { mode: 'edit', unit } | { mode: 'create', type, parent }
   const isEdit = target.mode === 'edit'
   const type = isEdit ? target.unit.unit_type : target.type
@@ -199,6 +204,7 @@ function UnitDrawer({ target, onClose, onSaved }) {
   const [code, setCode] = useState(unit?.code ?? '')
   const [manager, setManager] = useState(unit?.manager ?? null)
   const [stamp, setStamp] = useState(null)
+  const [placement, setPlacement] = useState(isEdit && type === 'office' ? officePlacement(unit) : '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -216,10 +222,17 @@ function UnitDrawer({ target, onClose, onSaved }) {
       if (isEdit) {
         // Laravel does not parse multipart PATCH bodies; spoof the method.
         fd.append('_method', 'PATCH')
+        if (type === 'office' && placement !== officePlacement(unit)) {
+          const [kind, id] = placement.split(':')
+          if (kind === 's') fd.append('section_id', id)
+          else { fd.append('section_id', ''); fd.append('department_id', id) }
+        }
         await api.post(unitPath(type, unit.id), fd)
       } else {
         if (type === 'section') fd.append('department_id', target.parent.id)
-        if (type === 'office') fd.append('section_id', target.parent.id)
+        if (type === 'office') {
+          fd.append(target.parent.unit_type === 'department' ? 'department_id' : 'section_id', target.parent.id)
+        }
         const base = { department: '/admin/departments', section: '/admin/sections', office: '/admin/offices' }[type]
         await api.post(base, fd)
       }
@@ -251,6 +264,18 @@ function UnitDrawer({ target, onClose, onSaved }) {
       {(type === 'department' || type === 'office') && (
         <Field label="الرمز" hint={type === 'department' ? 'رمز فريد للإدارة، يُستخدم في ترقيم المستندات.' : 'اختياري.'}>
           <input style={{ ...inputStyle, direction: 'ltr', textAlign: 'right' }} value={code ?? ''} onChange={e => setCode(e.target.value)} />
+        </Field>
+      )}
+      {isEdit && type === 'office' && (
+        <Field label="يتبع لـ" hint="قسم، أو الإدارة مباشرة بلا قسم. ينتقل أعضاء المكتب معه، ويتبع مديره مدير القسم أو مدير الإدارة.">
+          <select style={inputStyle} value={placement} onChange={e => setPlacement(e.target.value)}>
+            {departments.map(d => (
+              <optgroup key={d.id} label={d.name}>
+                <option value={`d:${d.id}`}>{d.name} — مباشرة، بلا قسم</option>
+                {(d.sections ?? []).map(s => <option key={s.id} value={`s:${s.id}`}>{s.name}</option>)}
+              </optgroup>
+            ))}
+          </select>
         </Field>
       )}
       <Field
@@ -362,7 +387,7 @@ function RolesDrawer({ unit, roles, onClose, onSaved }) {
 
 // ── Tree ──────────────────────────────────────────────────────────────────────
 
-function UnitRow({ unit, depth, expanded, onToggle, hasChildren, onEdit, onRoles, onAdd }) {
+function UnitRow({ unit, depth, expanded, onToggle, hasChildren, onEdit, onRoles, onAdd, onAddOffice }) {
   const Icon = UNIT_ICONS[unit.unit_type]
   const hasStamp = Boolean(unit.stamp)
   return (
@@ -392,6 +417,11 @@ function UnitRow({ unit, depth, expanded, onToggle, hasChildren, onEdit, onRoles
         <IconBtn onClick={onEdit} title="تعديل المدير والختم"><Pencil size={13} /></IconBtn>
         <IconBtn onClick={onRoles} title="صلاحيات الوحدة"><ShieldCheck size={13} /></IconBtn>
         {onAdd && <IconBtn onClick={onAdd} title={`إضافة ${UNIT_LABELS[CHILD_TYPE[unit.unit_type]]}`}><Plus size={13} /></IconBtn>}
+        {onAddOffice && (
+          <IconBtn onClick={onAddOffice} title="إضافة مكتب تابع للإدارة مباشرة">
+            <DoorOpen size={13} /><Plus size={10} />
+          </IconBtn>
+        )}
       </div>
     </div>
   )
@@ -456,13 +486,16 @@ export default function OrgStructurePage() {
 
   const toggle = key => setOpen(o => ({ ...o, [key]: !o[key] }))
 
+  const allUnits = [
+    gm, ...departments,
+    ...departments.flatMap(d => d.sections ?? []),
+    ...departments.flatMap(d => (d.sections ?? []).flatMap(s => s.offices ?? [])),
+    ...departments.flatMap(d => d.direct_offices ?? []),
+  ].filter(Boolean)
   const counts = {
-    units: 1 + departments.length
-      + departments.reduce((n, d) => n + (d.sections?.length ?? 0) + (d.sections ?? []).reduce((m, s) => m + (s.offices?.length ?? 0), 0), 0),
-    noStamp: [gm, ...departments, ...departments.flatMap(d => d.sections ?? []), ...departments.flatMap(d => (d.sections ?? []).flatMap(s => s.offices ?? []))]
-      .filter(u => u && !u.stamp).length,
-    noManager: [gm, ...departments, ...departments.flatMap(d => d.sections ?? []), ...departments.flatMap(d => (d.sections ?? []).flatMap(s => s.offices ?? []))]
-      .filter(u => u && !u.manager_id).length,
+    units: allUnits.length,
+    noStamp: allUnits.filter(u => !u.stamp).length,
+    noManager: allUnits.filter(u => !u.manager_id).length,
   }
 
   const rowProps = (unit, depth, key, children) => ({
@@ -470,6 +503,7 @@ export default function OrgStructurePage() {
     onEdit: () => setDrawer({ mode: 'edit', unit }),
     onRoles: () => setRolesFor(unit),
     onAdd: CHILD_TYPE[unit.unit_type] ? () => setDrawer({ mode: 'create', type: CHILD_TYPE[unit.unit_type], parent: unit }) : null,
+    onAddOffice: unit.unit_type === 'department' ? () => setDrawer({ mode: 'create', type: 'office', parent: unit }) : null,
   })
 
   return (
@@ -477,7 +511,7 @@ export default function OrgStructurePage() {
       <div style={{ marginBottom: 22 }}>
         <h1 style={{ margin: '0 0 5px', fontSize: 26, fontWeight: 800, color: 'var(--c-text)' }}>الهيكل التنظيمي</h1>
         <p style={{ margin: '0 0 16px', fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.7 }}>
-          المدير العام ← الإدارة ← القسم ← المكتب. لكل وحدة مدير معتمد وختم رسمي لا يستخدمه غيره، وصلاحيات يرثها أعضاؤها.
+          المدير العام ← الإدارة ← القسم ← المكتب، ويمكن أن يتبع المكتب للإدارة مباشرة. لكل وحدة مدير معتمد وختم رسمي لا يستخدمه غيره، وصلاحيات يرثها أعضاؤها.
         </p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {[
@@ -504,7 +538,10 @@ export default function OrgStructurePage() {
               const dKey = `d${d.id}`
               return (
                 <div key={dKey}>
-                  <UnitRow {...rowProps(dept, 1, dKey, d.sections?.length ?? 0)} />
+                  <UnitRow {...rowProps(dept, 1, dKey, (d.sections?.length ?? 0) + (d.direct_offices?.length ?? 0))} />
+                  {open[dKey] && (d.direct_offices ?? []).map(o => (
+                    <UnitRow key={`o${o.id}`} {...rowProps(withType(o, 'office'), 2, `o${o.id}`, 0)} />
+                  ))}
                   {open[dKey] && (d.sections ?? []).map(s => {
                     const sec = withType(s, 'section')
                     const sKey = `s${s.id}`
@@ -524,7 +561,7 @@ export default function OrgStructurePage() {
         )}
       </div>
 
-      {drawer && <UnitDrawer target={drawer} onClose={() => setDrawer(null)} onSaved={saved} />}
+      {drawer && <UnitDrawer target={drawer} departments={departments} onClose={() => setDrawer(null)} onSaved={saved} />}
       {rolesFor && <RolesDrawer unit={rolesFor} roles={roles} onClose={() => setRolesFor(null)} onSaved={saved} />}
     </div>
   )

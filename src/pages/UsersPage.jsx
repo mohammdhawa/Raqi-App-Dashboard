@@ -384,13 +384,17 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
       .catch(() => setSections([]))
   }, [form.department_id])
 
-  // …and offices whenever the section changes.
+  // …and offices whenever the section changes: the section's offices, or,
+  // with no section, the offices directly under the department.
   useEffect(() => {
-    if (!form.section_id) { setOffices([]); return }
-    api.get('/admin/offices', { params: { section_id: form.section_id } })
+    if (!form.section_id && !form.department_id) { setOffices([]); return }
+    const params = form.section_id
+      ? { section_id: form.section_id }
+      : { department_id: form.department_id, direct: 1 }
+    api.get('/admin/offices', { params })
       .then(res => setOffices(res.data.offices?.data ?? res.data.offices ?? []))
       .catch(() => setOffices([]))
-  }, [form.section_id])
+  }, [form.section_id, form.department_id])
 
   // Escape closes, as with any dialog.
   useEffect(() => {
@@ -735,11 +739,14 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
                 />
               </FieldWrap>
               <FieldWrap label="المكتب" htmlFor={ids.office_id} error={fieldErrors.office_id}
-                hint={!form.section_id && <FieldHint>اختر القسم أولاً</FieldHint>}>
+                hint={!form.department_id
+                  ? <FieldHint>اختر الإدارة أولاً</FieldHint>
+                  : !form.section_id && <FieldHint>بدون قسم: المكاتب التابعة للإدارة مباشرة</FieldHint>}>
                 <SelectInput
                   id={ids.office_id}
-                  disabled={!form.section_id || offices.length === 0}
-                  placeholder={form.section_id ? (offices.length ? 'بدون مكتب' : 'لا مكاتب في هذا القسم') : '—'}
+                  disabled={!form.department_id || offices.length === 0}
+                  placeholder={!form.department_id ? '—' : offices.length ? 'بدون مكتب'
+                    : form.section_id ? 'لا مكاتب في هذا القسم' : 'لا مكاتب تابعة للإدارة مباشرة'}
                   value={form.office_id}
                   error={fieldErrors.office_id}
                   onChange={e => set('office_id', e.target.value)}
@@ -747,6 +754,16 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
                 />
               </FieldWrap>
             </div>
+
+            {isEdit && (
+              <div style={{ marginTop: 12, fontSize: 12.5, color: 'var(--c-text-2)', lineHeight: 1.7 }}>
+                <span style={{ fontWeight: 700, color: 'var(--c-text)' }}>المدير المباشر: </span>
+                <DirectManager manager={user?.direct_manager} inline />
+                <div style={{ fontSize: 11.5, color: 'var(--c-text-3)' }}>
+                  يُحدَّد تلقائياً: مدير المكتب، وإلا مدير القسم، وإلا مدير الإدارة. مدير المكتب يتبع مدير القسم، أو مدير الإدارة إن كان المكتب تابعاً للإدارة مباشرة.
+                </div>
+              </div>
+            )}
 
             {/* ── Attendance ── */}
             <DrawerSection icon={Clock} label="الحضور" />
@@ -888,7 +905,7 @@ function DeleteModal({ user, onClose, onConfirm }) {
 // ── Skeleton row ──────────────────────────────────────────────────────────────
 
 function SkeletonRow() {
-  const widths = ['160px', '80px', '100px', '120px', '70px', '60px']
+  const widths = ['160px', '80px', '100px', '120px', '110px', '70px', '60px']
   return (
     <tr>
       <td style={{ padding: '14px 16px', width: 40 }}>
@@ -905,7 +922,7 @@ function SkeletonRow() {
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-const TABLE_COLS = ['المستخدم', 'الدور', 'الإدارة', 'القسم', 'تسجيل الحضور', 'إجراءات']
+const TABLE_COLS = ['المستخدم', 'الدور', 'الإدارة', 'القسم', 'المدير المباشر', 'تسجيل الحضور', 'إجراءات']
 
 export default function UsersPage() {
   const toast = useToast()
@@ -1316,6 +1333,29 @@ export default function UsersPage() {
   )
 }
 
+// ── Direct manager ────────────────────────────────────────────────────────────
+
+// Who the user reports to, worked out by the API from their office, section
+// or department (`direct_manager`), with the unit it comes through.
+const MANAGER_OF = {
+  office: 'مدير المكتب',
+  section: 'مدير القسم',
+  department: 'مدير الإدارة',
+  general_management: 'المدير العام',
+}
+
+function DirectManager({ manager, inline }) {
+  if (!manager) return <span style={{ color: 'var(--c-text-3)' }}>—</span>
+  const via = MANAGER_OF[manager.unit?.type] ?? 'المدير'
+  if (inline) return <span>{manager.name} <span style={{ color: 'var(--c-text-3)' }}>({via} «{manager.unit?.name}»)</span></span>
+  return (
+    <div>
+      <div style={{ fontWeight: 600, color: 'var(--c-text)' }}>{manager.name}</div>
+      <div style={{ fontSize: 11.5, color: 'var(--c-text-3)', marginTop: 2 }}>{via}</div>
+    </div>
+  )
+}
+
 // ── UserRow (separated to avoid hook-in-loop) ─────────────────────────────────
 function UserRow({ user: u, last, isSelf, onEdit, onDelete, onPermissions, deleted, restoring, onRestore }) {
   const [hov, setHov] = useState(false)
@@ -1351,6 +1391,9 @@ function UserRow({ user: u, last, isSelf, onEdit, onDelete, onPermissions, delet
         {u.office?.name && (
           <div style={{ fontSize: 11.5, color: 'var(--c-text-3)', marginTop: 2 }}>{u.office.name}</div>
         )}
+      </td>
+      <td style={{ padding: '12px 16px', fontSize: 13, color: 'var(--c-text-2)' }}>
+        <DirectManager manager={u.direct_manager} />
       </td>
       <td style={{ padding: '12px 16px' }}>
         <LiveDot on={u.attendance_check} />
