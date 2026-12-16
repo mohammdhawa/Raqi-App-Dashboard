@@ -3,7 +3,7 @@
 // LeaveApproverChainPicker, fed from GET /attendance/leave-managers.
 // Only components are exported from this module (react-refresh).
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { CalendarPlus, Loader2, Check, AlertTriangle } from 'lucide-react'
 import api from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
@@ -58,11 +58,15 @@ function calendarDays(start, end) {
  * refreshed balance, so the parent can update without a second request.
  */
 export default function SubmitLeaveModal({ onClose, onSubmitted }) {
-  const { user } = useAuth()
+  const { user, refreshUser } = useAuth()
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   // Ordered approval chain — array order is decision order (`approver_ids`).
-  const [approverIds, setApproverIds] = useState([])
+  // It opens on the direct manager, the default first and last approver, when
+  // the leave rules accept them; the requester can still change it.
+  const defaultApprover = user?.direct_manager?.can_approve_leave ? user.direct_manager.id : null
+  const [approverIds, setApproverIds] = useState(() => (defaultApprover ? [defaultApprover] : []))
+  const prefilled = useRef(defaultApprover != null)
   // The type is named by id: it carries the balance policy with it, and the
   // legacy free-text `leave_type` is no longer sent.
   const [leaveTypeId, setLeaveTypeId] = useState('')
@@ -75,6 +79,19 @@ export default function SubmitLeaveModal({ onClose, onSubmitted }) {
   const [formError, setFormError] = useState('')
   const [errorBalance, setErrorBalance] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+
+  // A session cached before `direct_manager` existed has no such key: read
+  // /me once, and pre-fill when it arrives — unless the chain was already
+  // touched, so a deliberate removal is never undone.
+  const needsDirectManager = user != null && !('direct_manager' in user)
+  useEffect(() => {
+    if (needsDirectManager) refreshUser?.().catch(() => {})
+  }, [needsDirectManager, refreshUser])
+  useEffect(() => {
+    if (prefilled.current || defaultApprover == null) return
+    prefilled.current = true
+    setApproverIds(ids => (ids.length === 0 ? [defaultApprover] : ids))
+  }, [defaultApprover])
 
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape' && !submitting) onClose() }
