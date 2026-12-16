@@ -442,19 +442,21 @@ export default function OrgStructurePage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [gmRes, rolesRes] = await Promise.all([
+      // One round trip for everything, then any further department pages
+      // together: each request waits its turn on a single-process server.
+      const [gmRes, rolesRes, firstPage] = await Promise.all([
         api.get('/admin/general-management'),
         api.get('/admin/roles'),
+        api.get('/admin/departments', { params: { page: 1 } }),
       ])
       setGm(withType(gmRes.data.general_management, 'general_management'))
       setRoles(rolesRes.data.roles ?? [])
 
-      const all = []
-      for (let page = 1, last = 1; page <= last; page++) {
-        const res = await api.get('/admin/departments', { params: { page } })
-        all.push(...(res.data.departments?.data ?? []))
-        last = res.data.departments?.last_page ?? 1
-      }
+      const last = firstPage.data.departments?.last_page ?? 1
+      const rest = await Promise.all(
+        Array.from({ length: last - 1 }, (_, i) => api.get('/admin/departments', { params: { page: i + 2 } })),
+      )
+      const all = [firstPage, ...rest].flatMap(res => res.data.departments?.data ?? [])
       all.sort((a, b) => a.name.localeCompare(b.name, 'ar'))
       setDepartments(all)
     } catch (e) {
