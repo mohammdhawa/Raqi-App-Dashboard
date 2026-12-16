@@ -1,7 +1,8 @@
 import { createContext, useContext, useState, useCallback } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import api from '../services/api'
-import { canViewAttendanceReports } from '../utils/attendancePermissions'
+import { canReviewJustifications, canViewAttendanceAttempts, canViewAttendanceReports } from '../utils/attendancePermissions'
+import { canViewWorkLocations } from '../utils/workLocationForm'
 import { readToken, readUser, persistSession, persistUser, clearSession } from '../services/authStorage'
 
 const AuthContext = createContext(null)
@@ -101,9 +102,15 @@ export function AuthProvider({ children }) {
   // only, so mirroring the backend gate verbatim is what keeps a manager from
   // reaching a page that can only 403 them.
   const canViewLeaveRegister = user?.role === 'admin' || !!user?.can_view_attendance
+  // «أماكن العمل» — work_locations.view: admin and HR, or an explicit grant.
+  const canViewLocations = canViewWorkLocations(user)
+  // «محاولات الحضور» — attendance.attempts.view: admin and HR (D13).
+  const canViewAttempts = canViewAttendanceAttempts(user)
+  // «تبريرات الحضور» — attendance.justification.review: admin and HR.
+  const canReviewJustification = canReviewJustifications(user)
 
   return (
-    <AuthContext.Provider value={{ user, token, isAuthenticated, loading, canViewAttendance, canCheckAttendance, canViewLeaveRegister, login, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, token, isAuthenticated, loading, canViewAttendance, canCheckAttendance, canViewLeaveRegister, canViewLocations, canViewAttempts, canReviewJustification, login, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   )
@@ -135,6 +142,30 @@ export function RequireAttendanceAccess({ children }) {
 export function RequireLeaveRegisterAccess({ children }) {
   const { canViewLeaveRegister } = useAuth()
   if (!canViewLeaveRegister) {
+    return <Navigate to="/dashboard" replace />
+  }
+  return children
+}
+
+export function RequireWorkLocationAccess({ children }) {
+  const { canViewLocations } = useAuth()
+  if (!canViewLocations) {
+    return <Navigate to="/dashboard" replace />
+  }
+  return children
+}
+
+export function RequireAttemptsAccess({ children }) {
+  const { canViewAttempts } = useAuth()
+  if (!canViewAttempts) {
+    return <Navigate to="/dashboard" replace />
+  }
+  return children
+}
+
+export function RequireJustificationReview({ children }) {
+  const { canReviewJustification } = useAuth()
+  if (!canReviewJustification) {
     return <Navigate to="/dashboard" replace />
   }
   return children

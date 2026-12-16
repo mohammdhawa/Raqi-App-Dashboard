@@ -8,10 +8,12 @@ import {
 } from 'lucide-react'
 import { EXCUSED_META, LEAVE_COPY } from '../utils/leave'
 import { REJECTION_COPY } from '../utils/attendanceRejection'
-import { DepartmentSelect, SectionSelect, SearchInput } from '../components/attendance/filters'
+import { DepartmentSelect, SectionSelect, SearchInput, WorkLocationSelect } from '../components/attendance/filters'
+import GeoIndicators from '../components/attendance/GeoIndicators'
 import { ExportButton, SortableTh, ToggleChip } from '../components/attendance/controls'
 import { sortParams } from '../utils/attendanceQuery'
 import { useDeptSections } from '../utils/useDeptSections'
+import { attendanceFilterScope } from '../utils/attendanceScope'
 
 // Business rules run in Asia/Damascus; the from/to we send are plain Y-m-d
 // strings, so build them from local calendar fields (never toISOString, which
@@ -290,9 +292,13 @@ const COLS = [
 ]
 
 export default function AttendanceMonthlyReportPage() {
-  const { user } = useAuth()
+  const { user, canViewLocations } = useAuth()
   const navigate = useNavigate()
-  const hasFullAccess = user?.role === 'admin' || !!user?.can_view_attendance
+  // Which unit pickers this viewer gets — the server scopes every listing to
+  // the people they supervise (D2); see utils/attendanceScope.
+  const filterScope = attendanceFilterScope(user)
+  const hasFullAccess = filterScope.pickDepartment
+  const showSections = hasFullAccess || filterScope.departmentId != null
 
   const initial = lastMonthRange()
   // The whole view — range, filters, sorting — lives in the URL, not in
@@ -312,6 +318,7 @@ export default function AttendanceMonthlyReportPage() {
   const departmentId = query.get('department_id') ?? ''
   const sectionId = query.get('section_id') ?? ''
   const search = query.get('search') ?? ''
+  const workLocationId = query.get('work_location_id') ?? ''
   // "Only rows with …" filters — totals are recomputed server-side over the
   // surviving rows, so the tiles/footer stay consistent with the table.
   const hasAbsences = query.get('has_absences') === '1'
@@ -352,6 +359,7 @@ export default function AttendanceMonthlyReportPage() {
   const setDepartmentId = useCallback(v => patchQuery({ department_id: v, section_id: '' }), [patchQuery])
   const setSectionId = useCallback(v => patchQuery({ section_id: v }), [patchQuery])
   const setSearch = useCallback(v => patchQuery({ search: v }), [patchQuery])
+  const setWorkLocationId = useCallback(v => patchQuery({ work_location_id: v }), [patchQuery])
   const setHasAbsences = useCallback(v => patchQuery({ has_absences: v }), [patchQuery])
   const setHasMissingCheckouts = useCallback(v => patchQuery({ has_missing_checkouts: v }), [patchQuery])
   const setSort = useCallback(
@@ -364,9 +372,10 @@ export default function AttendanceMonthlyReportPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  // Managers/chiefs have no department picker (dept-locked server-side) but
-  // may still filter by section — feed them their own department's sections.
-  const sectionDeptId = hasFullAccess ? departmentId : (user?.department_id ?? '')
+  // A department manager has no department picker but may filter by the
+  // sections of the department they run; section and office managers get
+  // neither (their scope is a single unit).
+  const sectionDeptId = hasFullAccess ? departmentId : (filterScope.departmentId ?? '')
   const sections = useDeptSections(sectionDeptId, departments, { canFetch: user?.role === 'admin' })
   const reqRef = useRef(0)
 
@@ -393,10 +402,11 @@ export default function AttendanceMonthlyReportPage() {
     if (departmentId)        params.department_id = departmentId
     if (sectionId)           params.section_id = sectionId
     if (search.trim())       params.search = search.trim()
+    if (workLocationId)      params.work_location_id = workLocationId
     if (hasAbsences)         params.has_absences = 1
     if (hasMissingCheckouts) params.has_missing_checkouts = 1
     return { ...params, ...sortParams(sort) }
-  }, [from, to, departmentId, sectionId, search, hasAbsences, hasMissingCheckouts, sort])
+  }, [from, to, departmentId, sectionId, search, workLocationId, hasAbsences, hasMissingCheckouts, sort])
 
   const fetchReport = useCallback(async () => {
     if (!from || !to || rangeInvalid || rangeTooLong) return
@@ -459,8 +469,9 @@ export default function AttendanceMonthlyReportPage() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
         <SearchInput value={search} onChange={setSearch} />
         {hasFullAccess && <DepartmentSelect departments={departments} value={departmentId} onChange={setDepartmentId} />}
-        {/* Managers/chiefs see it too — fed from their own department */}
-        <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={hasFullAccess && !departmentId} />
+        {/* A department manager sees it too — fed from the department they run */}
+        {showSections && <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={hasFullAccess && !departmentId} />}
+        {canViewLocations && <WorkLocationSelect value={workLocationId} onChange={setWorkLocationId} />}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <CalendarRange size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
           <input type="date" value={from} onChange={e => setRange({ from: e.target.value, to })} style={dateInputStyle} />
@@ -526,6 +537,8 @@ export default function AttendanceMonthlyReportPage() {
             accent={{ bg: 'var(--c-surface-2)', color: 'var(--c-text-2)' }} />
         </div>
       )}
+
+      {!rangeError && <GeoIndicators geo={report?.geo} />}
 
       {/* Table */}
       <div style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>

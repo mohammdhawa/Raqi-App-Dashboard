@@ -24,6 +24,8 @@ export function buildUserCreatePayload(form) {
     office_id:             idOrNull(form.office_id),
     password:              form.password,
     password_confirmation: form.password_confirmation,
+    // Left out when unset, so the server's default location applies.
+    ...(idOrNull(form.work_location_id) !== null ? { work_location_id: idOrNull(form.work_location_id) } : {}),
   }
 }
 
@@ -83,6 +85,13 @@ export function buildUserUpdatePayload(initial, form) {
     payload.office_id = payload.section_id === null ? null : officeId
   } else if (officeId !== idOrNull(initial.office_id)) {
     payload.office_id = officeId
+  }
+
+  // Every account has a work location, so there is no "cleared" value to send:
+  // only a move to another location travels (and is recorded in its history).
+  const workLocationId = idOrNull(form.work_location_id)
+  if (workLocationId !== null && workLocationId !== idOrNull(initial.work_location_id)) {
+    payload.work_location_id = workLocationId
   }
 
   return payload

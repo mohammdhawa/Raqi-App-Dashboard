@@ -4,7 +4,8 @@
 // section_id doesn't belong to the department_id) — see useDeptSections.
 
 import { useState, useEffect } from 'react'
-import { Building2, Layers, Search, X } from 'lucide-react'
+import { Building2, Layers, MapPin, Search, X } from 'lucide-react'
+import { liteWorkLocations } from '../workLocations/api'
 
 const controlStyle = {
   height: 38, padding: '0 10px', borderRadius: 4, minWidth: 150,
@@ -23,6 +24,29 @@ export function DepartmentSelect({ departments, value, onChange }) {
       >
         <option value="">الإدارة: الكل</option>
         {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+      </select>
+    </div>
+  )
+}
+
+// «مكان العمل» — for viewers who may read work locations (admin / HR). The
+// list loads itself; render it only when the viewer has that permission.
+export function WorkLocationSelect({ value, onChange }) {
+  const [locations, setLocations] = useState([])
+  useEffect(() => {
+    let alive = true
+    liteWorkLocations().then(list => { if (alive) setLocations(list ?? []) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <MapPin size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
+      <select
+        value={value} onChange={e => onChange(e.target.value)}
+        style={{ ...controlStyle, color: value ? 'var(--c-text)' : 'var(--c-text-2)' }}
+      >
+        <option value="">مكان العمل: الكل</option>
+        {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
       </select>
     </div>
   )

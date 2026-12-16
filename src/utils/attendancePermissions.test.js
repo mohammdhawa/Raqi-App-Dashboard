@@ -55,3 +55,22 @@ test('recognizes only the new rejection capability denial', () => {
     data: { error: 'attendance_reject_forbidden' },
   }), false)
 })
+
+test('justifications are reviewed by admin and HR, never by managers', async () => {
+  const { canReviewJustifications } = await import('./attendancePermissions.js')
+  assert.equal(canReviewJustifications({ role: 'admin' }), true)
+  assert.equal(canReviewJustifications({ role: 'employee', can_view_attendance: true }), true)
+  assert.equal(canReviewJustifications({ role: 'manager', team_attendance_access: true }), false)
+  assert.equal(canReviewJustifications({ role: 'chief' }), false)
+  assert.equal(canReviewJustifications(null), false)
+})
+
+test('attempts are visible to admin and HR only', async () => {
+  const { canViewAttendanceAttempts, canManageGeoSettings } = await import('./attendancePermissions.js')
+  assert.equal(canViewAttendanceAttempts({ role: 'admin' }), true)
+  assert.equal(canViewAttendanceAttempts({ role: 'employee', can_view_attendance: true }), true)
+  assert.equal(canViewAttendanceAttempts({ role: 'manager', team_attendance_access: true }), false)
+  assert.equal(canViewAttendanceAttempts({ role: 'employee', permissions: ['attendance.attempts.view'] }), true)
+  assert.equal(canManageGeoSettings({ role: 'employee', can_view_attendance: true }), false)
+  assert.equal(canManageGeoSettings({ role: 'admin' }), true)
+})
