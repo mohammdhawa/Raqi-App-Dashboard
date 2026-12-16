@@ -31,6 +31,7 @@ const DocumentSubmitPage = lazyPage(() => import('./pages/DocumentSubmitPage'))
 const DocumentDetailPage = lazyPage(() => import('./pages/DocumentDetailPage'))
 const MyAttendancePage = lazyPage(() => import('./pages/MyAttendancePage'))
 const MyAttendanceHistoryPage = lazyPage(() => import('./pages/MyAttendanceHistoryPage'))
+const MyTeamPage = lazyPage(() => import('./pages/MyTeamPage'))
 
 function HomeRedirect() {
   const { user } = useAuth()
@@ -50,6 +51,8 @@ export default function App() {
                 <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/attendance" element={<RequireAttendanceCheck><MyAttendancePage /></RequireAttendanceCheck>} />
                 <Route path="/attendance/history" element={<RequireAttendanceCheck><MyAttendanceHistoryPage /></RequireAttendanceCheck>} />
+                {/* Open to anyone signed in: the API lists only the caller's own direct reports. */}
+                <Route path="/team" element={<MyTeamPage />} />
                 <Route path="/admin/attendance" element={<RequireAttendanceAccess><AttendancePage /></RequireAttendanceAccess>} />
                 <Route path="/admin/attendance/report" element={<RequireAttendanceAccess><AttendanceReportPage /></RequireAttendanceAccess>} />
                 <Route path="/admin/attendance/monthly" element={<RequireAttendanceAccess><AttendanceMonthlyReportPage /></RequireAttendanceAccess>} />

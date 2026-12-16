@@ -6,7 +6,7 @@ import {
   LayoutDashboard, Inbox, Send, Plus,
   Users, Building2, Layers, LayoutTemplate, History,
   Settings, LogOut, Files, Fingerprint, CalendarCheck, ClipboardList, CalendarRange, WalletCards,
-  Megaphone, Tags, Network,
+  Megaphone, Tags, Network, UsersRound,
 } from 'lucide-react'
 
 // Grouped by what the person is doing rather than by who may do it: every
@@ -17,6 +17,8 @@ const NAV = [
     items: [
       { label: 'لوحة المعلومات', icon: LayoutDashboard, path: '/dashboard' },
       { label: 'تسجيل الحضور', icon: Fingerprint, path: '/attendance', show: (auth) => auth.canCheckAttendance },
+      // Whoever is the designated manager of a unit: who reports to them.
+      { label: 'فريقي', icon: UsersRound, path: '/team', show: (auth) => Boolean(auth.user?.managed_unit) },
     ],
   },
   {
@@ -100,7 +102,14 @@ const ROLE_LABELS = { admin: 'مدير النظام', chief: 'الرئيس ال�
 
 export default function Sidebar({ isOpen, onNavigate }) {
   const auth = useAuth()
-  const { user, logout } = auth
+  const { user, logout, refreshUser } = auth
+
+  // A session saved before the API sent `managed_unit` has no such key, so
+  // «فريقي» could not know to show: read /me once to fill it in.
+  const needsManagedUnit = user != null && !('managed_unit' in user)
+  useEffect(() => {
+    if (needsManagedUnit) refreshUser?.()
+  }, [needsManagedUnit, refreshUser])
 
   const [inboxPendingCount, setInboxPendingCount] = useState(0)
 
