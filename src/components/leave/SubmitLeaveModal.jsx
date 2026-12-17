@@ -64,9 +64,8 @@ const MANAGER_TITLES = {
   general_management: 'المدير العام',
 }
 
-// The fixed chain: the direct manager, with no way to remove, reorder or
-// replace them.
-function LockedApprover({ manager }) {
+// One step of the fixed chain, with no way to remove, reorder or replace it.
+function LockedApprover({ manager, step }) {
   const title = MANAGER_TITLES[manager.unit?.type] ?? 'المدير المباشر'
   const unitName = manager.unit?.type === 'general_management' ? null : manager.unit?.name
   return (
@@ -80,7 +79,7 @@ function LockedApprover({ manager }) {
       <span style={{
         width: 24, height: 24, borderRadius: '50%', background: 'var(--c-primary)', color: '#fff',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700,
-      }}>1</span>
+      }}>{step}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 700 }}>{manager.name}</div>
         <div style={{ fontSize: 11.5, color: 'var(--c-text-3)' }}>
@@ -96,13 +95,17 @@ export default function SubmitLeaveModal({ onClose, onSubmitted }) {
   const { user, refreshUser } = useAuth()
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
-  // The direct manager, when the leave rules accept them, is the whole chain —
-  // the first and last approver — and cannot be changed (the server refuses
-  // any other). Only without one does the requester pick an ordered chain;
-  // array order is decision order (`approver_ids`).
-  const lockedApprover = user?.direct_manager?.can_approve_leave ? user.direct_manager : null
+  // The chain is fixed by the server (`leave_approvers`, in order): the direct
+  // manager and, when they are below department level, then the department's
+  // manager. It cannot be changed (the server refuses any other). A server
+  // older than the field fixed it to the direct manager alone, when the leave
+  // rules accepted them. Only with no fixed chain does the requester pick an
+  // ordered one; array order is decision order (`approver_ids`).
+  const lockedApprovers = Array.isArray(user?.leave_approvers)
+    ? user.leave_approvers
+    : (user?.direct_manager?.can_approve_leave ? [user.direct_manager] : [])
   const [pickedIds, setApproverIds] = useState([])
-  const approverIds = lockedApprover ? [lockedApprover.id] : pickedIds
+  const approverIds = lockedApprovers.length ? lockedApprovers.map(a => a.id) : pickedIds
   // The type is named by id: it carries the balance policy with it, and the
   // legacy free-text `leave_type` is no longer sent.
   const [leaveTypeId, setLeaveTypeId] = useState('')
@@ -116,9 +119,9 @@ export default function SubmitLeaveModal({ onClose, onSubmitted }) {
   const [errorBalance, setErrorBalance] = useState(null)
   const [submitting, setSubmitting] = useState(false)
 
-  // A session cached before `direct_manager` existed has no such key: read
-  // /me once, and the chain locks to the direct manager when it arrives.
-  const needsDirectManager = user != null && !('direct_manager' in user)
+  // A session cached before `leave_approvers` existed has no such key: read
+  // /me once, and the chain locks when it arrives.
+  const needsDirectManager = user != null && !('leave_approvers' in user)
   useEffect(() => {
     if (needsDirectManager) refreshUser?.().catch(() => {})
   }, [needsDirectManager, refreshUser])
@@ -300,12 +303,19 @@ export default function SubmitLeaveModal({ onClose, onSubmitted }) {
             </div>
           )}
 
-          {lockedApprover ? (
+          {lockedApprovers.length ? (
             <Field
-              label="المعتمد" required error={errors.approverIds}
-              hint="يُرسل الطلب إلى مديرك المباشر للموافقة، ولا يمكن تغيير المعتمد."
+              label={lockedApprovers.length === 1 ? 'المعتمد' : 'سلسلة الاعتماد'}
+              required error={errors.approverIds}
+              hint={lockedApprovers.length === 1
+                ? 'يُرسل الطلب إلى مديرك المباشر للموافقة، ولا يمكن تغيير المعتمد.'
+                : `يُرسل الطلب إلى مديرك المباشر ثم إلى ${MANAGER_TITLES[lockedApprovers[1].unit?.type] ?? 'المعتمد التالي'} للموافقة، ولا يمكن تغيير المعتمدين.`}
             >
-              <LockedApprover manager={lockedApprover} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {lockedApprovers.map((manager, index) => (
+                  <LockedApprover key={manager.id} manager={manager} step={index + 1} />
+                ))}
+              </div>
             </Field>
           ) : (
             <Field
