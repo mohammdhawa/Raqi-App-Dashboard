@@ -14,7 +14,7 @@ import { downloadXlsx, readApiError } from '../../utils/attendanceQuery'
 
 const controlStyle = {
   height: 38, padding: '0 10px', borderRadius: 4,
-  background: '#fff', border: '1px solid var(--c-border)',
+  background: 'var(--c-card)', border: '1px solid var(--c-border)',
   fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
   cursor: 'pointer', direction: 'rtl', outline: 'none',
 }
@@ -46,7 +46,7 @@ export function ExportButton({ url, params, filename, disabled }) {
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 7,
         height: 38, padding: '0 14px', borderRadius: 4, whiteSpace: 'nowrap',
-        background: '#fff', border: '1px solid var(--c-border)',
+        background: 'var(--c-card)', border: '1px solid var(--c-border)',
         fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700,
         color: 'var(--c-approved)',
         cursor: (busy || disabled) ? 'default' : 'pointer',
@@ -117,8 +117,8 @@ export function ToggleChip({ label, active, onChange, icon: Icon, title }) {
         display: 'inline-flex', alignItems: 'center', gap: 6,
         height: 38, padding: '0 12px', borderRadius: 4, whiteSpace: 'nowrap',
         border: active ? 'none' : '1px solid var(--c-border)',
-        background: active ? 'var(--c-primary)' : '#fff',
-        color: active ? '#fff' : 'var(--c-text-2)',
+        background: active ? 'var(--c-primary)' : 'var(--c-card)',
+        color: active ? 'var(--c-on-primary)' : 'var(--c-text-2)',
         fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
       }}
     >
@@ -172,7 +172,7 @@ export function MultiSelect({ icon: Icon, label, options, values, onChange, disa
           color: values.length ? 'var(--c-text)' : 'var(--c-text-2)',
           cursor: disabled ? 'not-allowed' : 'pointer',
           opacity: disabled ? 0.55 : 1,
-          background: disabled ? 'var(--c-surface)' : '#fff',
+          background: disabled ? 'var(--c-surface)' : 'var(--c-card)',
         }}
       >
         {values.length ? `${label} (${values.length})` : `${label}: الكل`}
@@ -183,7 +183,7 @@ export function MultiSelect({ icon: Icon, label, options, values, onChange, disa
         <div style={{
           position: 'absolute', top: 'calc(100% + 6px)', insetInlineStart: 0, zIndex: 40,
           minWidth: 230, maxHeight: 300, overflowY: 'auto',
-          background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8,
+          background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8,
           boxShadow: 'var(--sh-card-lg)', padding: 6,
         }}>
           {options.length > 8 && (

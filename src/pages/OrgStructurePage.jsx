@@ -41,7 +41,7 @@ function IconBtn({ onClick, title, children }) {
       onClick={onClick} title={title}
       style={{
         width: 30, height: 30, borderRadius: 4, border: '1px solid var(--c-border)',
-        background: '#fff', color: 'var(--c-text-2)', cursor: 'pointer',
+        background: 'var(--c-card)', color: 'var(--c-text-2)', cursor: 'pointer',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
       }}
     >
@@ -100,7 +100,7 @@ function ManagerPicker({ value, onChange }) {
                 key={u.id} onClick={() => onChange(u)}
                 style={{
                   display: 'block', width: '100%', textAlign: 'right', padding: '9px 12px', border: 0,
-                  borderBottom: '1px solid var(--c-border)', background: '#fff', cursor: 'pointer', fontFamily: 'var(--font-sans)',
+                  borderBottom: '1px solid var(--c-border)', background: 'var(--c-card)', cursor: 'pointer', fontFamily: 'var(--font-sans)',
                 }}
               >
                 <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--c-text)' }}>{u.name}</span>
@@ -349,7 +349,7 @@ function RolesDrawer({ unit, roles, onClose, onSaved }) {
         return (
           <div key={role.key} style={{
             border: `1.5px solid ${entry ? 'var(--c-primary)' : 'var(--c-border)'}`, borderRadius: 6,
-            padding: '12px 14px', marginBottom: 10, background: entry ? 'var(--c-surface)' : '#fff',
+            padding: '12px 14px', marginBottom: 10, background: entry ? 'var(--c-surface)' : 'var(--c-card)',
           }}>
             <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
               <input type="checkbox" checked={Boolean(entry)} onChange={() => toggle(role.key)} style={{ marginTop: 3 }} />
@@ -394,7 +394,7 @@ function UnitRow({ unit, depth, expanded, onToggle, hasChildren, onEdit, onRoles
     <div style={{
       display: 'flex', alignItems: 'center', gap: 10, padding: '11px 14px',
       paddingInlineStart: 14 + depth * 26, borderBottom: '1px solid var(--c-border)',
-      background: depth === 0 ? 'var(--c-surface)' : '#fff', flexWrap: 'wrap',
+      background: depth === 0 ? 'var(--c-surface)' : 'var(--c-card)', flexWrap: 'wrap',
     }}>
       <button
         onClick={onToggle} disabled={!hasChildren}
@@ -521,7 +521,7 @@ export default function OrgStructurePage() {
             { label: 'وحدة بدون ختم', value: counts.noStamp, Icon: Stamp },
             { label: 'وحدة بدون مدير معتمد', value: counts.noManager, Icon: UserRound },
           ].map(({ label, value, Icon }) => (
-            <div key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 9, background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, padding: '9px 14px' }}>
+            <div key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 9, background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, padding: '9px 14px' }}>
               <Icon size={15} style={{ color: 'var(--c-primary)' }} />
               <span style={{ fontSize: 17, fontWeight: 800 }}>{loading ? '…' : value}</span>
               <span style={{ fontSize: 12, color: 'var(--c-text-2)', fontWeight: 600 }}>{label}</span>
@@ -530,7 +530,7 @@ export default function OrgStructurePage() {
         </div>
       </div>
 
-      <div style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
+      <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
         {loading && <div style={{ padding: 24, fontSize: 13, color: 'var(--c-text-2)' }}>جارٍ التحميل...</div>}
         {!loading && gm && (
           <>

@@ -63,8 +63,8 @@ const TYPE_META = {
 }
 
 const ROLE_META = {
-  admin:    { label: 'مدير النظام',   bg: 'var(--c-primary)',     color: '#fff' },
-  chief:    { label: 'الرئيس الأعلى', bg: 'var(--c-accent-tint)', color: '#6B5B35' },
+  admin:    { label: 'مدير النظام',   bg: 'var(--c-primary)',     color: 'var(--c-on-primary)' },
+  chief:    { label: 'الرئيس الأعلى', bg: 'var(--c-accent-tint)', color: 'var(--c-accent-text)' },
   manager:  { label: 'مدير',          bg: 'rgba(29,84,70,0.09)', color: 'var(--c-primary)' },
   employee: { label: 'موظف',          bg: 'var(--c-surface-2)',   color: 'var(--c-text-2)' },
 }
@@ -105,13 +105,13 @@ const TABLE_COLS_LEAVE = [
 
 const dateInputStyle = {
   height: 38, borderRadius: 4, border: '1px solid var(--c-border)',
-  background: '#fff', padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)',
+  background: 'var(--c-card)', padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)',
   color: 'var(--c-text-2)', outline: 'none', cursor: 'pointer',
 }
 
 const deptSelectStyle = {
   height: 38, padding: '0 10px', borderRadius: 4, minWidth: 140,
-  background: '#fff', border: '1px solid var(--c-border)',
+  background: 'var(--c-card)', border: '1px solid var(--c-border)',
   fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
   cursor: 'pointer', direction: 'rtl', outline: 'none',
 }
@@ -169,8 +169,8 @@ function InitialsTag({ name, size = 34 }) {
   return (
     <div style={{
       width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: 'linear-gradient(135deg, var(--c-primary), #1D5446)',
-      color: '#fff', fontWeight: 800, fontSize: size * 0.34,
+      background: 'var(--c-primary)',
+      color: 'var(--c-on-primary)', fontWeight: 800, fontSize: size * 0.34,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       {initials}
@@ -241,7 +241,7 @@ function SelfieTag({ record, onView }) {
         border: 'none', cursor: 'pointer', fontFamily: 'var(--font-sans)',
         transition: 'background .12s, color .12s',
       }}
-      onMouseEnter={e => { e.currentTarget.style.background = 'var(--c-primary)'; e.currentTarget.style.color = '#fff' }}
+      onMouseEnter={e => { e.currentTarget.style.background = 'var(--c-primary)'; e.currentTarget.style.color = 'var(--c-on-primary)' }}
       onMouseLeave={e => { e.currentTarget.style.background = 'var(--c-surface-2)'; e.currentTarget.style.color = 'var(--c-text-2)' }}
     >
       <Camera size={12} />
@@ -276,7 +276,7 @@ function SelfiePreviewModal({ record, onClose }) {
       <div
         onClick={e => e.stopPropagation()}
         style={{
-          width: 'min(420px, 100%)', background: '#fff', borderRadius: 8,
+          width: 'min(420px, 100%)', background: 'var(--c-card)', borderRadius: 8,
           overflow: 'hidden', boxShadow: 'var(--sh-card-lg)',
         }}
       >
@@ -302,7 +302,7 @@ function SelfiePreviewModal({ record, onClose }) {
                 onClick={() => window.open(url, '_blank', 'noopener,noreferrer')} title="فتح في تبويب جديد"
                 style={{
                   width: 34, height: 34, borderRadius: 4,
-                  border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)',
+                  border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)',
                   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
                 }}
               >
@@ -313,7 +313,7 @@ function SelfiePreviewModal({ record, onClose }) {
               onClick={onClose} title="إغلاق"
               style={{
                 width: 34, height: 34, borderRadius: 4,
-                border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)',
+                border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)',
                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
               }}
             >
@@ -643,7 +643,7 @@ function LeaveRow({ item, last, onUndoExcuse, onReturnToWork }) {
             onClick={() => onUndoExcuse(item)} title={LEAVE_COPY.undoExcuseTitle}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px',
-              borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff',
+              borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
               fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800,
               color: 'var(--c-text-2)', whiteSpace: 'nowrap', cursor: 'pointer',
             }}
@@ -655,7 +655,7 @@ function LeaveRow({ item, last, onUndoExcuse, onReturnToWork }) {
             onClick={() => onReturnToWork(item)} title={LEAVE_COPY.returnToWorkTitle}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px',
-              borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff',
+              borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
               fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800,
               color: 'var(--c-text-2)', whiteSpace: 'nowrap', cursor: 'pointer',
             }}
@@ -678,8 +678,8 @@ function PagBtn({ children, active, disabled, onClick }) {
         width: 32, height: 32, borderRadius: 4,
         cursor: disabled ? 'default' : 'pointer',
         border: active ? 'none' : '1px solid var(--c-border)',
-        background: active ? 'var(--c-primary)' : '#fff',
-        color: active ? '#fff' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
+        background: active ? 'var(--c-primary)' : 'var(--c-card)',
+        color: active ? 'var(--c-on-primary)' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
         fontFamily: 'var(--font-sans)', fontWeight: active ? 700 : 400,
         fontSize: active ? 12.5 : 14,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -1162,7 +1162,7 @@ export default function AttendancePage() {
 
       {/* ── Main card ───────────────────────────────────────────────────── */}
       <div style={{
-        background: '#fff', border: '1px solid var(--c-border)',
+        background: 'var(--c-card)', border: '1px solid var(--c-border)',
         borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
       }}>
 
@@ -1185,7 +1185,7 @@ export default function AttendancePage() {
                   display: 'inline-flex', alignItems: 'center', gap: 7,
                   height: 36, padding: '0 14px', borderRadius: 4, border: 'none',
                   background: active ? 'var(--c-primary)' : 'transparent',
-                  color: active ? '#fff' : 'var(--c-text-2)',
+                  color: active ? 'var(--c-on-primary)' : 'var(--c-text-2)',
                   fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
                   cursor: 'pointer', transition: 'background .12s',
                 }}

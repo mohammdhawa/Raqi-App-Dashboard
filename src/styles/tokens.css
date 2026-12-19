@@ -1,62 +1,154 @@
 /*
- * Sunaa UI tokens (Digital Brand Sheet · 01 Foundations · v1.0), light set.
+ * SUNAA dashboard tokens: light set on :root, dark set on [data-theme="dark"].
  *
- * Token names predate the Sunaa identity and are kept so call-sites did not
- * have to change: `--c-primary` is the sheet's `brand-green` (headers, solid
- * buttons, active states) and `--c-accent` is the sheet's `primary` (bronze:
- * the active-state block, the base rule under dark blocks, CTA fills).
+ * Token names predate the SUNAA redesign and are kept so call-sites did not
+ * have to change. `--c-primary` is the solid action colour (buttons, active
+ * fills, links) and `--c-on-primary` the text set on it: dark green with white
+ * text in the light theme, pale green with dark text in the dark theme. Every
+ * status colour follows the same rule, so `color: var(--c-on-primary)` reads
+ * on any solid status fill in either theme.
  */
 :root {
-  /* Brand green */
-  --c-primary: #1D5446;
-  --c-primary-hover: #163F34;
-  /* Sunaa blocks are flat ("poured, solid"); the gradient stop equals the
-     base so existing gradients render as one solid fill. */
-  --c-primary-grad: #1D5446;
-  --c-primary-light: rgba(29,84,70,0.08);
+  color-scheme: light;
+
+  /* Action green */
+  --c-primary: #174d39;
+  --c-primary-hover: #113c2c;
+  --c-primary-grad: #174d39;
+  --c-primary-light: rgba(29, 90, 66, 0.08);
+  --c-on-primary: #ffffff;
+  /* Selected text and icons (nav, tabs, links) */
+  --c-active: #1d5a42;
+  /* Headings and big figures */
+  --c-ink: #173d30;
 
   /* Bronze */
-  --c-accent: #857245;
-  --c-accent-hover: #6B5B35;
-  --c-accent-text: #6B5B35;      /* bronze as text on light surfaces */
-  --c-accent-on-dark: #D9C28E;   /* bronze as text/icon on brand green */
-  --c-accent-tint: #EFEADF;
-  --c-accent-soft: rgba(133,114,69,0.25);
+  --c-accent: #81632d;
+  --c-accent-hover: #6b5225;
+  --c-accent-text: #81632d;
+  --c-accent-on-dark: #e2d5a9;   /* bronze as text on the brand-green blocks */
+  --c-accent-tint: #f6edda;
+  --c-accent-soft: rgba(129, 99, 45, 0.18);
 
-  /* Surfaces: warm concrete page, white cards, sunken wells */
-  --c-bg: #F3F1EC;
-  --c-card: #FFFFFF;
-  --c-surface: #F3F1EC;
-  --c-surface-2: #E7E3DA;
-  --c-concrete: #D8D4CB;
-  --c-border: #D6D1C6;
-  --c-border-strong: #C2BCAE;
+  /* Surfaces: soft sage page, white panels, sunken wells */
+  --c-bg: #f4f5ef;
+  --c-card: #ffffff;
+  --c-surface: #f4f6f1;
+  --c-surface-2: #e9eee6;
+  --c-concrete: #d5dccf;
+  --c-border: #dce2d8;
+  --c-border-strong: #c5cfc0;
 
   /* Text */
-  --c-text: #0E1613;
-  --c-text-2: #4A5551;
-  --c-text-3: #6F7873;
+  --c-text: #21382c;
+  --c-text-2: #45594d;
+  --c-text-3: #5d7064;
 
-  /* Status. Pending is amber, not bronze, so a status never reads as brand. */
-  --c-approved: #2E7D5B;
-  --c-approved-bg: #E3F1EA;
-  --c-rejected: #B3261E;
-  --c-rejected-bg: #FBEAE8;
-  --c-pending: #8A5A0B;
-  --c-pending-bg: #FBF1D9;
+  /* Status: text colour, then the tint it sits on */
+  --c-approved: #2d6a4c;
+  --c-approved-bg: #e3eee2;
+  --c-rejected: #934e41;
+  --c-rejected-bg: #f6e6e1;
+  --c-rejected-border: #e7c9c1;
+  --c-pending: #81632d;
+  --c-pending-bg: #f6edda;
+  --c-info: #315e73;
+  --c-info-bg: #deebee;
+  --c-purple: #6c5c82;
+  --c-purple-bg: #e9e6ef;
 
-  /* Layers are separated by hairline borders; shadows stay faint. */
-  --sh-card: 0 1px 2px rgba(14,22,19,0.04);
-  --sh-card-lg: 0 6px 16px rgba(14,22,19,0.08), 0 1px 2px rgba(14,22,19,0.04);
+  /* Chart series */
+  --c-chart-1: #204e3d;
+  --c-chart-2: #b79755;
+  --c-chart-3: #bb8478;
+  --c-chart-fill: #74a888;
+  --c-bar: #77a085;
 
-  /* Radius: sharper than the old identity */
-  --r-sm: 2px;
-  --r-md: 4px;
-  --r-lg: 8px;
+  /* Always-dark brand surfaces: the sidebar and the hero blocks */
+  --c-sidebar: #153a2e;
+  --c-side-ink: #eef4e9;
+  --c-side-muted: #bacfc0;
+  --c-side-group: #9bb7a3;
+  --c-side-sel: #b7d1b7;
+  --c-side-sel-ink: #163c2b;
+  --c-side-on: #f8e7b4;
+  --c-hero: #204e3b;
+  --c-hero-ink: #f4f7ed;
+  --c-hero-muted: #d9e7d9;
 
-  /* Typography */
-  --font-sans: 'IBM Plex Sans Arabic', system-ui, sans-serif;
-  /* Plex Mono has no Arabic glyphs; fall back to the body face for them, not
-     to a system monospace Arabic. */
-  --font-mono: 'IBM Plex Mono', 'IBM Plex Sans Arabic', ui-monospace, monospace;
+  /* Printed paper (document and template previews) stays light */
+  --c-paper: #fffcf3;
+  --c-paper-ink: #233c2e;
+  --c-paper-edge: #dedfd3;
+  --c-paper-rule: #5e795e;
+
+  --sh-card: none;
+  --sh-card-lg: 0 10px 28px rgba(32, 62, 48, 0.12), 0 1px 3px rgba(32, 62, 48, 0.06);
+  --sh-tab: 0 1px 4px rgba(32, 62, 48, 0.13);
+
+  /* Radius */
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 13px;
+  --r-xl: 16px;
+
+  /* Typography: Cairo for text, Inter for figures and Latin references */
+  --font-sans: 'Cairo', system-ui, sans-serif;
+  --font-mono: 'Inter', 'Cairo', system-ui, sans-serif;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --c-primary: #b3d9b6;
+  --c-primary-hover: #c6e5c8;
+  --c-primary-grad: #b3d9b6;
+  --c-primary-light: rgba(182, 221, 187, 0.10);
+  --c-on-primary: #173125;
+  --c-active: #b6ddbb;
+  --c-ink: #e9f2df;
+
+  --c-accent: #dabc80;
+  --c-accent-hover: #e6cb94;
+  --c-accent-text: #edcc8d;
+  --c-accent-on-dark: #e2d5a9;
+  --c-accent-tint: #403728;
+  --c-accent-soft: rgba(237, 204, 141, 0.16);
+
+  --c-bg: #121917;
+  --c-card: #1c2521;
+  --c-surface: #222e27;
+  --c-surface-2: #2a362f;
+  --c-concrete: #3a483f;
+  --c-border: #344238;
+  --c-border-strong: #46574b;
+
+  --c-text: #edf3e8;
+  --c-text-2: #c9d5cb;
+  --c-text-3: #a9b9ad;
+
+  --c-approved: #9ecda7;
+  --c-approved-bg: #2a4433;
+  --c-rejected: #efb5a7;
+  --c-rejected-bg: #462f2b;
+  --c-rejected-border: #72504b;
+  --c-pending: #edcc8d;
+  --c-pending-bg: #403728;
+  --c-info: #afcfd9;
+  --c-info-bg: #263c42;
+  --c-purple: #d1c0e5;
+  --c-purple-bg: #373341;
+
+  --c-chart-1: #9ecda7;
+  --c-chart-2: #d8b877;
+  --c-chart-3: #d99a8c;
+  --c-chart-fill: #74a888;
+  --c-bar: #79a487;
+
+  --c-sidebar: #172a22;
+  --c-side-muted: #aabdac;
+  --c-hero: #224a39;
+
+  --sh-card-lg: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 0 1px #344238;
+  --sh-tab: inset 0 0 0 1px #405a48;
 }

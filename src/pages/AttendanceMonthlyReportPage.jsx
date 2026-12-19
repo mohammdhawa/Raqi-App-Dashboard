@@ -73,15 +73,15 @@ function readApiError(err) {
 }
 
 const dateInputStyle = {
-  height: 38, borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff',
+  height: 38, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
   padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)', color: 'var(--c-text-2)', outline: 'none', cursor: 'pointer',
 }
 
 const presetBtnStyle = (active) => ({
   height: 38, padding: '0 12px', borderRadius: 4, whiteSpace: 'nowrap',
   border: active ? 'none' : '1px solid var(--c-border)',
-  background: active ? 'var(--c-primary)' : '#fff',
-  color: active ? '#fff' : 'var(--c-text-2)',
+  background: active ? 'var(--c-primary)' : 'var(--c-card)',
+  color: active ? 'var(--c-on-primary)' : 'var(--c-text-2)',
   fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
 })
 
@@ -91,8 +91,8 @@ function InitialsTag({ name, size = 34 }) {
   return (
     <div style={{
       width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: 'linear-gradient(135deg, var(--c-primary), #1D5446)',
-      color: '#fff', fontWeight: 800, fontSize: size * 0.34,
+      background: 'var(--c-primary)',
+      color: 'var(--c-on-primary)', fontWeight: 800, fontSize: size * 0.34,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       {initials}
@@ -155,7 +155,7 @@ function SummaryTile({ icon: Icon, label, value, accent, hint }) {
   return (
     <div style={{
       flex: 1, minWidth: 150, display: 'flex', alignItems: 'center', gap: 12,
-      padding: '13px 15px', borderRadius: 8, background: '#fff', border: '1px solid var(--c-border)',
+      padding: '13px 15px', borderRadius: 8, background: 'var(--c-card)', border: '1px solid var(--c-border)',
     }}>
       <div style={{
         width: 40, height: 40, borderRadius: 4, flexShrink: 0,
@@ -541,7 +541,7 @@ export default function AttendanceMonthlyReportPage() {
       {!rangeError && <GeoIndicators geo={report?.geo} />}
 
       {/* Table */}
-      <div style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
+      <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
         {rangeError ? (
           <div style={{ padding: '56px 24px', textAlign: 'center' }}>
             <CalendarRange size={36} style={{ color: 'var(--c-text-3)', marginBottom: 14 }} />

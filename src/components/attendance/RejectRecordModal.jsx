@@ -191,7 +191,7 @@ export default function RejectRecordModal({ target, mode = 'reject', onClose, on
         onClick={e => e.stopPropagation()}
         style={{
           width: 'min(460px, 100%)', maxHeight: 'calc(100vh - 40px)', overflowY: 'auto',
-          background: '#fff', borderRadius: 8, boxShadow: 'var(--sh-card-lg)',
+          background: 'var(--c-card)', borderRadius: 8, boxShadow: 'var(--sh-card-lg)',
         }}
       >
         {/* Header */}
@@ -216,7 +216,7 @@ export default function RejectRecordModal({ target, mode = 'reject', onClose, on
             onClick={onClose} title="إغلاق"
             style={{
               width: 34, height: 34, borderRadius: 4, flexShrink: 0,
-              border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)',
+              border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)',
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
             }}
           >
@@ -278,7 +278,7 @@ export default function RejectRecordModal({ target, mode = 'reject', onClose, on
                           display: 'flex', alignItems: 'flex-start', gap: 9, cursor: 'pointer',
                           padding: '10px 12px', borderRadius: 4,
                           border: `1px solid ${active ? 'var(--c-rejected)' : 'var(--c-border)'}`,
-                          background: active ? 'var(--c-rejected-bg)' : '#fff',
+                          background: active ? 'var(--c-rejected-bg)' : 'var(--c-card)',
                           transition: 'background .12s, border-color .12s',
                         }}
                       >
@@ -320,7 +320,7 @@ export default function RejectRecordModal({ target, mode = 'reject', onClose, on
                   value={note} onChange={e => setNote(e.target.value.slice(0, NOTE_MAX))}
                   rows={2} maxLength={NOTE_MAX} placeholder={REJECTION_COPY.notePlaceholder}
                   style={{
-                    width: '100%', borderRadius: 4, background: '#fff',
+                    width: '100%', borderRadius: 4, background: 'var(--c-card)',
                     border: `1px solid ${noteMissing || fieldErrors?.note ? 'var(--c-rejected)' : 'var(--c-border)'}`,
                     padding: '10px 12px', fontSize: 13, fontFamily: 'var(--font-sans)',
                     color: 'var(--c-text)', outline: 'none', resize: 'vertical', lineHeight: 1.6,
@@ -363,7 +363,7 @@ export default function RejectRecordModal({ target, mode = 'reject', onClose, on
             onClick={submit} disabled={submitting || !canSubmit}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 7, height: 40, padding: '0 18px', borderRadius: 4,
-              background: accent, color: '#fff', border: 'none',
+              background: accent, color: 'var(--c-on-primary)', border: 'none',
               fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
               cursor: (submitting || !canSubmit) ? 'default' : 'pointer',
               opacity: (submitting || !canSubmit) ? 0.6 : 1,
@@ -376,7 +376,7 @@ export default function RejectRecordModal({ target, mode = 'reject', onClose, on
           <button
             onClick={onClose} disabled={submitting}
             style={{
-              height: 40, padding: '0 18px', borderRadius: 4, background: '#fff',
+              height: 40, padding: '0 18px', borderRadius: 4, background: 'var(--c-card)',
               border: '1px solid var(--c-border)', fontFamily: 'var(--font-sans)',
               fontSize: 13, fontWeight: 700, color: 'var(--c-text-2)',
               cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.6 : 1,

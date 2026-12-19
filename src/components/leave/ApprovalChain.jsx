@@ -33,7 +33,7 @@ function Step({ step, current, compact }) {
     >
       <span style={{
         width: compact ? 16 : 18, height: compact ? 16 : 18, borderRadius: '50%', flexShrink: 0,
-        background: meta.color, color: '#fff',
+        background: meta.color, color: 'var(--c-on-primary)',
         fontSize: 12, fontWeight: 800,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         fontVariantNumeric: 'tabular-nums',

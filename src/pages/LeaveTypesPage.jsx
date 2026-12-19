@@ -31,7 +31,7 @@ const EMPTY_FORM = {
 
 const filterSelectStyle = {
   height: 38, padding: '0 10px', borderRadius: 4, minWidth: 150,
-  background: '#fff', border: '1px solid var(--c-border)',
+  background: 'var(--c-card)', border: '1px solid var(--c-border)',
   fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
   cursor: 'pointer', direction: 'rtl', outline: 'none',
 }
@@ -53,8 +53,8 @@ function RowBtn({ children, danger, disabled, onClick, title }) {
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{
         width: 32, height: 32, borderRadius: 4,
-        border: `1px solid ${danger && hov && !disabled ? '#F4C9C6' : 'var(--c-border)'}`,
-        background: danger && hov && !disabled ? 'var(--c-rejected-bg)' : '#fff',
+        border: `1px solid ${danger && hov && !disabled ? 'var(--c-rejected-border)' : 'var(--c-border)'}`,
+        background: danger && hov && !disabled ? 'var(--c-rejected-bg)' : 'var(--c-card)',
         color: disabled ? 'var(--c-text-3)' : danger && hov ? 'var(--c-rejected)' : 'var(--c-text-2)',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.45 : 1,
@@ -283,7 +283,7 @@ function TypeDrawer({ mode, type, onClose, onSaved }) {
       }} />
       <div style={{
         position: 'fixed', top: 0, bottom: 0, insetInlineStart: 0,
-        width: 'min(520px, 100vw)', background: '#fff', zIndex: 40,
+        width: 'min(520px, 100vw)', background: 'var(--c-card)', zIndex: 40,
         boxShadow: '-14px 0 40px rgba(14,22,19,0.22)',
         display: 'flex', flexDirection: 'column', borderInlineEnd: '1px solid var(--c-border)',
       }}>
@@ -383,7 +383,7 @@ function TypeDrawer({ mode, type, onClose, onSaved }) {
             <div style={{
               display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px',
               borderRadius: 8, marginBottom: 14, background: 'var(--c-accent-tint)',
-              fontSize: 12, lineHeight: 1.7, color: '#6B5B35',
+              fontSize: 12, lineHeight: 1.7, color: 'var(--c-accent-text)',
             }}>
               <AlertTriangle size={15} style={{ color: 'var(--c-accent)', flexShrink: 0, marginTop: 1 }} />
               <span>{LEAVE_COPY.deductsChangeWarning}</span>
@@ -419,11 +419,11 @@ function TypeDrawer({ mode, type, onClose, onSaved }) {
           />
         </div>
 
-        <div style={{ flexShrink: 0, borderTop: '1px solid var(--c-border)', background: '#fff' }}>
+        <div style={{ flexShrink: 0, borderTop: '1px solid var(--c-border)', background: 'var(--c-card)' }}>
           {formError && (
             <div style={{
               display: 'flex', gap: 9, alignItems: 'flex-start', padding: '10px 24px',
-              background: 'var(--c-rejected-bg)', borderBottom: '1px solid #F4C9C6',
+              background: 'var(--c-rejected-bg)', borderBottom: '1px solid var(--c-rejected-border)',
               fontSize: 12.5, color: 'var(--c-rejected)', lineHeight: 1.6,
             }}>
               <AlertCircle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -446,7 +446,7 @@ function TypeDrawer({ mode, type, onClose, onSaved }) {
           position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(14,22,19,0.5)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
         }}>
-          <div style={{ width: 'min(440px, calc(100vw - 32px))', background: '#fff', borderRadius: 8, boxShadow: 'var(--sh-card-lg)', overflow: 'hidden' }}>
+          <div style={{ width: 'min(440px, calc(100vw - 32px))', background: 'var(--c-card)', borderRadius: 8, boxShadow: 'var(--sh-card-lg)', overflow: 'hidden' }}>
             <div style={{ padding: '26px 24px 18px', textAlign: 'center' }}>
               <div style={{
                 width: 56, height: 56, borderRadius: 8, margin: '0 auto 14px',
@@ -507,7 +507,7 @@ function DeleteTypeModal({ type, onClose, onDone }) {
       backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
     }}>
-      <div style={{ width: 'min(460px, calc(100vw - 32px))', background: '#fff', borderRadius: 8, boxShadow: 'var(--sh-card-lg)', overflow: 'hidden' }}>
+      <div style={{ width: 'min(460px, calc(100vw - 32px))', background: 'var(--c-card)', borderRadius: 8, boxShadow: 'var(--sh-card-lg)', overflow: 'hidden' }}>
         <div style={{ padding: '28px 24px 20px', textAlign: 'center' }}>
           <div style={{
             width: 60, height: 60, borderRadius: 8, margin: '0 auto 16px',
@@ -677,7 +677,7 @@ export default function LeaveTypesPage() {
           onClick={() => setDrawer({ mode: 'create' })}
           style={{
             height: 42, padding: '0 18px', borderRadius: 4, border: 'none', flexShrink: 0,
-            background: 'var(--c-primary)', color: '#fff',
+            background: 'var(--c-primary)', color: 'var(--c-on-primary)',
             fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
             display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer',
           }}
@@ -688,7 +688,7 @@ export default function LeaveTypesPage() {
       </div>
 
       <div style={{
-        background: '#fff', border: '1px solid var(--c-border)',
+        background: 'var(--c-card)', border: '1px solid var(--c-border)',
         borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
       }}>
         {/* Tabs */}
@@ -706,7 +706,7 @@ export default function LeaveTypesPage() {
                   display: 'inline-flex', alignItems: 'center', gap: 7,
                   height: 36, padding: '0 14px', borderRadius: 4, border: 'none',
                   background: isActive ? 'var(--c-primary)' : 'transparent',
-                  color: isActive ? '#fff' : 'var(--c-text-2)',
+                  color: isActive ? 'var(--c-on-primary)' : 'var(--c-text-2)',
                   fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
                   cursor: 'pointer', transition: 'background .12s',
                 }}

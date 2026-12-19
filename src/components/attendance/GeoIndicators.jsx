@@ -9,10 +9,10 @@ const TILES = [
   { key: 'checked_in_inside', label: 'حضور داخل النطاق', icon: MapPinCheck, tone: 'var(--c-approved)' },
   { key: 'checked_out_inside', label: 'انصراف داخل النطاق', icon: MapPinCheck, tone: 'var(--c-approved)' },
   { key: 'geo_refused', label: 'محاولات رُفضت جغرافياً', icon: MapPinX, tone: 'var(--c-rejected)', to: '/admin/attendance/attempts' },
-  { key: 'pending_justifications', label: 'تبريرات قيد المراجعة', icon: Hourglass, tone: '#9a6700', to: '/admin/attendance/justifications' },
+  { key: 'pending_justifications', label: 'تبريرات قيد المراجعة', icon: Hourglass, tone: 'var(--c-pending)', to: '/admin/attendance/justifications' },
   { key: 'approved_exceptions', label: 'استثناءات معتمدة', icon: BadgeCheck, tone: 'var(--c-primary)' },
   { key: 'rejected_justifications', label: 'تبريرات مرفوضة', icon: Ban, tone: 'var(--c-rejected)' },
-  { key: 'absent_pending_justification', label: 'غائبون بانتظار تبرير', icon: UserX, tone: '#9a6700', daily: true },
+  { key: 'absent_pending_justification', label: 'غائبون بانتظار تبرير', icon: UserX, tone: 'var(--c-pending)', daily: true },
 ]
 
 export default function GeoIndicators({ geo, daily = false }) {
@@ -38,7 +38,7 @@ export default function GeoIndicators({ geo, daily = false }) {
           )
           const style = {
             display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 6,
-            background: '#fff', border: '1px solid var(--c-border)', textDecoration: 'none',
+            background: 'var(--c-card)', border: '1px solid var(--c-border)', textDecoration: 'none',
           }
           return t.to
             ? <Link key={t.key} to={t.to} style={style}>{body}</Link>

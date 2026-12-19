@@ -144,7 +144,7 @@ export default function DocumentInboxPage() {
 
       {/* Main card */}
       <div style={{
-        background: '#fff', border: '1px solid var(--c-border)',
+        background: 'var(--c-card)', border: '1px solid var(--c-border)',
         borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
       }}>
 

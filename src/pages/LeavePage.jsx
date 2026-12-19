@@ -53,8 +53,8 @@ function InitialsTag({ name, size = 34 }) {
   return (
     <div style={{
       width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: 'linear-gradient(135deg, var(--c-primary), #1D5446)',
-      color: '#fff', fontWeight: 800, fontSize: size * 0.34,
+      background: 'var(--c-primary)',
+      color: 'var(--c-on-primary)', fontWeight: 800, fontSize: size * 0.34,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       {initials}
@@ -127,8 +127,8 @@ function PagBtn({ children, active, disabled, onClick }) {
         width: 32, height: 32, borderRadius: 4,
         cursor: disabled ? 'default' : 'pointer',
         border: active ? 'none' : '1px solid var(--c-border)',
-        background: active ? 'var(--c-primary)' : '#fff',
-        color: active ? '#fff' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
+        background: active ? 'var(--c-primary)' : 'var(--c-card)',
+        color: active ? 'var(--c-on-primary)' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
         fontFamily: 'var(--font-sans)', fontWeight: active ? 700 : 400,
         fontSize: active ? 12.5 : 14,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -147,7 +147,7 @@ function BalanceTile({ icon: Icon, label, value, accent, title }) {
     <div title={title} style={{
       flex: 1, minWidth: 150, display: 'flex', alignItems: 'center', gap: 12,
       padding: '14px 16px', borderRadius: 8, cursor: title ? 'help' : undefined,
-      background: '#fff', border: '1px solid var(--c-border)',
+      background: 'var(--c-card)', border: '1px solid var(--c-border)',
     }}>
       <div style={{
         width: 40, height: 40, borderRadius: 4, flexShrink: 0,
@@ -210,7 +210,7 @@ function BalanceWidget({ balance, loading }) {
       {balance?.allocated > 0 && balance?.used != null && (
         <div style={{
           marginTop: 10, padding: '12px 16px', borderRadius: 8,
-          background: '#fff', border: '1px solid var(--c-border)',
+          background: 'var(--c-card)', border: '1px solid var(--c-border)',
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 9 }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)' }}>المستخدم من الرصيد السنوي</span>
@@ -306,7 +306,7 @@ function ReviewModal({ item, action, onClose, onConfirm }) {
     >
       <div
         onClick={e => e.stopPropagation()}
-        style={{ width: 'min(460px, 100%)', background: '#fff', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card-lg)' }}
+        style={{ width: 'min(460px, 100%)', background: 'var(--c-card)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card-lg)' }}
       >
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--c-border)' }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--c-text)' }}>
@@ -389,7 +389,7 @@ function ReviewModal({ item, action, onClose, onConfirm }) {
             onClick={confirm} disabled={submitting}
             style={{
               height: 38, padding: '0 18px', borderRadius: 4, border: 'none',
-              background: isApprove ? 'var(--c-approved)' : 'var(--c-rejected)', color: '#fff',
+              background: isApprove ? 'var(--c-approved)' : 'var(--c-rejected)', color: 'var(--c-on-primary)',
               fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
               display: 'inline-flex', alignItems: 'center', gap: 7,
               cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.7 : 1,
@@ -462,7 +462,7 @@ function ReassignButton({ onClick }) {
       onClick={onClick} title={LEAVE_COPY.reassignHint}
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 5, height: 30, padding: '0 11px',
-        borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff',
+        borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
         fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700,
         color: 'var(--c-text-2)', cursor: 'pointer', whiteSpace: 'nowrap',
       }}
@@ -656,14 +656,14 @@ const STATUS_OPTIONS = [
 
 const filterSelectStyle = {
   height: 38, padding: '0 10px', borderRadius: 4, minWidth: 140,
-  background: '#fff', border: '1px solid var(--c-border)',
+  background: 'var(--c-card)', border: '1px solid var(--c-border)',
   fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
   cursor: 'pointer', direction: 'rtl', outline: 'none',
 }
 
 const filterDateStyle = {
   height: 38, borderRadius: 4, border: '1px solid var(--c-border)',
-  background: '#fff', padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)',
+  background: 'var(--c-card)', padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)',
   color: 'var(--c-text-2)', outline: 'none', cursor: 'pointer',
 }
 
@@ -876,7 +876,7 @@ export default function LeavePage() {
             onClick={() => setSubmitting(true)}
             style={{
               height: 42, padding: '0 18px', borderRadius: 4, border: 'none', flexShrink: 0,
-              background: 'var(--c-primary)', color: '#fff',
+              background: 'var(--c-primary)', color: 'var(--c-on-primary)',
               fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
               display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer',
             }}
@@ -892,7 +892,7 @@ export default function LeavePage() {
 
       {/* Main card */}
       <div style={{
-        background: '#fff', border: '1px solid var(--c-border)',
+        background: 'var(--c-card)', border: '1px solid var(--c-border)',
         borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
       }}>
 
@@ -914,7 +914,7 @@ export default function LeavePage() {
                   display: 'inline-flex', alignItems: 'center', gap: 7,
                   height: 36, padding: '0 14px', borderRadius: 4, border: 'none',
                   background: active ? 'var(--c-primary)' : 'transparent',
-                  color: active ? '#fff' : 'var(--c-text-2)',
+                  color: active ? 'var(--c-on-primary)' : 'var(--c-text-2)',
                   fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
                   cursor: 'pointer', transition: 'background .12s',
                 }}

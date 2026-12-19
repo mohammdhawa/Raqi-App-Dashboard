@@ -17,8 +17,8 @@ function RowBtn({ children, danger, onClick, title }) {
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{
         width: 32, height: 32, borderRadius: 4,
-        border: `1px solid ${danger && hov ? '#F4C9C6' : 'var(--c-border)'}`,
-        background: danger && hov ? 'var(--c-rejected-bg)' : '#fff',
+        border: `1px solid ${danger && hov ? 'var(--c-rejected-border)' : 'var(--c-border)'}`,
+        background: danger && hov ? 'var(--c-rejected-bg)' : 'var(--c-card)',
         color: danger && hov ? 'var(--c-rejected)' : 'var(--c-text-2)',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         cursor: 'pointer', transition: 'all .14s',
@@ -35,7 +35,7 @@ const TYPE_COLORS = {
   'عقد':         { bg: 'var(--c-primary-light)', color: 'var(--c-primary)' },
   'مالي':        { bg: 'rgba(46,125,91,0.1)',    color: '#2E7D5B' },
   'مذكرة':       { bg: 'var(--c-surface-2)',     color: 'var(--c-text-2)' },
-  'مشتريات':     { bg: 'rgba(133,114,69,0.18)', color: '#6B5B35' },
+  'مشتريات':     { bg: 'rgba(133,114,69,0.18)', color: 'var(--c-accent-text)' },
   'موارد بشرية': { bg: 'rgba(139,92,246,0.1)',   color: '#7C3AED' },
 }
 
@@ -216,7 +216,7 @@ function DeleteModal({ tpl, onClose, onDeleted }) {
       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
     }}>
       <div style={{
-        width: 'min(440px, calc(100vw - 32px))', background: '#fff', borderRadius: 8,
+        width: 'min(440px, calc(100vw - 32px))', background: 'var(--c-card)', borderRadius: 8,
         overflow: 'hidden', boxShadow: 'var(--sh-card-lg)',
       }}>
         <div style={{ padding: '28px 24px 20px', textAlign: 'center' }}>
@@ -360,7 +360,7 @@ export default function TemplatesPage() {
           ].map(({ Icon, value, label, iconBg, iconColor }) => (
             <div key={label} style={{
               display: 'inline-flex', alignItems: 'center', gap: 9,
-              background: '#fff', border: '1px solid var(--c-border)',
+              background: 'var(--c-card)', border: '1px solid var(--c-border)',
               borderRadius: 8, padding: '9px 14px',
             }}>
               <div style={{
@@ -383,7 +383,7 @@ export default function TemplatesPage() {
 
       {/* ── Main card ── */}
       <div style={{
-        background: '#fff', border: '1px solid var(--c-border)',
+        background: 'var(--c-card)', border: '1px solid var(--c-border)',
         borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
       }}>
         {/* Toolbar */}
@@ -415,7 +415,7 @@ export default function TemplatesPage() {
                   height: 30, padding: '0 12px', borderRadius: 4,
                   border: 'none', cursor: 'pointer', fontFamily: 'var(--font-sans)',
                   fontSize: 12.5, fontWeight: 700, transition: 'all .14s',
-                  background: filter === tab.key ? '#fff' : 'transparent',
+                  background: filter === tab.key ? 'var(--c-card)' : 'transparent',
                   color: filter === tab.key ? 'var(--c-text)' : 'var(--c-text-2)',
                   boxShadow: filter === tab.key ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
                 }}

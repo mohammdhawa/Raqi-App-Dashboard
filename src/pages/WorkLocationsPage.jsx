@@ -28,7 +28,7 @@ import { canManageGeoSettings } from '../utils/attendancePermissions'
 const COLS = ['مكان العمل', 'العنوان', 'نطاق الحضور', 'دقة الموقع المقبولة', 'الإحداثيات', 'الموظفون', 'الحالة', '']
 
 const filterInput = {
-  height: 38, padding: '0 10px', borderRadius: 4, background: '#fff', border: '1px solid var(--c-border)',
+  height: 38, padding: '0 10px', borderRadius: 4, background: 'var(--c-card)', border: '1px solid var(--c-border)',
   fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600, outline: 'none', direction: 'rtl',
 }
 
@@ -36,7 +36,7 @@ function Pill({ tone, children }) {
   const tones = {
     ok: ['var(--c-approved)', 'var(--c-approved-bg)'],
     off: ['var(--c-text-3)', 'var(--c-surface-2)'],
-    warn: ['#9a6700', '#FFF4D6'],
+    warn: ['var(--c-pending)', 'var(--c-pending-bg)'],
     brand: ['var(--c-primary)', 'var(--c-primary-light)'],
   }
   const [color, bg] = tones[tone] ?? tones.off
@@ -55,7 +55,7 @@ function RowBtn({ title, onClick, danger, disabled, children }) {
     <button
       title={title} onClick={onClick} disabled={disabled}
       style={{
-        width: 30, height: 30, borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff',
+        width: 30, height: 30, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
         color: danger ? 'var(--c-rejected)' : 'var(--c-text-2)', opacity: disabled ? 0.4 : 1,
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: disabled ? 'default' : 'pointer',
       }}
@@ -89,7 +89,7 @@ function DeactivateDialog({ location, targets, onClose, onDone }) {
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(14,22,19,0.42)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: '#fff', borderRadius: 8, width: 'min(460px, 100%)', padding: 24, boxShadow: '0 20px 50px rgba(0,0,0,.2)' }}>
+      <div style={{ background: 'var(--c-card)', borderRadius: 8, width: 'min(460px, 100%)', padding: 24, boxShadow: '0 20px 50px rgba(0,0,0,.2)' }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 10 }}>
           <AlertTriangle size={18} style={{ color: 'var(--c-rejected)' }} />
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>إيقاف «{location.name}»</h3>
@@ -213,7 +213,7 @@ export default function WorkLocationsPage() {
       {canManageGeoSettings(user) && <GeoModeCard />}
 
       {unconfigured > 0 && (
-        <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 16, padding: '12px 14px', borderRadius: 6, background: '#FFF4D6', color: '#7a5200', fontSize: 13, lineHeight: 1.7 }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 16, padding: '12px 14px', borderRadius: 6, background: 'var(--c-pending-bg)', color: 'var(--c-pending)', fontSize: 13, lineHeight: 1.7 }}>
           <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 3 }} />
           <span>
             {unconfigured === 1 ? 'مكان عمل مفعّل واحد غير مكتمل الإعداد' : `${unconfigured} أماكن عمل مفعّلة غير مكتملة الإعداد`} (بلا إحداثيات).
@@ -222,7 +222,7 @@ export default function WorkLocationsPage() {
         </div>
       )}
 
-      <div style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
+      <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
         <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', background: 'var(--c-surface-2)', borderRadius: 2, padding: '2px 9px' }}>
             {rows.length} مكاناً

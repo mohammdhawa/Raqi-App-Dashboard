@@ -38,7 +38,7 @@ const chevronStyle = {
 function selectStyle(value) {
   return {
     height: 38, paddingRight: 10, paddingLeft: 32, borderRadius: 4,
-    background: '#fff', border: '1px solid var(--c-border)',
+    background: 'var(--c-card)', border: '1px solid var(--c-border)',
     fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
     color: value ? 'var(--c-text)' : 'var(--c-text-2)',
     cursor: 'pointer', direction: 'rtl', minWidth: 130, outline: 'none',
@@ -48,7 +48,7 @@ function selectStyle(value) {
 
 const dateInputStyle = {
   height: 38, borderRadius: 4, border: '1px solid var(--c-border)',
-  background: '#fff', padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)',
+  background: 'var(--c-card)', padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)',
   color: 'var(--c-text-2)', outline: 'none', cursor: 'pointer',
 }
 
@@ -79,8 +79,8 @@ function InitialsTag({ name }) {
   return (
     <div style={{
       width: 30, height: 30, borderRadius: '50%', flexShrink: 0,
-      background: 'linear-gradient(135deg, var(--c-primary), #1D5446)',
-      color: '#fff', fontWeight: 800, fontSize: 12,
+      background: 'var(--c-primary)',
+      color: 'var(--c-on-primary)', fontWeight: 800, fontSize: 12,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       {initials}
@@ -113,9 +113,9 @@ function RowBtn({ children, onClick, title, danger }) {
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{
         width: 32, height: 32, borderRadius: 4,
-        border: `1px solid ${danger ? (hov ? '#F4C9C6' : 'var(--c-border)') : (hov ? 'var(--c-primary)' : 'var(--c-border)')}`,
-        background: danger ? (hov ? 'var(--c-rejected-bg)' : '#fff') : (hov ? 'var(--c-primary)' : '#fff'),
-        color: danger ? (hov ? 'var(--c-rejected)' : 'var(--c-text-2)') : (hov ? '#fff' : 'var(--c-text-2)'),
+        border: `1px solid ${danger ? (hov ? 'var(--c-rejected-border)' : 'var(--c-border)') : (hov ? 'var(--c-primary)' : 'var(--c-border)')}`,
+        background: danger ? (hov ? 'var(--c-rejected-bg)' : 'var(--c-card)') : (hov ? 'var(--c-primary)' : 'var(--c-card)'),
+        color: danger ? (hov ? 'var(--c-rejected)' : 'var(--c-text-2)') : (hov ? 'var(--c-on-primary)' : 'var(--c-text-2)'),
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         cursor: 'pointer', transition: 'all .14s',
       }}
@@ -224,8 +224,8 @@ function PagBtn({ children, active, disabled, onClick }) {
         width: 32, height: 32, borderRadius: 4,
         cursor: disabled ? 'default' : 'pointer',
         border: active ? 'none' : '1px solid var(--c-border)',
-        background: active ? 'var(--c-primary)' : '#fff',
-        color: active ? '#fff' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
+        background: active ? 'var(--c-primary)' : 'var(--c-card)',
+        color: active ? 'var(--c-on-primary)' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
         fontFamily: 'var(--font-sans)', fontWeight: active ? 700 : 400,
         fontSize: active ? 12.5 : 14,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -263,7 +263,7 @@ function DeleteModal({ doc, onClose, onConfirm }) {
       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
     }}>
       <div style={{
-        width: 'min(440px, calc(100vw - 32px))', background: '#fff', borderRadius: 8,
+        width: 'min(440px, calc(100vw - 32px))', background: 'var(--c-card)', borderRadius: 8,
         boxShadow: 'var(--sh-card-lg)', overflow: 'hidden',
       }}>
         <div style={{ padding: '26px 26px 22px', textAlign: 'center' }}>
@@ -295,7 +295,7 @@ function DeleteModal({ doc, onClose, onConfirm }) {
             onClick={handleDelete} disabled={deleting}
             style={{
               flex: 1, height: 44, borderRadius: 8, border: 0,
-              background: 'var(--c-rejected)', color: '#fff',
+              background: 'var(--c-rejected)', color: 'var(--c-on-primary)',
               fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: 700,
               cursor: deleting ? 'default' : 'pointer', opacity: deleting ? 0.7 : 1,
             }}
@@ -306,7 +306,7 @@ function DeleteModal({ doc, onClose, onConfirm }) {
             onClick={onClose} disabled={deleting}
             style={{
               flex: 1, height: 44, borderRadius: 8,
-              border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)',
+              border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)',
               fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: 700,
               cursor: deleting ? 'default' : 'pointer',
             }}
@@ -366,7 +366,7 @@ function PdfPreviewModal({ doc, onClose }) {
         onClick={e => e.stopPropagation()}
         style={{
           width: 'min(880px, 100%)', height: 'min(88vh, 1080px)',
-          background: '#fff', borderRadius: 8, overflow: 'hidden',
+          background: 'var(--c-card)', borderRadius: 8, overflow: 'hidden',
           boxShadow: 'var(--sh-card-lg)', display: 'flex', flexDirection: 'column',
         }}
       >
@@ -395,7 +395,7 @@ function PdfPreviewModal({ doc, onClose }) {
                 onClick={() => window.open(fileUrl, '_blank', 'noopener,noreferrer')} title="فتح في تبويب جديد"
                 style={{
                   width: 34, height: 34, borderRadius: 4,
-                  border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)',
+                  border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)',
                   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
                 }}
               >
@@ -406,7 +406,7 @@ function PdfPreviewModal({ doc, onClose }) {
               onClick={onClose} title="إغلاق"
               style={{
                 width: 34, height: 34, borderRadius: 4,
-                border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)',
+                border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)',
                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
               }}
             >
@@ -568,7 +568,7 @@ export default function DocumentsPage() {
 
       {/* ── Main card ────────────────────────────────────────────────────────── */}
       <div style={{
-        background: '#fff', border: '1px solid var(--c-border)',
+        background: 'var(--c-card)', border: '1px solid var(--c-border)',
         borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
       }}>
 

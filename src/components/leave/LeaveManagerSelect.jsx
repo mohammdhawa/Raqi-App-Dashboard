@@ -70,7 +70,7 @@ export default function LeaveManagerSelect({
       {open && (
         <div style={{
           position: 'absolute', top: 'calc(100% + 6px)', insetInlineStart: 0, zIndex: 20,
-          width: '100%', background: '#fff', border: '1px solid var(--c-border)',
+          width: '100%', background: 'var(--c-card)', border: '1px solid var(--c-border)',
           borderRadius: 8, boxShadow: 'var(--sh-card-lg)', overflow: 'hidden',
         }}>
           <div style={{ padding: 8, borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', gap: 7 }}>

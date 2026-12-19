@@ -28,14 +28,14 @@ const columns = [
 function PagBtn({ children, active, disabled, onClick }) {
   return <button onClick={onClick} disabled={disabled} style={{
     width: 32, height: 32, borderRadius: 4, border: active ? 'none' : '1px solid var(--c-border)',
-    background: active ? 'var(--c-primary)' : '#fff', color: active ? '#fff' : 'var(--c-text-2)',
+    background: active ? 'var(--c-primary)' : 'var(--c-card)', color: active ? 'var(--c-on-primary)' : 'var(--c-text-2)',
     opacity: disabled ? 0.5 : 1, fontFamily: 'var(--font-sans)', cursor: disabled ? 'default' : 'pointer',
   }}>{children}</button>
 }
 
 function Initials({ name }) {
   const value = (name ?? '؟').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('')
-  return <div style={{ width: 34, height: 34, borderRadius: '50%', flexShrink: 0, background: 'var(--c-primary)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800 }}>{value}</div>
+  return <div style={{ width: 34, height: 34, borderRadius: '50%', flexShrink: 0, background: 'var(--c-primary)', color: 'var(--c-on-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800 }}>{value}</div>
 }
 
 function BalanceRow({ row, defaultDays, last, onEdit }) {
@@ -61,7 +61,7 @@ function BalanceRow({ row, defaultDays, last, onEdit }) {
     </td>
     <td style={{ padding: '12px 16px', fontWeight: 800, color: remainingColor }}>{row.remaining_days}</td>
     <td style={{ padding: '12px 16px', maxWidth: 220 }}><div title={row.note ?? undefined} style={{ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', color: row.note ? 'var(--c-text-2)' : 'var(--c-text-3)', fontSize: 12 }}>{row.note || '—'}</div></td>
-    <td style={{ padding: '12px 16px' }}><button onClick={() => onEdit(row)} title='تعديل الرصيد' style={{ width: 34, height: 34, borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-primary)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Edit3 size={14} /></button></td>
+    <td style={{ padding: '12px 16px' }}><button onClick={() => onEdit(row)} title='تعديل الرصيد' style={{ width: 34, height: 34, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-primary)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Edit3 size={14} /></button></td>
   </tr>
 }
 
@@ -146,7 +146,7 @@ export default function LeaveBalancesPage() {
           عمود «{LEAVE_COPY.nonDeductingDays}» يعرض الإجازات المعتمدة التي لا تُخصم من الاستحقاق.
         </p>
       </div>
-      <div style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
+      <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
         <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 9px', borderRadius: 2, background: 'var(--c-surface-2)', color: 'var(--c-text-2)', fontSize: 12, fontWeight: 700 }}><Wallet size={12} />{total} موظفاً</span>
           <div style={{ flex: 1 }} />
@@ -155,7 +155,7 @@ export default function LeaveBalancesPage() {
           {showSections && <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={hasFullAccess && !departmentId} />}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <Calendar size={13} style={{ color: 'var(--c-text-3)' }} />
-            <select value={year} onChange={event => setYear(Number(event.target.value))} style={{ height: 38, padding: '0 10px', borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff', fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700, color: 'var(--c-text-2)' }}>
+            <select value={year} onChange={event => setYear(Number(event.target.value))} style={{ height: 38, padding: '0 10px', borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)', fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700, color: 'var(--c-text-2)' }}>
               {years.map(value => <option key={value} value={value}>{value}</option>)}
             </select>
           </div>

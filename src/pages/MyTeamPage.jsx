@@ -57,7 +57,7 @@ function Group({ title, members }) {
       <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--c-text)', margin: '0 2px 8px' }}>
         {title} <span style={{ color: 'var(--c-text-3)', fontWeight: 600 }}>({members.length})</span>
       </div>
-      <div style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
+      <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
         {members.map((m, i) => <MemberRow key={m.id} member={m} last={i === members.length - 1} />)}
       </div>
     </div>
@@ -145,7 +145,7 @@ export default function MyTeamPage() {
               { label: 'ضمن نطاق إشرافك', value: total, Icon: Users },
               { label: 'يتبعونك مباشرة', value: directTotal, Icon: UserRound },
             ].map(({ label, value, Icon }) => (
-              <div key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, padding: '9px 14px' }}>
+              <div key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, padding: '9px 14px' }}>
                 <Icon size={15} style={{ color: 'var(--c-primary)' }} />
                 <span style={{ fontSize: 17, fontWeight: 800 }}>{value}</span>
                 <span style={{ fontSize: 12, color: 'var(--c-text-2)', fontWeight: 600 }}>{label}</span>
@@ -162,7 +162,7 @@ export default function MyTeamPage() {
                 placeholder="ابحث بالاسم أو البريد أو الوحدة…"
                 style={{
                   width: '100%', boxSizing: 'border-box', height: 42, paddingInlineStart: 34, paddingInlineEnd: 12,
-                  background: '#fff', border: '1.5px solid var(--c-border)', borderRadius: 6, outline: 'none',
+                  background: 'var(--c-card)', border: '1.5px solid var(--c-border)', borderRadius: 6, outline: 'none',
                   fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--c-text)',
                 }}
               />

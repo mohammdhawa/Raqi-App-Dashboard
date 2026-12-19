@@ -148,7 +148,7 @@ export default function WorkLocationFormDrawer({ location, onClose, onSaved }) {
         </FieldWrap>
       </div>
       {form.latitude === '' && form.longitude === '' && (
-        <p style={{ margin: '-4px 0 14px', fontSize: 12, color: 'var(--c-pending, #9a6700)', lineHeight: 1.6 }}>
+        <p style={{ margin: '-4px 0 14px', fontSize: 12, color: 'var(--c-pending)', lineHeight: 1.6 }}>
           بلا إحداثيات يبقى المكان «غير مكتمل الإعداد»، ولا يمكن تفعيل التحقق الجغرافي الإلزامي قبل إكماله.
         </p>
       )}

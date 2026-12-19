@@ -73,7 +73,7 @@ const WEEKDAY_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأ�
 // leave) outranks it — and a `rejected` day is itself counted in `absent_days`.
 const STATUS_META = {
   present:          { label: 'حاضر',         color: 'var(--c-approved)', bg: 'var(--c-approved-bg)', icon: UserCheck },
-  checked_in:       { label: 'بالداخل',      color: '#2563EB',           bg: '#EAF1FE',              icon: LogIn },
+  checked_in:       { label: 'بالداخل',      color: 'var(--c-info)',           bg: 'var(--c-info-bg)',              icon: LogIn },
   missing_checkout: { label: 'انصراف ناقص',  color: 'var(--c-pending)',  bg: 'var(--c-pending-bg)',  icon: AlertTriangle },
   // An absence HR answered for — neither planned leave nor an unexplained
   // absence, so it gets its own colour rather than borrowing either one's.
@@ -82,7 +82,7 @@ const STATUS_META = {
   off:              { label: 'عطلة',         color: 'var(--c-text-3)',   bg: 'var(--c-surface-2)',   icon: CalendarOff },
   // A day whose only check-in HR refused, with nothing accepted in its place.
   // Counted inside `absent_days`, never alongside it.
-  rejected:         { label: REJECTION_COPY.dayStatus, color: '#8E2C20', bg: '#F7DEDA', icon: ShieldX },
+  rejected:         { label: REJECTION_COPY.dayStatus, color: 'var(--c-rejected)', bg: 'var(--c-rejected-bg)', icon: ShieldX },
   absent:           { label: LEAVE_COPY.absentNoExcuseShort, color: 'var(--c-rejected)', bg: 'var(--c-rejected-bg)', icon: UserX },
 }
 
@@ -102,8 +102,8 @@ function InitialsTag({ name, size = 44 }) {
   return (
     <div style={{
       width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: 'linear-gradient(135deg, var(--c-primary), #1D5446)',
-      color: '#fff', fontWeight: 800, fontSize: size * 0.34,
+      background: 'var(--c-primary)',
+      color: 'var(--c-on-primary)', fontWeight: 800, fontSize: size * 0.34,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       {initials}
@@ -130,7 +130,7 @@ function StatCard({ icon: Icon, label, value, accent, hint }) {
   return (
     <div style={{
       flex: 1, minWidth: 120, display: 'flex', alignItems: 'center', gap: 11,
-      padding: '12px 14px', borderRadius: 8, background: '#fff', border: '1px solid var(--c-border)',
+      padding: '12px 14px', borderRadius: 8, background: 'var(--c-card)', border: '1px solid var(--c-border)',
     }}>
       <div style={{
         width: 36, height: 36, borderRadius: 4, flexShrink: 0,
@@ -289,9 +289,9 @@ function DayRow({ day, last, onExcuse, onUndoExcuse, onCorrect }) {
           it happened. The three statuses are disjoint, so the branches never
           compete for the cell. */}
       <td style={{ padding: '11px 16px' }}>
-        {canCorrect ? <button onClick={() => onCorrect(day)} title="تسجيل وقت الخروج الفعلي ليُحتسب وقت العمل" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px', borderRadius: 4, border: 'none', background: 'var(--c-primary)', color: '#fff', fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', cursor: 'pointer' }}><Clock size={13} /> تصحيح الخروج</button>
+        {canCorrect ? <button onClick={() => onCorrect(day)} title="تسجيل وقت الخروج الفعلي ليُحتسب وقت العمل" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px', borderRadius: 4, border: 'none', background: 'var(--c-primary)', color: 'var(--c-on-primary)', fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', cursor: 'pointer' }}><Clock size={13} /> تصحيح الخروج</button>
           : EXCUSABLE_STATUSES.includes(day.status) ? <button onClick={() => onExcuse(day)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px', borderRadius: 4, border: 'none', background: 'var(--c-primary-light)', color: 'var(--c-primary)', fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', cursor: 'pointer' }}><ShieldPlus size={13} /> تسجيل عذر</button>
-          : day.status === 'excused' && excuse ? <button onClick={() => onUndoExcuse(day)} title={LEAVE_COPY.undoExcuseTitle} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px', borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)', fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', cursor: 'pointer' }}><Undo2 size={13} /> {LEAVE_COPY.undoExcuse}</button>
+          : day.status === 'excused' && excuse ? <button onClick={() => onUndoExcuse(day)} title={LEAVE_COPY.undoExcuseTitle} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px', borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)', fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', cursor: 'pointer' }}><Undo2 size={13} /> {LEAVE_COPY.undoExcuse}</button>
           : <span style={{ color: 'var(--c-text-3)' }}>—</span>}
       </td>
       {/* Shown for every day inside a span, not only `on_leave` ones — a
@@ -439,7 +439,7 @@ export default function AttendanceEmployeeReportPage() {
       onClick={goBack}
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 6, height: 34, padding: '0 12px', borderRadius: 4,
-        background: '#fff', border: '1px solid var(--c-border)',
+        background: 'var(--c-card)', border: '1px solid var(--c-border)',
         fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700, color: 'var(--c-text-2)', cursor: 'pointer',
       }}
     >
@@ -452,7 +452,7 @@ export default function AttendanceEmployeeReportPage() {
     return (
       <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 1240, margin: '0 auto' }}>
         <div style={{ marginBottom: 18 }}>{backBtn}</div>
-        <div style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, boxShadow: 'var(--sh-card)', padding: '56px 24px', textAlign: 'center' }}>
+        <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, boxShadow: 'var(--sh-card)', padding: '56px 24px', textAlign: 'center' }}>
           <UserX size={36} style={{ color: 'var(--c-text-3)', marginBottom: 14 }} />
           <p style={{ margin: '0 0 4px', color: 'var(--c-text)', fontSize: 16, fontWeight: 800 }}>تعذّر عرض التقرير</p>
           <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 13.5, lineHeight: 1.6 }}>{error}</p>
@@ -467,7 +467,7 @@ export default function AttendanceEmployeeReportPage() {
 
       {/* Employee header card */}
       <div style={{
-        background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, boxShadow: 'var(--sh-card)',
+        background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, boxShadow: 'var(--sh-card)',
         padding: '18px 20px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap',
       }}>
         {loading ? (
@@ -512,7 +512,7 @@ export default function AttendanceEmployeeReportPage() {
           {/* A subset of the absence count on its right, never an addition to
               it: a refused check-in with no accepted one in its place. */}
           <StatCard icon={ShieldX} label={REJECTION_COPY.rejectedDays} value={summary.rejected_days ?? 0}
-            accent={{ bg: '#F7DEDA', color: '#8E2C20' }}
+            accent={{ bg: 'var(--c-rejected-bg)', color: 'var(--c-rejected)' }}
             hint={`ضمن ${LEAVE_COPY.absentNoExcuse}`} />
           <StatCard
             icon={ShieldCheck} label={`أيام ${LEAVE_COPY.excusedStatus}`} value={summary.excused_days ?? 0}
@@ -539,7 +539,7 @@ export default function AttendanceEmployeeReportPage() {
           value={dayStatus} onChange={e => setDayStatus(e.target.value)}
           style={{
             height: 38, padding: '0 10px', borderRadius: 4, minWidth: 140,
-            background: '#fff', border: '1px solid var(--c-border)',
+            background: 'var(--c-card)', border: '1px solid var(--c-border)',
             fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
             cursor: 'pointer', direction: 'rtl', outline: 'none',
             color: dayStatus ? 'var(--c-text)' : 'var(--c-text-2)',
@@ -565,7 +565,7 @@ export default function AttendanceEmployeeReportPage() {
       </div>
 
       {/* Day-by-day table */}
-      <div style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
+      <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
         <StatusLegend />
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>

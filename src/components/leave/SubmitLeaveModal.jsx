@@ -77,7 +77,7 @@ function LockedApprover({ manager, step }) {
       }}
     >
       <span style={{
-        width: 24, height: 24, borderRadius: '50%', background: 'var(--c-primary)', color: '#fff',
+        width: 24, height: 24, borderRadius: '50%', background: 'var(--c-primary)', color: 'var(--c-on-primary)',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700,
       }}>{step}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -234,7 +234,7 @@ export default function SubmitLeaveModal({ onClose, onSubmitted }) {
         role="dialog" aria-modal="true" aria-label="طلب إجازة جديد"
         onClick={e => e.stopPropagation()}
         style={{
-          width: 'min(520px, 100%)', maxHeight: 'calc(100vh - 40px)', background: '#fff',
+          width: 'min(520px, 100%)', maxHeight: 'calc(100vh - 40px)', background: 'var(--c-card)',
           borderRadius: 8, boxShadow: 'var(--sh-card-lg)', display: 'flex', flexDirection: 'column',
         }}
       >
@@ -391,7 +391,7 @@ export default function SubmitLeaveModal({ onClose, onSubmitted }) {
             onClick={submit} disabled={submitting}
             style={{
               height: 40, padding: '0 18px', borderRadius: 4, border: 'none',
-              background: 'var(--c-primary)', color: '#fff',
+              background: 'var(--c-primary)', color: 'var(--c-on-primary)',
               fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
               display: 'inline-flex', alignItems: 'center', gap: 7,
               cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.7 : 1,

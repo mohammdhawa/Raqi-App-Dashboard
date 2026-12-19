@@ -33,7 +33,7 @@ function EffectSwitch({ value, onChange }) {
             style={{
               padding: '4px 10px', fontSize: 11.5, fontWeight: 700, border: 0, cursor: 'pointer',
               fontFamily: 'var(--font-sans)',
-              background: on ? (e.value === 'deny' ? 'var(--c-rejected-bg)' : e.value === 'grant' ? 'var(--c-approved-bg)' : 'var(--c-surface)') : '#fff',
+              background: on ? (e.value === 'deny' ? 'var(--c-rejected-bg)' : e.value === 'grant' ? 'var(--c-approved-bg)' : 'var(--c-surface)') : 'var(--c-card)',
               color: on ? color : 'var(--c-text-3)',
             }}
           >

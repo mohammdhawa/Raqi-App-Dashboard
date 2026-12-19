@@ -110,7 +110,7 @@ function WithdrawModal({ doc, onClose, onConfirm }) {
       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
     }}>
       <div style={{
-        width: 'min(440px, calc(100vw - 32px))', background: '#fff', borderRadius: 8,
+        width: 'min(440px, calc(100vw - 32px))', background: 'var(--c-card)', borderRadius: 8,
         boxShadow: 'var(--sh-card-lg)', overflow: 'hidden',
       }}>
         <div style={{ padding: '26px 26px 22px', textAlign: 'center' }}>
@@ -142,7 +142,7 @@ function WithdrawModal({ doc, onClose, onConfirm }) {
             onClick={handleDelete} disabled={deleting}
             style={{
               flex: 1, height: 44, borderRadius: 8, border: 0,
-              background: 'var(--c-rejected)', color: '#fff',
+              background: 'var(--c-rejected)', color: 'var(--c-on-primary)',
               fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: 700,
               cursor: deleting ? 'default' : 'pointer', opacity: deleting ? 0.7 : 1,
             }}
@@ -153,7 +153,7 @@ function WithdrawModal({ doc, onClose, onConfirm }) {
             onClick={onClose} disabled={deleting}
             style={{
               flex: 1, height: 44, borderRadius: 8,
-              border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)',
+              border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)',
               fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: 700,
               cursor: deleting ? 'default' : 'pointer',
             }}
@@ -248,7 +248,7 @@ export default function DocumentSentPage() {
 
       {/* Main card */}
       <div style={{
-        background: '#fff', border: '1px solid var(--c-border)',
+        background: 'var(--c-card)', border: '1px solid var(--c-border)',
         borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
       }}>
 

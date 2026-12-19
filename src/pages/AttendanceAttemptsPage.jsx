@@ -14,8 +14,8 @@ import { liteWorkLocations } from '../components/workLocations/api'
 const GEO_TONES = {
   inside: ['var(--c-approved)', 'var(--c-approved-bg)'],
   outside: ['var(--c-rejected)', 'var(--c-rejected-bg)'],
-  uncertain: ['#9a6700', '#FFF4D6'],
-  unavailable: ['#9a6700', '#FFF4D6'],
+  uncertain: ['var(--c-pending)', 'var(--c-pending-bg)'],
+  unavailable: ['var(--c-pending)', 'var(--c-pending-bg)'],
   not_checked: ['var(--c-text-3)', 'var(--c-surface-2)'],
 }
 
@@ -25,7 +25,7 @@ const STATUS_TONES = {
   geo_rejected: ['var(--c-rejected)', 'var(--c-rejected-bg)'],
   finally_rejected: ['var(--c-rejected)', 'var(--c-rejected-bg)'],
   rule_rejected: ['var(--c-text-2)', 'var(--c-surface-2)'],
-  location_unverified: ['#9a6700', '#FFF4D6'],
+  location_unverified: ['var(--c-pending)', 'var(--c-pending-bg)'],
   pending_review: ['var(--c-primary)', 'var(--c-primary-light)'],
   withdrawn: ['var(--c-text-3)', 'var(--c-surface-2)'],
 }
@@ -35,7 +35,7 @@ const SOURCE_LABELS = { app: 'التطبيق', web: 'المتصفح', legacy_rec
 const COLS = ['الموظف', 'الوقت', 'النوع', 'النتيجة الجغرافية', 'المسافة / النطاق', 'الدقة / الحد', 'الحالة', 'المصدر']
 
 const filterInput = {
-  height: 38, padding: '0 10px', borderRadius: 4, background: '#fff', border: '1px solid var(--c-border)',
+  height: 38, padding: '0 10px', borderRadius: 4, background: 'var(--c-card)', border: '1px solid var(--c-border)',
   fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600, outline: 'none', direction: 'rtl',
 }
 
@@ -122,7 +122,7 @@ export default function AttendanceAttemptsPage() {
               <button key={key || 'all'} onClick={() => set('geo_status', key)} style={{
                 display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, minWidth: 110,
                 padding: '10px 14px', borderRadius: 6, cursor: 'pointer', fontFamily: 'var(--font-sans)',
-                border: on ? '2px solid var(--c-primary)' : '1px solid var(--c-border)', background: '#fff',
+                border: on ? '2px solid var(--c-primary)' : '1px solid var(--c-border)', background: 'var(--c-card)',
               }}>
                 <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--c-text)' }}>{count}</span>
                 <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)' }}>{label}</span>
@@ -131,7 +131,7 @@ export default function AttendanceAttemptsPage() {
           })}
       </div>
 
-      <div style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
+      <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
         <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)' }}>من</label>
           <input type="date" value={filters.from} max={filters.to || undefined} onChange={e => set('from', e.target.value)} style={filterInput} />

@@ -9,7 +9,7 @@ import { liteWorkLocations } from '../workLocations/api'
 
 const controlStyle = {
   height: 38, padding: '0 10px', borderRadius: 4, minWidth: 150,
-  background: '#fff', border: '1px solid var(--c-border)',
+  background: 'var(--c-card)', border: '1px solid var(--c-border)',
   fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
   cursor: 'pointer', direction: 'rtl', outline: 'none',
 }
@@ -65,7 +65,7 @@ export function SectionSelect({ sections, value, onChange, disabled }) {
           color: value ? 'var(--c-text)' : 'var(--c-text-2)',
           cursor: disabled ? 'not-allowed' : 'pointer',
           opacity: disabled ? 0.55 : 1,
-          background: disabled ? 'var(--c-surface)' : '#fff',
+          background: disabled ? 'var(--c-surface)' : 'var(--c-card)',
         }}
       >
         <option value="">القسم: الكل</option>
@@ -94,7 +94,7 @@ export function SearchInput({ value, onChange, placeholder = 'بحث بالاس�
     <div style={{
       display: 'flex', alignItems: 'center', gap: 8,
       height: 38, padding: '0 10px', borderRadius: 4, minWidth: 200,
-      background: '#fff', border: '1px solid var(--c-border)',
+      background: 'var(--c-card)', border: '1px solid var(--c-border)',
     }}>
       <Search size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
       <input

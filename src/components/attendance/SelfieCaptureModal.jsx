@@ -206,7 +206,7 @@ export default function SelfieCaptureModal({ title, hint, onCancel, onConfirm })
       <div
         onClick={e => e.stopPropagation()}
         style={{
-          width: 'min(460px, 100%)', background: '#fff', borderRadius: 8,
+          width: 'min(460px, 100%)', background: 'var(--c-card)', borderRadius: 8,
           overflow: 'hidden', boxShadow: 'var(--sh-card-lg)', direction: 'rtl',
         }}
       >
@@ -225,7 +225,7 @@ export default function SelfieCaptureModal({ title, hint, onCancel, onConfirm })
             onClick={onCancel} disabled={submitting} title="إلغاء"
             style={{
               width: 34, height: 34, borderRadius: 4, flexShrink: 0,
-              border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)',
+              border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)',
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
               cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.5 : 1,
             }}
@@ -331,7 +331,7 @@ export default function SelfieCaptureModal({ title, hint, onCancel, onConfirm })
                 onClick={confirm} disabled={submitting}
                 style={{
                   ...btnBase, flex: 1, minWidth: 150,
-                  background: 'var(--c-approved)', color: '#fff',
+                  background: 'var(--c-approved)', color: 'var(--c-on-primary)',
                   cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.7 : 1,
                 }}
               >
@@ -355,7 +355,7 @@ export default function SelfieCaptureModal({ title, hint, onCancel, onConfirm })
           ) : cameraBlocked ? (
             <button
               onClick={() => startCamera(facing)}
-              style={{ ...btnBase, flex: 1, minWidth: 150, background: 'var(--c-primary)', color: '#fff' }}
+              style={{ ...btnBase, flex: 1, minWidth: 150, background: 'var(--c-primary)', color: 'var(--c-on-primary)' }}
             >
               <RefreshCw size={15} />
               أعد المحاولة
@@ -365,7 +365,7 @@ export default function SelfieCaptureModal({ title, hint, onCancel, onConfirm })
               onClick={take} disabled={!ready || busy}
               style={{
                 ...btnBase, flex: 1, minWidth: 150,
-                background: 'var(--c-primary)', color: '#fff',
+                background: 'var(--c-primary)', color: 'var(--c-on-primary)',
                 cursor: !ready || busy ? 'default' : 'pointer', opacity: !ready || busy ? 0.6 : 1,
               }}
             >

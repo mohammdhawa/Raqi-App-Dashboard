@@ -35,31 +35,34 @@ body {
 ::-webkit-scrollbar-thumb:hover { background: var(--c-text-3); }
 
 /* ── Responsive layout ── */
+:root { --sidebar-w: 236px; --topbar-h: 60px; }
+
 .adm-sidebar {
   position: fixed;
   right: 0;
   top: 0;
   bottom: 0;
-  width: 240px;
+  width: var(--sidebar-w);
   z-index: 30;
   direction: ltr; /* keeps scrollbar on the right edge */
   overflow-y: auto;
   transition: transform 0.25s ease;
+  scrollbar-color: rgba(186, 207, 192, 0.25) transparent;
 }
 
 .adm-topbar {
   position: fixed;
   top: 0;
-  right: 240px;
+  right: var(--sidebar-w);
   left: 0;
-  height: 56px;
+  height: var(--topbar-h);
   z-index: 20;
   transition: right 0.25s ease;
 }
 
 .adm-main {
-  margin-right: 240px;
-  padding-top: 56px;
+  margin-right: var(--sidebar-w);
+  padding-top: var(--topbar-h);
   min-height: 100vh;
   transition: margin-right 0.25s ease;
 }
@@ -81,33 +84,50 @@ body {
   .adm-main { margin-right: 0; }
 }
 
-/* ── Sunaa signature elements ── */
+/* ── Sidebar ── */
+.sb-row {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 40px; padding: 0 11px; margin: 2px 0;
+  border: 0; border-radius: var(--r-md); background: transparent;
+  color: var(--c-side-muted); font: inherit; font-size: 13.5px; font-weight: 500;
+  text-decoration: none; cursor: pointer; text-align: start;
+  transition: background-color .15s, color .15s;
+}
+.sb-row:hover { background: rgba(238, 244, 233, 0.07); color: var(--c-side-ink); }
+.sb-row.is-sel { background: var(--c-side-sel); color: var(--c-side-sel-ink); font-weight: 700; }
+.sb-row .sb-end { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 6px; color: #b4c6b7; }
+.sb-row.is-sel .sb-end { color: #365740; }
+.sb-row .sb-chev { transition: transform .2s; }
+.sb-row[aria-expanded="true"] .sb-chev { transform: rotate(180deg); }
+.sb-sub {
+  border-inline-start: 1px solid rgba(139, 165, 141, 0.33);
+  margin: 4px 19px 8px 5px; padding-inline-start: 12px;
+}
+.sb-sub a {
+  display: flex; align-items: center; gap: 8px; padding: 5px 2px;
+  color: #b4c9b8; font-size: 12.5px; text-decoration: none; transition: color .15s;
+}
+.sb-sub a:hover { color: var(--c-side-ink); }
+.sb-sub a.is-on { color: var(--c-side-on); font-weight: 700; }
+.sb-count {
+  min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px;
+  display: inline-grid; place-items: center;
+  background: var(--c-side-on); color: #3b3218;
+  font: 700 11px/1 var(--font-mono); font-variant-numeric: tabular-nums;
+}
+.adm-sidebar :focus-visible { outline-color: var(--c-side-on); }
 
-/* Keyboard focus: bronze ring, as on the component sheet */
+/* ── SUNAA signature elements ── */
+
+/* Keyboard focus: bronze ring */
 :focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: 2px;
 }
 
-/* 01 · The bronze block marks the active nav item */
-.sb-block {
-  width: 8px;
-  height: 8px;
-  flex-shrink: 0;
-  background: transparent;
-}
-.sb-item.is-active .sb-block { background: var(--c-accent-on-dark); }
-
-/* 02 · Site grid: hairline plan grid behind dark hero blocks */
-.site-grid-dark {
-  background-image:
-    linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px);
-  background-size: 80px 80px;
-}
-
-/* Metadata and figures in Plex Mono, like drawing labels */
-.mono { font-family: var(--font-mono); letter-spacing: 0.02em; }
+/* Figures and Latin references in Inter, with tabular digits */
+.mono, .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.num { direction: ltr; unicode-bidi: isolate; }
 
 /* ── Form focus ──
    Fields set `outline: none` inline, so the ring is restored here. A field is
@@ -131,12 +151,6 @@ select[style*="background: transparent"]:focus-visible {
   outline-offset: 1px;
   border-color: var(--c-accent) !important;
 }
-
-/* Home page action cards */
-.action-card { transition: border-color .15s, transform .15s; }
-.action-card:hover { border-color: var(--c-accent) !important; }
-.action-card-arrow { transition: transform .15s; }
-.action-card:hover .action-card-arrow { transform: translateX(-3px); }
 
 /* 02 · Site grid on light surfaces: empty states read like an unbuilt plot */
 .site-grid-light {
@@ -169,3 +183,106 @@ select[style*="background: transparent"]:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .page-loading span { animation: none; }
 }
+
+/* ── Shared building blocks (components/ui/sunaa.jsx) ── */
+.sn-card {
+  background: var(--c-card); border: 1px solid var(--c-border);
+  border-radius: var(--r-lg); overflow: hidden; min-width: 0;
+}
+.sn-card.is-pad { padding: 18px 20px; }
+.sn-cardhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.sn-cardhead h2 { margin: 0; font-size: 18px; line-height: 1.45; font-weight: 700; color: var(--c-ink); }
+.sn-cardhead p { margin: 2px 0 0; font-size: 12.5px; color: var(--c-text-3); }
+.sn-cardtop { padding: 15px 18px; }
+.sn-cardtop .sn-cardhead { margin: 0; }
+
+.sn-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--c-active); font-size: 12.5px; font-weight: 700; text-decoration: none;
+}
+.sn-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.sn-metric {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px;
+  min-height: 95px; padding: 14px 17px;
+  background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--r-lg);
+  color: inherit; text-decoration: none; transition: border-color .15s;
+}
+a.sn-metric:hover { border-color: var(--c-border-strong); }
+.sn-metric label { display: block; font-size: 12.5px; font-weight: 700; color: var(--c-text-3); cursor: inherit; }
+.sn-metric b {
+  display: block; margin-top: 4px; color: var(--c-ink);
+  font: 600 31px/1.12 var(--font-mono); letter-spacing: -1px;
+  font-variant-numeric: tabular-nums; direction: ltr; text-align: right;
+}
+.sn-metric b.is-text { font-family: var(--font-sans); font-size: 24px; letter-spacing: 0; }
+.sn-metric small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--c-text-3); }
+
+.sn-tile { width: 37px; height: 37px; border-radius: 11px; display: inline-grid; place-items: center; flex: none; }
+.sn-tone-sage { color: var(--c-active); background: var(--c-approved-bg); }
+.sn-tone-sand { color: var(--c-pending); background: var(--c-pending-bg); }
+.sn-tone-sky  { color: var(--c-info); background: var(--c-info-bg); }
+.sn-tone-rose { color: var(--c-rejected); background: var(--c-rejected-bg); }
+.sn-tone-lav  { color: var(--c-purple); background: var(--c-purple-bg); }
+
+.sn-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px;
+  border-radius: 16px; font-size: 11.5px; font-weight: 700; white-space: nowrap;
+}
+.sn-pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+.sn-avatar {
+  width: 33px; height: 33px; border-radius: 50%; flex: none;
+  display: inline-grid; place-items: center;
+  font-size: 11.5px; font-weight: 700; line-height: 1;
+}
+
+.sn-table { width: 100%; border-collapse: collapse; text-align: start; }
+.sn-table th, .sn-table td { text-align: start; padding: 13px 16px; border-bottom: 1px solid var(--c-border); }
+.sn-table th { font-size: 11.5px; font-weight: 700; color: var(--c-text-3); background: var(--c-surface); white-space: nowrap; }
+.sn-table td { font-size: 13px; color: var(--c-text); }
+.sn-table tbody tr:last-child td { border-bottom: 0; }
+.sn-table.is-dense th, .sn-table.is-dense td { padding: 9px 16px; }
+.sn-table tbody tr.is-link { cursor: pointer; transition: background-color .12s; }
+.sn-table tbody tr.is-link:hover { background: var(--c-surface); }
+.sn-titlecell b { display: block; font-size: 13px; font-weight: 700; }
+.sn-titlecell small { display: block; margin-top: 2px; font-size: 11px; color: var(--c-text-3); }
+
+.sn-tabs {
+  display: inline-flex; gap: 3px; padding: 3px;
+  background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-md);
+}
+.sn-tabs button {
+  padding: 5px 14px; border: 0; border-radius: 5px; background: transparent;
+  font: inherit; font-size: 12.5px; color: var(--c-text-3); cursor: pointer;
+}
+.sn-tabs button[aria-selected="true"] { background: var(--c-card); color: var(--c-active); font-weight: 700; box-shadow: var(--sh-tab); }
+
+.sn-select {
+  height: 36px; padding: 0 12px; border: 1px solid var(--c-border); border-radius: var(--r-md);
+  background: var(--c-card); color: var(--c-text); font: inherit; font-size: 12.5px; cursor: pointer;
+}
+
+/* Hero blocks: brand green with a faint plan grid fading out to the left */
+.sn-hero { position: relative; isolation: isolate; overflow: hidden; background: var(--c-hero); color: var(--c-hero-ink); }
+[data-theme="dark"] .sn-hero { background: linear-gradient(112deg, #214534, #244b3b 64%, #203e32); box-shadow: inset 0 0 0 1px #3c604a; }
+.sn-hero::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(192, 223, 198, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(192, 223, 198, 0.07) 1px, transparent 1px);
+  background-size: 25px 25px;
+  mask-image: linear-gradient(90deg, black, transparent 90%);
+}
+.sn-overline { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--c-accent-on-dark); }
+.sn-overline::before { content: ""; width: 20px; height: 2px; background: #d1b77f; }
+
+.sn-skel {
+  display: block; border-radius: var(--r-sm); background: var(--c-surface-2);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+/* The mark has a light-surface and a dark-surface cut */
+.sn-mark-dark { display: none; }
+[data-theme="dark"] .sn-mark-light { display: none; }
+[data-theme="dark"] .sn-mark-dark { display: block; }

@@ -114,7 +114,7 @@ export default function ReassignApproverModal({ item, onClose, onDone }) {
         role="dialog" aria-modal="true" aria-label={LEAVE_COPY.reassignTitle}
         onClick={e => e.stopPropagation()}
         style={{
-          width: 'min(480px, 100%)', maxHeight: 'calc(100vh - 40px)', background: '#fff',
+          width: 'min(480px, 100%)', maxHeight: 'calc(100vh - 40px)', background: 'var(--c-card)',
           borderRadius: 8, boxShadow: 'var(--sh-card-lg)', display: 'flex', flexDirection: 'column',
         }}
       >
@@ -158,13 +158,13 @@ export default function ReassignApproverModal({ item, onClose, onDone }) {
                           display: 'flex', alignItems: 'center', gap: 9, width: '100%',
                           padding: '9px 11px', borderRadius: 4, textAlign: 'start',
                           border: `1.5px solid ${active ? 'var(--c-primary)' : 'var(--c-border)'}`,
-                          background: active ? 'var(--c-primary-light)' : '#fff',
+                          background: active ? 'var(--c-primary-light)' : 'var(--c-card)',
                           fontFamily: 'var(--font-sans)', cursor: 'pointer',
                         }}
                       >
                         <span style={{
                           width: 20, height: 20, borderRadius: '50%', flexShrink: 0,
-                          background: 'var(--c-primary)', color: '#fff',
+                          background: 'var(--c-primary)', color: 'var(--c-on-primary)',
                           fontSize: 12, fontWeight: 800,
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                         }}>
@@ -230,7 +230,7 @@ export default function ReassignApproverModal({ item, onClose, onDone }) {
               onClick={submit} disabled={submitting}
               style={{
                 height: 38, padding: '0 18px', borderRadius: 4, border: 'none',
-                background: 'var(--c-primary)', color: '#fff',
+                background: 'var(--c-primary)', color: 'var(--c-on-primary)',
                 fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
                 display: 'inline-flex', alignItems: 'center', gap: 7,
                 cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.7 : 1,

@@ -73,7 +73,7 @@ function StatusCard({ status, loading }) {
     <div style={{
       display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16,
       padding: '18px 20px', borderRadius: 8,
-      background: '#fff', border: '1px solid var(--c-border)', boxShadow: 'var(--sh-card)',
+      background: 'var(--c-card)', border: '1px solid var(--c-border)', boxShadow: 'var(--sh-card)',
     }}>
       <div style={{
         width: 48, height: 48, borderRadius: 8, flexShrink: 0,
@@ -94,7 +94,7 @@ function StatusCard({ status, loading }) {
 
 function Notice({ icon: Icon, tone = 'warn', children }) {
   const tones = {
-    warn:   { bg: 'var(--c-pending-bg)',  color: '#6B5B35',            border: 'var(--c-accent-soft)' },
+    warn:   { bg: 'var(--c-pending-bg)',  color: 'var(--c-accent-text)',            border: 'var(--c-accent-soft)' },
     error:  { bg: 'var(--c-rejected-bg)', color: 'var(--c-rejected)',  border: 'rgba(179,38,30,0.22)' },
     info:   { bg: 'var(--c-primary-light)', color: 'var(--c-primary)', border: 'rgba(29,84,70,0.16)' },
   }
@@ -224,7 +224,7 @@ function LocationBlockedPanel({ onRetry }) {
         onClick={onRetry}
         style={{
           height: 38, padding: '0 16px', borderRadius: 4, border: 'none',
-          background: 'var(--c-rejected)', color: '#fff',
+          background: 'var(--c-rejected)', color: 'var(--c-on-primary)',
           fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700,
           display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer',
         }}
@@ -532,7 +532,7 @@ export default function MyAttendancePage() {
             to="/attendance/history"
             style={{
               height: 38, padding: '0 14px', borderRadius: 4, flexShrink: 0,
-              background: '#fff', border: '1px solid var(--c-border)', color: 'var(--c-text-2)',
+              background: 'var(--c-card)', border: '1px solid var(--c-border)', color: 'var(--c-text-2)',
               fontSize: 12.5, fontWeight: 700, textDecoration: 'none',
               display: 'inline-flex', alignItems: 'center', gap: 7,
             }}
@@ -600,7 +600,7 @@ export default function MyAttendancePage() {
           background: disabled
             ? 'var(--c-surface-2)'
             : nextType === 'check_out' ? 'var(--c-rejected)' : 'var(--c-approved)',
-          color: disabled ? 'var(--c-text-3)' : '#fff',
+          color: disabled ? 'var(--c-text-3)' : 'var(--c-on-primary)',
           fontFamily: 'var(--font-sans)', fontSize: 17, fontWeight: 800,
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
           cursor: disabled ? 'default' : 'pointer',
@@ -654,7 +654,7 @@ export default function MyAttendancePage() {
 
       {/* Today's records */}
       <div style={{
-        background: '#fff', border: '1px solid var(--c-border)',
+        background: 'var(--c-card)', border: '1px solid var(--c-border)',
         borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
       }}>
         <div style={{
