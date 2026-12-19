@@ -20,6 +20,7 @@ const STATUS_TONES = {
   pending: ['var(--c-primary)', 'var(--c-primary-light)'],
   approved: ['var(--c-approved)', 'var(--c-approved-bg)'],
   rejected: ['var(--c-rejected)', 'var(--c-rejected-bg)'],
+  withdrawn: ['var(--c-text-3)', 'var(--c-surface-2)'],
 }
 
 const GEO_TONES = {
@@ -209,7 +210,14 @@ function JustificationDrawer({ id, onClose, onDecided }) {
             </div>
           )}
 
-          {!pending && (
+          {j.status === 'withdrawn' && (
+            <>
+              <h3 style={{ margin: '20px 0 8px', fontSize: 14, fontWeight: 800 }}>القرار</h3>
+              <Row label="الحالة">سحب الموظف التبرير مع محاولته قبل المراجعة.</Row>
+            </>
+          )}
+
+          {!pending && j.status !== 'withdrawn' && (
             <>
               <h3 style={{ margin: '20px 0 8px', fontSize: 14, fontWeight: 800 }}>القرار</h3>
               <Row label="المراجِع">{j.reviewer?.name ?? '—'}</Row>
@@ -290,7 +298,7 @@ export default function AttendanceJustificationsPage() {
       </div>
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-        {[['pending', 'قيد المراجعة'], ['approved', 'مقبولة'], ['rejected', 'مرفوضة'], ['', 'الكل']].map(([key, label]) => {
+        {[['pending', 'قيد المراجعة'], ['approved', 'مقبولة'], ['rejected', 'مرفوضة'], ['withdrawn', 'مسحوبة'], ['', 'الكل']].map(([key, label]) => {
           const on = filters.status === key
           const count = key ? Number(summary[key] ?? 0) : Object.values(summary).reduce((s, n) => s + Number(n), 0)
           return (

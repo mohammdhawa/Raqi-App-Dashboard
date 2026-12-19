@@ -27,6 +27,7 @@ const STATUS_TONES = {
   rule_rejected: ['var(--c-text-2)', 'var(--c-surface-2)'],
   location_unverified: ['#9a6700', '#FFF4D6'],
   pending_review: ['var(--c-primary)', 'var(--c-primary-light)'],
+  withdrawn: ['var(--c-text-3)', 'var(--c-surface-2)'],
 }
 
 const SOURCE_LABELS = { app: 'التطبيق', web: 'المتصفح', legacy_record: 'إصدار قديم', legacy_sync: 'إصدار قديم (مزامنة)' }
