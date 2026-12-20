@@ -1,8 +1,7 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { Fragment, useState, useEffect, useCallback, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  LogIn, LogOut, MapPin, Calendar, X, Fingerprint, ArrowRight,
-  ImageOff, AlertTriangle, ShieldAlert, ShieldX, Clock,
+  MapPin, X, Fingerprint, ArrowRight, Camera, AlertTriangle, ShieldAlert, ShieldX,
 } from 'lucide-react'
 import api from '../services/api'
 import {
@@ -11,6 +10,10 @@ import {
 } from '../utils/attendanceCapture'
 import { isRejected, readRejection, REJECTION_COPY } from '../utils/attendanceRejection'
 import { ToggleChip } from '../components/attendance/controls'
+import Button from '../components/ui/Button'
+import {
+  Page, PageHeader, Toolbar, TableCard, TableFoot, EmptyState, TitleCell, SkeletonRows,
+} from '../components/ui/page'
 
 /** A `Y-m-d` query param, or '' — never trust a URL into a date input. */
 function isoDate(value) {
@@ -28,14 +31,8 @@ function pickPage(data, keys) {
 }
 
 const TYPE_META = {
-  check_in:  { label: 'تسجيل حضور',  icon: LogIn,  color: 'var(--c-approved)', bg: 'var(--c-approved-bg)' },
-  check_out: { label: 'تسجيل انصراف', icon: LogOut, color: 'var(--c-rejected)', bg: 'var(--c-rejected-bg)' },
-}
-
-const dateInputStyle = {
-  height: 38, borderRadius: 4, border: '1px solid var(--c-border)',
-  background: 'var(--c-card)', padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)',
-  color: 'var(--c-text-2)', outline: 'none', cursor: 'pointer',
+  check_in:  { label: 'الحضور' },
+  check_out: { label: 'الانصراف' },
 }
 
 /** YYYY-MM-DD bucket key in Damascus time, so a record never lands on the
@@ -63,10 +60,16 @@ function groupByDay(records) {
   return groups
 }
 
-function dayHeading(key, today, yesterday) {
+function dayTitle(key, today, yesterday) {
   if (key === today) return 'اليوم'
   if (key === yesterday) return 'أمس'
-  return formatDate(key)
+  const d = new Date(`${key}T12:00:00`)
+  return Number.isNaN(d.getTime()) ? key : d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' })
+}
+
+function weekday(key) {
+  const d = new Date(`${key}T12:00:00`)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('ar-EG', { weekday: 'long' })
 }
 
 /**
@@ -82,106 +85,73 @@ function countedHours(records) {
     .reduce((sum, r) => sum + Number(r.work_hours), 0)
   if (!total) return null
   const mins = Math.round(total * 60)
-  return `${Math.floor(mins / 60)}h ${mins % 60}m`
+  return `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`
 }
 
-// ── Selfie thumbnail ────────────────────────────────────────────────────────
-
-function SelfieThumb({ url }) {
-  const [failed, setFailed] = useState(false)
-  const box = {
-    width: 42, height: 42, borderRadius: 4, flexShrink: 0, overflow: 'hidden',
-    background: 'var(--c-surface-2)', color: 'var(--c-text-3)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-  }
-  if (!url || failed) {
-    return <div style={box}><ImageOff size={16} /></div>
-  }
-  return (
-    <a href={url} target="_blank" rel="noopener noreferrer" style={box} title="عرض الصورة">
-      <img
-        src={url} alt="صورة التسجيل" onError={() => setFailed(true)}
-        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-      />
-    </a>
-  )
+/** What a day row shows: the records that stand, and a status for the pill. */
+function readDay(group, today) {
+  const standing = group.records.filter(r => !isRejected(r))
+  const checkIn = standing.find(r => r.type === 'check_in') ?? null
+  const checkOut = [...standing].reverse().find(r => r.type === 'check_out') ?? null
+  const refused = group.records.filter(isRejected)
+  let pill
+  if (checkIn && checkOut) pill = { tone: 'sage', label: 'مكتمل' }
+  else if (checkIn && group.key === today) pill = { tone: 'sky', label: 'قيد الدوام' }
+  else if (checkIn) pill = { tone: 'sand', label: 'بدون انصراف' }
+  else if (checkOut) pill = { tone: 'sand', label: 'بدون حضور' }
+  else pill = { tone: 'rose', label: REJECTION_COPY.badge }
+  return { checkIn, checkOut, refused, pill }
 }
 
-function RecordRow({ record, last }) {
-  const meta = TYPE_META[record.type]
-  // A refused attempt still belongs in the history — the employee was notified
-  // about it and has to be able to find it — but it must never look like a
-  // record that stands, so it loses the type's colour and is struck through.
-  const rejected = isRejected(record)
-  const rejection = rejected ? readRejection(record) : null
-  const Icon = rejected ? ShieldX : (meta?.icon ?? Fingerprint)
+// ── Record links ────────────────────────────────────────────────────────────
+
+function RecordLinks({ record }) {
+  if (!record) return null
   return (
-    <div style={{
-      display: 'flex', alignItems: 'flex-start', gap: 12, padding: '12px 18px',
-      borderBottom: last ? 'none' : '1px solid var(--c-border)',
-      background: rejected ? 'rgba(179,38,30,0.04)' : 'transparent',
-    }}>
-      <SelfieThumb url={record.selfie_url} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{
-            display: 'inline-flex', alignItems: 'center', gap: 6,
-            fontSize: 13, fontWeight: 700,
-            color: rejected ? 'var(--c-text-3)' : (meta?.color ?? 'var(--c-text)'),
-            textDecoration: rejected ? 'line-through' : 'none',
-          }}>
-            <Icon size={13} />
-            {meta?.label ?? record.type}
-          </span>
-          {rejected && (
-            <span style={{
-              display: 'inline-flex', alignItems: 'center', gap: 4,
-              padding: '2px 8px', borderRadius: 2,
-              fontSize: 12, fontWeight: 800, lineHeight: 1.5, whiteSpace: 'nowrap',
-              color: 'var(--c-rejected)', background: 'var(--c-rejected-bg)',
-              border: '1px solid rgba(179,38,30,0.22)',
-            }}>
-              {REJECTION_COPY.badge}
-            </span>
-          )}
-        </div>
-        {rejected ? (
-          <div style={{ fontSize: 12, color: 'var(--c-rejected)', marginTop: 3, lineHeight: 1.6 }}>
-            {readRejectionMessage(record)}
-            {rejection?.at && (
-              <span style={{ display: 'block', fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>
-                {REJECTION_COPY.badge} — {formatDate(rejection.at)}
-              </span>
-            )}
-          </div>
-        ) : (
-          <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 3 }}>
-            {record.type === 'check_out' && record.work_hours != null
-              ? `ساعات العمل: ${record.work_hours_formatted ?? record.work_hours}`
-              : record.type === 'check_in' && record.missing_checkout
-                ? 'بدون انصراف'
-                : formatDate(record.recorded_at)}
-          </div>
-        )}
-      </div>
+    <>
+      {record.selfie_url && (
+        <a className="sn-iconbtn" href={record.selfie_url} target="_blank" rel="noopener noreferrer"
+          title={`صورة ${TYPE_META[record.type]?.label ?? 'التسجيل'}`} aria-label={`صورة ${TYPE_META[record.type]?.label ?? 'التسجيل'}`}>
+          <Camera size={14} />
+        </a>
+      )}
       {record.latitude != null && record.longitude != null && (
-        <a
-          href={`https://www.google.com/maps?q=${record.latitude},${record.longitude}`}
-          target="_blank" rel="noopener noreferrer" title="عرض الموقع"
-          style={{ color: 'var(--c-text-3)', display: 'inline-flex', flexShrink: 0, marginTop: 4 }}
-        >
+        <a className="sn-iconbtn" href={`https://www.google.com/maps?q=${record.latitude},${record.longitude}`}
+          target="_blank" rel="noopener noreferrer" title="عرض الموقع" aria-label="عرض موقع التسجيل على الخريطة">
           <MapPin size={14} />
         </a>
       )}
-      <div style={{
-        fontSize: 13, fontWeight: 800, flexShrink: 0, marginTop: 2,
-        color: rejected ? 'var(--c-text-3)' : 'var(--c-text)',
-        textDecoration: rejected ? 'line-through' : 'none',
-        fontVariantNumeric: 'tabular-nums',
-      }}>
-        {formatTime(record.recorded_at)}
-      </div>
-    </div>
+    </>
+  )
+}
+
+function TimeCell({ record }) {
+  if (!record) return '—'
+  return (
+    <span className="sn-timecell">
+      {formatTime(record.recorded_at)}
+      <RecordLinks record={record} />
+    </span>
+  )
+}
+
+// A refused attempt still belongs in the history — the employee was notified
+// about it and has to be able to find it — but it must never look like a
+// record that stands, so it sits under its day, struck through, with the reason.
+function RefusedRow({ record, cols }) {
+  const rejection = readRejection(record)
+  return (
+    <tr className="sn-subrow">
+      <td colSpan={cols}>
+        <div className="sn-refused">
+          <ShieldX size={14} />
+          <s>{TYPE_META[record.type]?.label ?? record.type} · {formatTime(record.recorded_at)}</s>
+          <span>{readRejectionMessage(record)}</span>
+          {rejection?.at && <small>{REJECTION_COPY.badge} — {formatDate(rejection.at)}</small>}
+          <span className="sn-rowactions" style={{ marginInlineStart: 'auto' }}><RecordLinks record={record} /></span>
+        </div>
+      </td>
+    </tr>
   )
 }
 
@@ -286,198 +256,101 @@ export default function MyAttendanceHistoryPage() {
   const groups = groupByDay(records)
   const hasRange = Boolean(from || to)
   const hasFilters = hasRange || rejectedOnly
+  const COLS = 5
 
   return (
-    <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 620, margin: '0 auto' }}>
-
-      {/* Header */}
-      <div style={{
-        marginBottom: 20, display: 'flex', alignItems: 'flex-start',
-        justifyContent: 'space-between', gap: 16, flexWrap: 'wrap',
-      }}>
-        <div>
-          <h1 style={{ margin: '0 0 5px', fontSize: 26, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.5 }}>
-            سجل حضوري
-          </h1>
-          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
-            جميع عمليات تسجيل الحضور والانصراف الخاصة بك، بما فيها ما لم تُقبل تسجيله وسبب الرفض.
-          </p>
-        </div>
-        <Link
-          to="/attendance"
-          style={{
-            height: 38, padding: '0 14px', borderRadius: 4, flexShrink: 0,
-            background: 'var(--c-card)', border: '1px solid var(--c-border)', color: 'var(--c-text-2)',
-            fontSize: 12.5, fontWeight: 700, textDecoration: 'none',
-            display: 'inline-flex', alignItems: 'center', gap: 7,
-          }}
-        >
-          <ArrowRight size={15} />
-          تسجيل الحضور
-        </Link>
-      </div>
-
-      {/* Card */}
-      <div style={{
-        background: 'var(--c-card)', border: '1px solid var(--c-border)',
-        borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
-      }}>
-
-        {/* Filter bar */}
-        <div style={{
-          padding: '13px 18px', borderBottom: '1px solid var(--c-border)',
-          display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
-        }}>
-          <span style={{
-            fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)',
-            background: 'var(--c-surface-2)', borderRadius: 2, padding: '2px 9px',
-          }}>
-            {total} سجلاً
-          </span>
-          <div style={{ flex: 1 }} />
-          <ToggleChip
-            label={REJECTION_COPY.onlyRejected} icon={ShieldX}
-            active={rejectedOnly} onChange={v => updateQuery({ rejected: v ? '1' : '' })}
-            title="التسجيلات التي لم تُقبل — راجع سبب الرفض ثم أعد تسجيل يومها"
-          />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Calendar size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-            <input type="date" value={from} max={today} onChange={e => updateQuery({ from: e.target.value })} style={dateInputStyle} />
-            <span style={{ fontSize: 12, color: 'var(--c-text-3)' }}>—</span>
-            <input
-              type="date" value={to} max={today} onChange={e => updateQuery({ to: e.target.value })}
-              style={{
-                ...dateInputStyle,
-                ...(rangeInvalid ? { border: '1px solid var(--c-rejected)', color: 'var(--c-rejected)' } : {}),
-              }}
-            />
-          </div>
-          {hasFilters && (
-            <button
-              onClick={() => updateQuery({ from: '', to: '', rejected: '' })}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6,
-                height: 38, padding: '0 12px', borderRadius: 4,
-                background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-                fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700,
-                color: 'var(--c-text-2)', cursor: 'pointer',
-              }}
-            >
-              <X size={13} />
-              مسح
-            </button>
-          )}
-        </div>
-
-        {rangeInvalid && (
-          <div style={{
-            padding: '12px 18px', fontSize: 12, fontWeight: 700, color: 'var(--c-rejected)',
-            background: 'var(--c-rejected-bg)',
-          }}>
-            تاريخ النهاية يجب أن يكون مساوياً أو بعد تاريخ البداية
-          </div>
+    <Page>
+      <PageHeader
+        title="سجل دوامي"
+        subtitle="أوقات حضورك وانصرافك، والتسجيلات المرفوضة مع سبب الرفض."
+        actions={(
+          <Link to="/attendance" className="sn-outbtn">
+            <ArrowRight size={15} />
+            تسجيل الحضور
+          </Link>
         )}
+      />
 
-        {/* Body */}
-        {loading ? (
-          <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {[0, 1, 2, 3].map(i => (
-              <div key={i} style={{
-                height: 42, borderRadius: 4, background: 'var(--c-surface-2)',
-                animation: 'pulse 1.5s ease-in-out infinite', animationDelay: `${i * 0.08}s`,
-              }} />
-            ))}
-          </div>
-        ) : forbidden ? (
-          <div className="site-grid-light" style={{ padding: '48px 20px', textAlign: 'center' }}>
-            <ShieldAlert size={30} style={{ color: 'var(--c-text-3)', marginBottom: 10 }} />
-            <p style={{ margin: '0 0 4px', fontSize: 15, fontWeight: 800, color: 'var(--c-text)' }}>غير مصرح</p>
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
-              ليس لديك صلاحية عرض سجلات الحضور. راجع الموارد البشرية.
-            </p>
-          </div>
+      <Toolbar>
+        <input
+          type="date" className="sn-date" value={from} max={today} aria-label="من تاريخ"
+          onChange={e => updateQuery({ from: e.target.value })}
+        />
+        <span className="sn-muted">—</span>
+        <input
+          type="date" className={`sn-date ${rangeInvalid ? 'is-invalid' : ''}`} value={to} max={today} aria-label="إلى تاريخ"
+          onChange={e => updateQuery({ to: e.target.value })}
+        />
+        <ToggleChip
+          label={REJECTION_COPY.onlyRejected} icon={ShieldX}
+          active={rejectedOnly} onChange={v => updateQuery({ rejected: v ? '1' : '' })}
+          title="التسجيلات التي لم تُقبل — راجع سبب الرفض ثم أعد تسجيل يومها"
+        />
+        {hasFilters && (
+          <Button variant="ghost" onClick={() => updateQuery({ from: '', to: '', rejected: '' })}>
+            <X size={14} />
+            مسح
+          </Button>
+        )}
+      </Toolbar>
+
+      <TableCard
+        title="سجل الحضور والانصراف"
+        subtitle={loading ? ' ' : `${total.toLocaleString('ar-EG')} تسجيلاً`}
+        banner={rangeInvalid && (
+          <div className="sn-banner is-error">تاريخ النهاية يجب أن يكون مساوياً أو بعد تاريخ البداية</div>
+        )}
+        footer={!loading && records.length > 0 && (
+          <TableFoot shown={records.length} total={total} page={page} lastPage={lastPage} onPage={setPage} />
+        )}
+      >
+        {forbidden ? (
+          <EmptyState icon={ShieldAlert} title="غير مصرح" hint="ليس لديك صلاحية عرض سجلات الحضور. راجع الموارد البشرية." />
         ) : error ? (
-          <div className="site-grid-light" style={{ padding: '48px 20px', textAlign: 'center' }}>
-            <AlertTriangle size={30} style={{ color: 'var(--c-rejected)', marginBottom: 10 }} />
-            <p style={{ margin: 0, fontSize: 13.5, fontWeight: 600, color: 'var(--c-text-2)' }}>{error}</p>
-          </div>
-        ) : records.length === 0 ? (
-          <div className="site-grid-light" style={{ padding: '48px 20px', textAlign: 'center' }}>
-            <Fingerprint size={30} style={{ color: 'var(--c-text-3)', marginBottom: 10 }} />
-            <p style={{ margin: 0, fontSize: 13.5, fontWeight: 600, color: 'var(--c-text-2)' }}>
-              {rejectedOnly
-                ? 'لا توجد تسجيلات مرفوضة'
-                : hasRange ? 'لا توجد سجلات في هذه الفترة' : 'لا توجد سجلات حضور بعد'}
-            </p>
-          </div>
+          <EmptyState icon={AlertTriangle} title={error} />
+        ) : !loading && records.length === 0 ? (
+          <EmptyState
+            icon={Fingerprint}
+            title={rejectedOnly
+              ? 'لا توجد تسجيلات مرفوضة'
+              : hasRange ? 'لا توجد سجلات في هذه الفترة' : 'لا توجد سجلات حضور بعد'}
+          />
         ) : (
-          groups.map(group => {
-            const hours = countedHours(group.records)
-            return (
-            <div key={group.key}>
-              <div style={{
-                padding: '9px 18px', background: 'var(--c-surface)',
-                borderBottom: '1px solid var(--c-border)',
-                display: 'flex', alignItems: 'center', gap: 8,
-                fontSize: 12, fontWeight: 800, color: 'var(--c-text-2)',
-              }}>
-                {dayHeading(group.key, today, yesterday)}
-                {/* Refused rows are excluded — the server counts none of them,
-                    so a total that included them would agree with no report. */}
-                {hours && (
-                  <span style={{
-                    marginInlineStart: 'auto', display: 'inline-flex', alignItems: 'center', gap: 5,
-                    fontSize: 12, fontWeight: 700, color: 'var(--c-text-3)', fontVariantNumeric: 'tabular-nums',
-                  }}>
-                    <Clock size={11} />
-                    {hours}
-                  </span>
-                )}
-              </div>
-              {group.records.map((r, idx) => (
-                <RecordRow key={r.id ?? idx} record={r} last={idx === group.records.length - 1} />
-              ))}
-            </div>
-            )
-          })
+          <table className="sn-table">
+            <thead>
+              <tr>
+                <th>اليوم</th>
+                <th>الدخول</th>
+                <th>الخروج</th>
+                <th>ساعات العمل</th>
+                <th>الحالة</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <SkeletonRows cols={COLS} rows={5} />
+              ) : groups.map(group => {
+                const day = readDay(group, today)
+                // Refused rows are excluded — the server counts none of them,
+                // so a total that included them would agree with no report.
+                const hours = countedHours(group.records)
+                return (
+                  <Fragment key={group.key}>
+                    <tr>
+                      <td><TitleCell title={dayTitle(group.key, today, yesterday)} sub={weekday(group.key)} latinSub={false} /></td>
+                      <td><TimeCell record={day.checkIn} /></td>
+                      <td><TimeCell record={day.checkOut} /></td>
+                      <td><span className="num">{hours ?? '—'}</span></td>
+                      <td><span className={`sn-pill sn-tone-${day.pill.tone}`}>{day.pill.label}</span></td>
+                    </tr>
+                    {day.refused.map((r, i) => <RefusedRow key={r.id ?? `${group.key}-${i}`} record={r} cols={COLS} />)}
+                  </Fragment>
+                )
+              })}
+            </tbody>
+          </table>
         )}
-
-        {/* Pagination */}
-        {lastPage > 1 && !loading && (
-          <div style={{
-            padding: '12px 18px', borderTop: '1px solid var(--c-border)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-          }}>
-            <button
-              onClick={() => setPage(Math.max(1, page - 1))} disabled={page <= 1}
-              style={{
-                height: 34, padding: '0 14px', borderRadius: 4,
-                border: '1px solid var(--c-border)', background: 'var(--c-card)',
-                fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700,
-                color: page <= 1 ? 'var(--c-text-3)' : 'var(--c-text-2)',
-                cursor: page <= 1 ? 'default' : 'pointer', opacity: page <= 1 ? 0.5 : 1,
-              }}
-            >
-              السابق
-            </button>
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', fontVariantNumeric: 'tabular-nums' }}>
-              {page} / {lastPage}
-            </span>
-            <button
-              onClick={() => setPage(Math.min(lastPage, page + 1))} disabled={page >= lastPage}
-              style={{
-                height: 34, padding: '0 14px', borderRadius: 4,
-                border: '1px solid var(--c-border)', background: 'var(--c-card)',
-                fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700,
-                color: page >= lastPage ? 'var(--c-text-3)' : 'var(--c-text-2)',
-                cursor: page >= lastPage ? 'default' : 'pointer', opacity: page >= lastPage ? 0.5 : 1,
-              }}
-            >
-              التالي
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+      </TableCard>
+    </Page>
   )
 }

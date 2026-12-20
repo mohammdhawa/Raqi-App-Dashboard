@@ -1,13 +1,17 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  LogIn, LogOut, MapPin, MapPinOff, RotateCw, Clock, History, Loader2, CalendarOff,
-  CheckCircle2, AlertTriangle, Fingerprint, ShieldAlert, Camera, ServerCrash,
+  LogIn, LogOut, MapPin, MapPinOff, RotateCw, History, Loader2, CalendarOff,
+  AlertTriangle, Fingerprint, ShieldAlert, Camera, ServerCrash,
 } from 'lucide-react'
 import api from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../components/ui/Toast'
 import SelfieCaptureModal from '../components/attendance/SelfieCaptureModal'
+import Button from '../components/ui/Button'
+import { Page, PageHeader, EmptyState } from '../components/ui/page'
+import { MapArt } from '../components/ui/sunaa'
+import { workedMinutes, formatClock } from '../utils/attendanceShift'
 import {
   damascusToday, formatTime, readDayStatus, checkoutWaitMs, formatCountdown,
   getPosition, submitAttendance, readAttendanceError, watchGeoPermission,
@@ -33,80 +37,17 @@ function pickRows(data, keys) {
 }
 
 const TYPE_META = {
-  check_in:  { label: 'تسجيل حضور',  icon: LogIn,  color: 'var(--c-approved)', bg: 'var(--c-approved-bg)' },
-  check_out: { label: 'تسجيل انصراف', icon: LogOut, color: 'var(--c-rejected)', bg: 'var(--c-rejected-bg)' },
-}
-
-// ── Status card ─────────────────────────────────────────────────────────────
-
-const STATUS_VIEWS = {
-  check_in: {
-    title: 'أنت الآن في العمل',
-    sub: 'تم تسجيل حضورك لهذا اليوم. لا تنسَ تسجيل الانصراف عند انتهاء الدوام.',
-    color: 'var(--c-approved)', bg: 'var(--c-approved-bg)', icon: CheckCircle2,
-  },
-  check_out: {
-    title: 'أنت الآن خارج العمل',
-    sub: 'اكتمل دوامك لهذا اليوم.',
-    color: 'var(--c-text-2)', bg: 'var(--c-surface-2)', icon: LogOut,
-  },
-  none: {
-    title: 'لم تُسجّل أي حضور بعد',
-    sub: 'سجّل حضورك لبدء دوام اليوم.',
-    color: 'var(--c-pending)', bg: 'var(--c-pending-bg)', icon: AlertTriangle,
-  },
-}
-
-function StatusCard({ status, loading }) {
-  if (loading) {
-    return (
-      <div style={{
-        height: 96, borderRadius: 8, marginBottom: 16,
-        background: 'var(--c-surface-2)', animation: 'pulse 1.5s ease-in-out infinite',
-      }} />
-    )
-  }
-  const key = status.hasCheckOut ? 'check_out' : status.lastCheckIn ? 'check_in' : 'none'
-  const v = STATUS_VIEWS[key]
-  const Icon = v.icon
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16,
-      padding: '18px 20px', borderRadius: 8,
-      background: 'var(--c-card)', border: '1px solid var(--c-border)', boxShadow: 'var(--sh-card)',
-    }}>
-      <div style={{
-        width: 48, height: 48, borderRadius: 8, flexShrink: 0,
-        background: v.bg, color: v.color,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>
-        <Icon size={23} />
-      </div>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: v.color }}>{v.title}</div>
-        <div style={{ fontSize: 12.5, color: 'var(--c-text-2)', marginTop: 3, lineHeight: 1.6 }}>{v.sub}</div>
-      </div>
-    </div>
-  )
+  check_in:  { label: 'تسجيل الحضور',  icon: LogIn,  tone: 'sage' },
+  check_out: { label: 'تسجيل الانصراف', icon: LogOut, tone: 'sand' },
 }
 
 // ── Notice strip ────────────────────────────────────────────────────────────
 
 function Notice({ icon: Icon, tone = 'warn', children }) {
-  const tones = {
-    warn:   { bg: 'var(--c-pending-bg)',  color: 'var(--c-accent-text)',            border: 'var(--c-accent-soft)' },
-    error:  { bg: 'var(--c-rejected-bg)', color: 'var(--c-rejected)',  border: 'rgba(179,38,30,0.22)' },
-    info:   { bg: 'var(--c-primary-light)', color: 'var(--c-primary)', border: 'rgba(29,84,70,0.16)' },
-  }
-  const t = tones[tone]
   return (
-    <div style={{
-      display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 14,
-      padding: '12px 14px', borderRadius: 8,
-      background: t.bg, border: `1px solid ${t.border}`, color: t.color,
-    }}>
-      <Icon size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-      <div style={{ fontSize: 12.5, fontWeight: 700, lineHeight: 1.7, minWidth: 0 }}>{children}</div>
+    <div className={`sn-note is-${tone}`} style={{ marginBottom: 12 }}>
+      <Icon size={15} />
+      <div style={{ minWidth: 0 }}>{children}</div>
     </div>
   )
 }
@@ -153,23 +94,11 @@ const PERMISSION_STEPS = {
 // than sending people into settings that will never help.
 function ServerPolicyPanel({ features }) {
   return (
-    <div style={{
-      marginBottom: 16, padding: '16px 18px', borderRadius: 8,
-      background: 'var(--c-rejected-bg)', border: '1px solid rgba(179,38,30,0.22)',
-    }}>
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 9, marginBottom: 10,
-        color: 'var(--c-rejected)', fontSize: 14, fontWeight: 800,
-      }}>
-        <ServerCrash size={17} style={{ flexShrink: 0 }} />
-        {features.join(' و')} معطّل على مستوى الخادم
-      </div>
-      <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c-text-2)', lineHeight: 1.9 }}>
+    <div className="sn-recover">
+      <h3><ServerCrash size={16} /> {features.join(' و')} معطّل على مستوى الخادم</h3>
+      <p>
         إعدادات المتصفح لن تحلّ هذه المشكلة — الخادم يرسل ترويسة
-        {' '}<code style={{
-          fontFamily: 'monospace', fontSize: 12, direction: 'ltr', display: 'inline-block',
-          background: 'var(--c-surface-2)', borderRadius: 3, padding: '1px 5px',
-        }}>Permissions-Policy</code>{' '}
+        {' '}<code>Permissions-Policy</code>{' '}
         تمنع استخدام الموقع والكاميرا في هذه الصفحة.
         <br />
         يرجى إبلاغ قسم تقنية المعلومات لتعديل الترويسة والسماح لنطاق الموقع نفسه.
@@ -192,110 +121,67 @@ function LocationBlockedPanel({ onRetry }) {
   const steps = PERMISSION_STEPS[family]
   const note = PERMISSION_NOTES[family]
   return (
-    <div style={{
-      marginBottom: 16, padding: '16px 18px', borderRadius: 8,
-      background: 'var(--c-rejected-bg)', border: '1px solid rgba(179,38,30,0.22)',
-    }}>
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 9, marginBottom: 10,
-        color: 'var(--c-rejected)', fontSize: 14, fontWeight: 800,
-      }}>
-        <MapPinOff size={17} style={{ flexShrink: 0 }} />
-        إذن الموقع محظور لهذا الموقع
-      </div>
-      <p style={{ margin: '0 0 12px', fontSize: 12.5, color: 'var(--c-text-2)', lineHeight: 1.8 }}>
-        لهذا لم يظهر لك طلب السماح بالموقع. لتفعيله:
-      </p>
-      <ol style={{ margin: '0 0 14px', paddingInlineStart: 20, display: 'flex', flexDirection: 'column', gap: 7 }}>
-        {steps.map((step, i) => (
-          <li key={i} style={{ fontSize: 12.5, color: 'var(--c-text)', lineHeight: 1.7 }}>{step}</li>
-        ))}
+    <div className="sn-recover">
+      <h3><MapPinOff size={16} /> إذن الموقع محظور لهذا الموقع</h3>
+      <p>لهذا لم يظهر لك طلب السماح بالموقع. لتفعيله:</p>
+      <ol>
+        {steps.map((step, i) => <li key={i}>{step}</li>)}
       </ol>
-      {note && (
-        <p style={{
-          margin: '0 0 14px', padding: '10px 12px', borderRadius: 4,
-          background: 'rgba(255,255,255,0.55)',
-          fontSize: 12, color: 'var(--c-text-2)', lineHeight: 1.9,
-        }}>
-          {note}
-        </p>
-      )}
-      <button
-        onClick={onRetry}
-        style={{
-          height: 38, padding: '0 16px', borderRadius: 4, border: 'none',
-          background: 'var(--c-rejected)', color: 'var(--c-on-primary)',
-          fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700,
-          display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer',
-        }}
-      >
+      {note && <p className="sn-recover-note">{note}</p>}
+      <Button variant="solidDanger" onClick={onRetry}>
         <RotateCw size={14} />
         تحققت من الإعداد — أعد المحاولة
-      </button>
+      </Button>
     </div>
   )
 }
 
-// ── Today's record tile ─────────────────────────────────────────────────────
+// ── Today's record row ──────────────────────────────────────────────────────
 
-function RecordTile({ record, last }) {
+function RecordRow({ record }) {
   const meta = TYPE_META[record.type]
   const rejected = Boolean(record.is_rejected)
   // A refused row is still shown — the employee needs to see the attempt they
   // made and why it didn't count — but it must never look like a record that
   // stands, so it loses the type's colour and gains a struck-through label.
   const Icon = rejected ? ShieldAlert : (meta?.icon ?? Fingerprint)
-  const hours = record.work_hours
+  const hours = record.work_hours_formatted ?? record.work_hours
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 12, padding: '13px 18px',
-      borderBottom: last ? 'none' : '1px solid var(--c-border)',
-      opacity: rejected ? 0.75 : 1,
-    }}>
-      <div style={{
-        width: 36, height: 36, borderRadius: 4, flexShrink: 0,
-        background: rejected ? 'var(--c-rejected-bg)' : (meta?.bg ?? 'var(--c-surface-2)'),
-        color: rejected ? 'var(--c-rejected)' : (meta?.color ?? 'var(--c-text-2)'),
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>
-        <Icon size={17} />
-      </div>
+    <li className={`sn-recrow ${rejected ? 'is-rejected' : ''}`}>
+      <span className={`sn-tile sn-tone-${rejected ? 'rose' : meta?.tone ?? 'muted'}`} aria-hidden="true">
+        <Icon size={16} />
+      </span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{
-          fontSize: 13.5, fontWeight: 700,
-          color: rejected ? 'var(--c-text-3)' : 'var(--c-text)',
-          textDecoration: rejected ? 'line-through' : 'none',
-        }}>
-          {meta?.label ?? record.type}
-        </div>
+        <b>{meta?.label ?? record.type}</b>
         {rejected ? (
-          <div style={{ fontSize: 12, color: 'var(--c-rejected)', marginTop: 2, lineHeight: 1.6 }}>
-            {readRejectionMessage(record)}
-          </div>
+          <small className="is-error">{readRejectionMessage(record)}</small>
         ) : hours != null && record.type === 'check_out' && (
-          <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>
-            ساعات العمل: {hours}
-          </div>
+          <small>ساعات العمل: {hours}</small>
         )}
       </div>
       {record.latitude != null && record.longitude != null && (
         <a
+          className="sn-iconbtn"
           href={`https://www.google.com/maps?q=${record.latitude},${record.longitude}`}
-          target="_blank" rel="noopener noreferrer" title="عرض الموقع"
-          style={{ color: 'var(--c-text-3)', display: 'inline-flex', flexShrink: 0 }}
+          target="_blank" rel="noopener noreferrer" title="عرض الموقع" aria-label="عرض الموقع على الخريطة"
         >
           <MapPin size={14} />
         </a>
       )}
-      <div style={{
-        fontSize: 13, fontWeight: 800, color: 'var(--c-text)',
-        fontVariantNumeric: 'tabular-nums', flexShrink: 0,
-      }}>
-        {formatTime(record.recorded_at)}
-      </div>
-    </div>
+      <time>{formatTime(record.recorded_at)}</time>
+    </li>
   )
 }
+
+const DAY_PILLS = {
+  check_in: { tone: 'sage', label: 'على رأس العمل' },
+  check_out: { tone: 'muted', label: 'اكتمل الدوام' },
+  none: { tone: 'sand', label: 'لم يبدأ الدوام' },
+}
+
+const todayLong = () => new Date().toLocaleDateString('ar-EG', {
+  weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Damascus',
+})
 
 // ── Page ────────────────────────────────────────────────────────────────────
 
@@ -390,7 +276,15 @@ export default function MyAttendancePage() {
 
   useEffect(() => watchGeoPermission(setGeoPermission), [retryKey])
 
-  // Tick only while a countdown is actually on screen.
+  // The worked-time clock moves while the shift is open.
+  const onShift = Boolean(status.lastCheckIn) && !status.hasCheckOut
+  useEffect(() => {
+    if (!onShift) return undefined
+    const t = setInterval(() => setNow(Date.now()), 30000)
+    return () => clearInterval(t)
+  }, [onShift])
+
+  // Tick every second while a countdown is actually on screen.
   useEffect(() => {
     if (waitMs <= 0) return undefined
     const t = setInterval(() => setNow(Date.now()), 1000)
@@ -510,46 +404,22 @@ export default function MyAttendancePage() {
 
   const actionMeta = nextType ? TYPE_META[nextType] : null
   const ActionIcon = actionMeta?.icon ?? Fingerprint
+  const dayKey = status.hasCheckOut ? 'check_out' : status.lastCheckIn ? 'check_in' : 'none'
+  const checkOut = status.ordered.find(r => r.type === 'check_out')
+  const location = context.workLocation
 
   return (
-    <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 620, margin: '0 auto' }}>
-
-      {/* Header */}
-      <div style={{
-        marginBottom: 22, display: 'flex', alignItems: 'flex-start',
-        justifyContent: 'space-between', gap: 16, flexWrap: 'wrap',
-      }}>
-        <div>
-          <h1 style={{ margin: '0 0 5px', fontSize: 26, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.5 }}>
-            تسجيل الحضور
-          </h1>
-          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
-            {user?.name ? `${user.name} — ` : ''}سجّل حضورك وانصرافك من المتصفح عند تعذّر استخدام التطبيق.
-          </p>
-        </div>
-        {canViewAttendance && (
-          <Link
-            to="/attendance/history"
-            style={{
-              height: 38, padding: '0 14px', borderRadius: 4, flexShrink: 0,
-              background: 'var(--c-card)', border: '1px solid var(--c-border)', color: 'var(--c-text-2)',
-              fontSize: 12.5, fontWeight: 700, textDecoration: 'none',
-              display: 'inline-flex', alignItems: 'center', gap: 7,
-            }}
-          >
+    <Page>
+      <PageHeader
+        title="تسجيل الحضور"
+        subtitle={`${user?.name ? `${user.name} · ` : ''}سجّل حضورك وانصرافك من المتصفح عند تعذّر استخدام التطبيق.`}
+        actions={canViewAttendance && (
+          <Link to="/attendance/history" className="sn-outbtn">
             <History size={15} />
-            سجلّي
+            سجل دوامي
           </Link>
         )}
-      </div>
-
-      <StatusCard status={status} loading={loading} />
-
-      {context.onlineOnly && context.workLocation && (
-        <Notice icon={MapPin} tone="info">
-          مكان عملك: {context.workLocation.name}. يُسجَّل الحضور بوقت الخادم ويتطلب اتصالاً بالإنترنت.
-        </Notice>
-      )}
+      />
 
       {/* Approved leave today */}
       {leaveToday && (
@@ -567,11 +437,6 @@ export default function MyAttendancePage() {
           {readRejectionMessage(status.lastRejected)}
           {nextType === 'check_in' && ' يرجى إعادة تسجيل حضورك بشكل صحيح.'}
         </Notice>
-      )}
-
-      {/* Blocked / errors */}
-      {!loading && blockedReason && (
-        <Notice icon={ShieldAlert} tone="warn">{blockedReason}</Notice>
       )}
       {loadError && <Notice icon={AlertTriangle} tone="error">{loadError}</Notice>}
 
@@ -592,107 +457,107 @@ export default function MyAttendancePage() {
         actionError && <Notice icon={AlertTriangle} tone="error">{actionError}</Notice>
       )}
 
-      {/* Action button */}
-      <button
-        onClick={startCapture} disabled={disabled}
-        style={{
-          width: '100%', height: 72, borderRadius: 8, border: 'none', marginBottom: 22,
-          background: disabled
-            ? 'var(--c-surface-2)'
-            : nextType === 'check_out' ? 'var(--c-rejected)' : 'var(--c-approved)',
-          color: disabled ? 'var(--c-text-3)' : 'var(--c-on-primary)',
-          fontFamily: 'var(--font-sans)', fontSize: 17, fontWeight: 800,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-          cursor: disabled ? 'default' : 'pointer',
-          boxShadow: disabled ? 'none' : 'var(--sh-card-lg)',
-          transition: 'background .15s, box-shadow .15s',
-        }}
-      >
-        {phase === 'locating' ? (
-          <>
-            <Loader2 size={20} style={{ animation: 'spin 1s linear infinite' }} />
-            جارٍ تحديد الموقع…
-          </>
-        ) : loading ? (
-          <>
-            <Loader2 size={20} style={{ animation: 'spin 1s linear infinite' }} />
-            جارٍ التحميل…
-          </>
-        ) : (
-          <>
-            <ActionIcon size={20} />
-            {actionMeta?.label ?? 'اكتمل دوام اليوم'}
-          </>
-        )}
-      </button>
-
-      {/* Set expectations before the prompts fire. Dismissing the dialog is what
-          gets an origin permanently blocked, so when we know a prompt is coming
-          the copy asks for «السماح» outright instead of just listing needs. */}
-      {!disabled && !geoBlocked && policyBlocked.length === 0 && (
-        <div style={{
-          marginTop: -12, marginBottom: 22, textAlign: 'center',
-          fontSize: 12, color: 'var(--c-text-3)', fontWeight: 600, lineHeight: 1.8,
-        }}>
-          {geoPermission === 'prompt' ? (
-            <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5, flexWrap: 'wrap' }}>
-              <MapPin size={12} />
-              سيطلب المتصفح إذن الموقع ثم الكاميرا — اضغط «السماح» في كل مرة
-            </span>
-          ) : (
-            <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 16, flexWrap: 'wrap' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <MapPin size={12} /> يتطلب إذن الموقع
-              </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <Camera size={12} /> يتطلب إذن الكاميرا
-              </span>
-            </span>
+      <div className="sn-checkin">
+        <div className="sn-stack">
+          {location && (
+            <section className="sn-card" style={{ overflow: 'hidden' }}>
+              <MapArt />
+              <div className="sn-cardtop">
+                <div className="sn-cardhead">
+                  <div style={{ minWidth: 0 }}>
+                    <h2>{location.name}</h2>
+                    <p>موقع التسجيل · يُسجَّل الحضور بوقت الخادم ويتطلب اتصالاً بالإنترنت</p>
+                  </div>
+                  {context.modeLabel && <span className="sn-pill sn-tone-sage">{context.modeLabel}</span>}
+                </div>
+                <dl className="sn-kvrows" style={{ marginTop: 12 }}>
+                  {location.radius_m != null && (
+                    <div><dt>نطاق الموقع المسموح</dt><dd><span className="num">{location.radius_m}</span> م</dd></div>
+                  )}
+                  {location.max_accuracy_m != null && (
+                    <div><dt>دقة الموقع المقبولة</dt><dd><span className="num">{location.max_accuracy_m}</span> م</dd></div>
+                  )}
+                  {location.code && <div><dt>رمز الموقع</dt><dd className="num">{location.code}</dd></div>}
+                </dl>
+              </div>
+            </section>
           )}
-        </div>
-      )}
 
-      {/* Today's records */}
-      <div style={{
-        background: 'var(--c-card)', border: '1px solid var(--c-border)',
-        borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
-      }}>
-        <div style={{
-          padding: '13px 18px', borderBottom: '1px solid var(--c-border)',
-          display: 'flex', alignItems: 'center', gap: 8,
-        }}>
-          <Clock size={15} style={{ color: 'var(--c-text-3)' }} />
-          <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--c-text)' }}>سجلات اليوم</span>
-          <div style={{ flex: 1 }} />
-          <span style={{ fontSize: 12, color: 'var(--c-text-3)', fontVariantNumeric: 'tabular-nums' }}>
-            {dateKey}
-          </span>
+          <section className="sn-card">
+            <div className="sn-cardtop">
+              <div className="sn-cardhead">
+                <div>
+                  <h2>سجلات اليوم</h2>
+                  <p>كل محاولات اليوم، والمرفوض منها مع سببه</p>
+                </div>
+              </div>
+            </div>
+            {loading ? (
+              <SkeletonList />
+            ) : status.all.length === 0 ? (
+              <EmptyState icon={Fingerprint} title="لا توجد سجلات حضور لهذا اليوم بعد" />
+            ) : (
+              // `all`, not `ordered`: a refused attempt still belongs in the day's
+              // history — hiding it would leave the employee with a notification
+              // about a record they cannot find.
+              <ul className="sn-reclist">
+                {status.all.map((r, idx) => <RecordRow key={r.id ?? idx} record={r} />)}
+              </ul>
+            )}
+          </section>
         </div>
 
-        {loading ? (
-          <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {[0, 1].map(i => (
-              <div key={i} style={{
-                height: 36, borderRadius: 4, background: 'var(--c-surface-2)',
-                animation: 'pulse 1.5s ease-in-out infinite', animationDelay: `${i * 0.08}s`,
-              }} />
-            ))}
+        <section className="sn-card is-pad sn-today">
+          <div className="sn-cardhead" style={{ alignItems: 'flex-start' }}>
+            <div>
+              <h2>دوامي اليوم</h2>
+              <p>{todayLong()}</p>
+            </div>
+            {loading
+              ? <span className="sn-skel" style={{ width: 90, height: 22 }} />
+              : <span className={`sn-pill sn-tone-${DAY_PILLS[dayKey].tone}`}>{DAY_PILLS[dayKey].label}</span>}
           </div>
-        ) : status.all.length === 0 ? (
-          <div style={{ padding: '42px 20px', textAlign: 'center' }}>
-            <Fingerprint size={30} style={{ color: 'var(--c-text-3)', marginBottom: 10 }} />
-            <p style={{ margin: 0, fontSize: 13.5, fontWeight: 600, color: 'var(--c-text-2)' }}>
-              لا توجد سجلات حضور لهذا اليوم بعد
+
+          <div className="sn-clock" aria-label="ساعات العمل المسجّلة اليوم">
+            {loading ? '--:--' : formatClock(workedMinutes(status, now) ?? 0)}
+          </div>
+          <p className="sn-clock-label">ساعات العمل المسجّلة اليوم</p>
+
+          <dl className="sn-kvrows">
+            <div><dt>وقت الدخول</dt><dd>{status.lastCheckIn ? formatTime(status.lastCheckIn.recorded_at) : '—'}</dd></div>
+            <div><dt>وقت الانصراف</dt><dd>{checkOut ? formatTime(checkOut.recorded_at) : '—'}</dd></div>
+          </dl>
+
+          {!loading && blockedReason && (
+            <Notice icon={ShieldAlert} tone="warn">{blockedReason}</Notice>
+          )}
+
+          <Button onClick={startCapture} disabled={disabled} style={{ height: 42, minWidth: 170, opacity: disabled ? 0.5 : 1 }}>
+            {phase === 'locating' ? (
+              <><Loader2 size={16} className="animate-spin" /> جارٍ تحديد الموقع…</>
+            ) : loading ? (
+              <><Loader2 size={16} className="animate-spin" /> جارٍ التحميل…</>
+            ) : (
+              <><ActionIcon size={16} /> {actionMeta?.label ?? 'اكتمل دوام اليوم'}</>
+            )}
+          </Button>
+
+          {/* Set expectations before the prompts fire. Dismissing the dialog is what
+              gets an origin permanently blocked, so when we know a prompt is coming
+              the copy asks for «السماح» outright instead of just listing needs. */}
+          {!disabled && !geoBlocked && policyBlocked.length === 0 && (
+            <p className="sn-hint">
+              {geoPermission === 'prompt' ? (
+                <span><MapPin size={12} /> سيطلب المتصفح إذن الموقع ثم الكاميرا — اضغط «السماح» في كل مرة</span>
+              ) : (
+                <>
+                  <span><MapPin size={12} /> يتطلب إذن الموقع</span>
+                  <span><Camera size={12} /> يتطلب إذن الكاميرا</span>
+                </>
+              )}
             </p>
-          </div>
-        ) : (
-          // `all`, not `ordered`: a refused attempt still belongs in the day's
-          // history — hiding it would leave the employee with a notification
-          // about a record they cannot find.
-          status.all.map((r, idx) => (
-            <RecordTile key={r.id ?? idx} record={r} last={idx === status.all.length - 1} />
-          ))
-        )}
+          )}
+        </section>
       </div>
 
       {pending && (
@@ -703,6 +568,14 @@ export default function MyAttendancePage() {
           onConfirm={submit}
         />
       )}
+    </Page>
+  )
+}
+
+function SkeletonList() {
+  return (
+    <div style={{ padding: '4px 18px 18px', display: 'grid', gap: 10 }}>
+      {[0, 1].map(i => <span key={i} className="sn-skel" style={{ height: 38 }} />)}
     </div>
   )
 }
