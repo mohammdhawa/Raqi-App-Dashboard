@@ -73,7 +73,10 @@ export function permissionLabel(key, description) {
 
 /** Where an effective permission comes from, in words. */
 export function sourceLabel(source) {
-  if (source.source === 'override') return source.effect === 'deny' ? 'حجب خاص بالمستخدم' : 'منح خاص بالمستخدم'
+  if (source.source === 'override') {
+    if (source.effect === 'deny') return 'حجب خاص بالمستخدم'
+    return source.unit ? `منح خاص بالمستخدم على ${source.unit}` : 'منح خاص بالمستخدم'
+  }
   if (String(source.source).startsWith('unit:')) return `من ${source.unit ?? 'وحدته'}${source.role ? ` (${source.role})` : ''}`
   return `دور مباشر${source.role ? `: ${source.role}` : ''}`
 }

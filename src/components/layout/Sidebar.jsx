@@ -124,12 +124,16 @@ export default function Sidebar({ isOpen, onNavigate }) {
   const { user, logout, refreshUser } = auth
   const { pathname } = useLocation()
 
-  // A session saved before the API sent `managed_unit` has no such key, so
-  // «فريقي» could not know to show: read /me once to fill it in.
-  const needsManagedUnit = user != null && !('managed_unit' in user)
+  // The signed-in user is cached from login, so read /me once per page load:
+  // what an administrator changed since — a role, team-attendance access,
+  // units granted for attendance tracking — then takes effect on a reload
+  // instead of the next sign-in. It also fills in fields (`managed_unit`,
+  // `attendance_view_scope`) that a session saved before the API sent them
+  // lacks.
+  const signedIn = user != null
   useEffect(() => {
-    if (needsManagedUnit) refreshUser?.()
-  }, [needsManagedUnit, refreshUser])
+    if (signedIn) refreshUser?.()
+  }, [signedIn, refreshUser])
 
   const [inboxPendingCount, setInboxPendingCount] = useState(0)
 

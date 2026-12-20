@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  canManageRow,
   canRejectRecord,
   canViewAttendanceReports,
+  hasAttendanceGrant,
   isAttendanceRejectCapabilityDenied,
 } from './attendancePermissions.js'
 
@@ -73,4 +75,18 @@ test('attempts are visible to admin and HR only', async () => {
   assert.equal(canViewAttendanceAttempts({ role: 'employee', permissions: ['attendance.attempts.view'] }), true)
   assert.equal(canManageGeoSettings({ role: 'employee', can_view_attendance: true }), false)
   assert.equal(canManageGeoSettings({ role: 'admin' }), true)
+})
+
+test('a grant over units opens the attendance reports, whatever the role or team switch', () => {
+  const scope = { organization: false, units: [{ type: 'section', id: 3, department_id: 1 }] }
+  assert.equal(canViewAttendanceReports({ role: 'employee', attendance_view_scope: scope }), true)
+  assert.equal(canViewAttendanceReports({ role: 'manager', team_attendance_access: false, attendance_view_scope: scope }), true)
+  assert.equal(canViewAttendanceReports({ role: 'employee', attendance_view_scope: { organization: false, units: [] } }), false)
+  assert.equal(hasAttendanceGrant({ attendance_view_scope: { organization: true, units: [] } }), true)
+})
+
+test('rows are manageable unless the server says otherwise', () => {
+  assert.equal(canManageRow({ can_manage: false }), false)
+  assert.equal(canManageRow({ can_manage: true }), true)
+  assert.equal(canManageRow({}), true)
 })

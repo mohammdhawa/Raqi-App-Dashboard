@@ -23,7 +23,8 @@ import ReturnToWorkModal from '../components/leave/ReturnToWorkModal'
 import { sortParams } from '../utils/attendanceQuery'
 import { damascusToday } from '../utils/attendanceCapture'
 import { useDeptSections } from '../utils/useDeptSections'
-import { attendanceFilterScope } from '../utils/attendanceScope'
+import { attendanceFilterScope, pickableDepartments } from '../utils/attendanceScope'
+import { canManageRow } from '../utils/attendancePermissions'
 import { leaveTypeName, deductsBalance, EXCUSED_META, LEAVE_COPY } from '../utils/leave'
 import {
   readRejection, canRejectRecord, formatRejectedAt, REJECTION_COPY,
@@ -209,7 +210,7 @@ function AttendanceRow({
       {showActions && (
         <td>
           <div className="sn-rowactions">
-            {showCorrection && isMissing && !correction && (
+            {showCorrection && isMissing && !correction && canManageRow(row) && (
               <Button size="sm" onClick={() => onCorrect(row)}>
                 <Clock size={13} /> تصحيح الخروج
               </Button>
@@ -272,7 +273,7 @@ function LeaveReportRow({ row, showExcuse, onUndoExcuse, onReturnToWork }) {
               belt and braces against a row that arrived without its block. */}
           <td>
             <div className="sn-rowactions">
-              {row.is_excuse && excuse?.leave_request_id ? (
+              {row.is_excuse && excuse?.leave_request_id && canManageRow(row) ? (
                 <Button variant="ghost" size="sm" onClick={() => onUndoExcuse(row)} title={LEAVE_COPY.undoExcuseTitle}>
                   <Undo2 size={13} /> {LEAVE_COPY.undoExcuse}
                 </Button>
@@ -288,7 +289,7 @@ function LeaveReportRow({ row, showExcuse, onUndoExcuse, onReturnToWork }) {
       {!showExcuse && (
         <td>
           <div className="sn-rowactions">
-            {row.leave_request_id ? (
+            {row.leave_request_id && canManageRow(row) ? (
               <Button variant="ghost" size="sm" onClick={() => onReturnToWork(row)} title={LEAVE_COPY.returnToWorkTitle}>
                 <CalendarCheck size={13} /> {LEAVE_COPY.returnToWork}
               </Button>
@@ -351,7 +352,7 @@ export default function AttendanceReportPage() {
   const toast = useToast()
   // Which unit pickers this viewer gets — the server scopes every listing to
   // the people they supervise (D2); see utils/attendanceScope.
-  const filterScope = attendanceFilterScope(user)
+  const filterScope = attendanceFilterScope(user, { withGrants: true })
   const hasFullAccess = filterScope.pickDepartment
   const showSections = hasFullAccess || filterScope.departmentId != null
 
@@ -541,7 +542,7 @@ export default function AttendanceReportPage() {
       <Toolbar>
         <SearchInput value={search} onChange={setSearch} placeholder="اسم الموظف أو بريده" />
         <input type="date" className="sn-date" value={date} onChange={e => setDate(e.target.value)} aria-label="اليوم" />
-        {hasFullAccess && <DepartmentSelect departments={departments} value={departmentId} onChange={setDepartmentId} />}
+        {hasFullAccess && <DepartmentSelect departments={pickableDepartments(departments, filterScope)} value={departmentId} onChange={setDepartmentId} />}
         {/* A department manager sees it too — fed from the department they run */}
         {showSections && <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={hasFullAccess && !departmentId} />}
         {canViewLocations && <WorkLocationSelect value={workLocationId} onChange={setWorkLocationId} />}
