@@ -1,12 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
 import { useToast } from '../components/ui/Toast'
 import Button from '../components/ui/Button'
-import {
-  Upload, FileText, X, LayoutTemplate, Search, AlertCircle,
-  Paperclip, FileUp, ArrowRight, Hash, UserCheck,
-} from 'lucide-react'
+import { FileText, X, LayoutTemplate, AlertCircle, FileUp, Plus, Check } from 'lucide-react'
+import { Page, PageHeader, Tabs, SearchField, EmptyState } from '../components/ui/page'
 import ApproverPicker from '../components/documents/ApproverPicker'
 import TemplateFieldForm, { getInitialFieldValues, validateFieldValues } from '../components/documents/TemplateFieldForm'
 import { extractErrorMessage } from '../components/documents/shared'
@@ -31,19 +29,9 @@ const ERR_DUPLICATE_EXPORT    = 'duplicate_export_number'
 const ERR_COUNTER_UNINIT      = 'counter_not_initialized'
 
 const WORKFLOW_MODES = [
-  { key: 'sequential', label: 'متسلسل', desc: 'يعتمد المعتمدون المستند بالترتيب المحدد، كل واحد بعد الآخر.' },
-  { key: 'parallel', label: 'متوازٍ', desc: 'يمكن لجميع المعتمدين الاطلاع على المستند واعتماده في أي وقت.' },
+  { key: 'sequential', label: 'تسلسلي', desc: 'يعتمد المعتمدون المستند بالترتيب المحدد، كل واحد بعد الآخر.' },
+  { key: 'parallel', label: 'متوازي', desc: 'يمكن لجميع المعتمدين الاطلاع على المستند واعتماده في أي وقت.' },
 ]
-
-const cardStyle = {
-  background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8,
-  boxShadow: 'var(--sh-card)', overflow: 'hidden', marginBottom: 20,
-}
-const cardHeaderStyle = {
-  padding: '14px 20px', borderBottom: '1px solid var(--c-border)',
-  display: 'flex', alignItems: 'center', gap: 9,
-}
-const cardBodyStyle = { padding: 20 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -80,114 +68,46 @@ function appendFormData(fd, key, value) {
 
 // ── Field primitives ──────────────────────────────────────────────────────────
 
-function FieldWrap({ label, required, error, hint, children }) {
+function FieldWrap({ label, required, error, hint, children, last }) {
   return (
-    <div style={{ marginBottom: 16 }}>
-      <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: 'var(--c-text)', marginBottom: 7 }}>
+    <div className="sn-field" style={last ? { marginBottom: 0 } : undefined}>
+      <label>
         {label}
-        {required && <span style={{ color: 'var(--c-rejected)', marginInlineStart: 3 }}>*</span>}
+        {required && <span className="sn-req" aria-hidden="true">*</span>}
       </label>
       {children}
-      {hint && !error && <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 5, lineHeight: 1.6 }}>{hint}</div>}
-      {error && <div style={{ fontSize: 12, color: 'var(--c-rejected)', marginTop: 5 }}>{error}</div>}
+      {hint && !error && <div className="sn-field-hint">{hint}</div>}
+      {error && <div className="sn-field-error" role="alert">{error}</div>}
     </div>
   )
 }
 
 function TextInput({ value, onChange, placeholder, type = 'text', error, maxLength }) {
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', height: 42,
-      background: 'var(--c-surface)',
-      border: `1.5px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
-      borderRadius: 4, padding: '0 12px', boxSizing: 'border-box',
-    }}>
-      <input
-        type={type} value={value ?? ''} onChange={e => onChange(e.target.value)}
-        placeholder={placeholder} maxLength={maxLength}
-        style={{
-          flex: 1, border: 0, outline: 0, background: 'transparent', width: '100%',
-          fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--c-text)',
-          textAlign: type === 'number' ? 'left' : 'right',
-          direction: type === 'number' ? 'ltr' : 'rtl',
-        }}
-      />
-    </div>
+    <input
+      className={`sn-input ${error ? 'is-error' : ''}`}
+      type={type} value={value ?? ''} onChange={e => onChange(e.target.value)}
+      placeholder={placeholder} maxLength={maxLength} aria-invalid={Boolean(error)}
+      style={type === 'number' ? { direction: 'ltr', textAlign: 'right', fontFamily: 'var(--font-mono)' } : undefined}
+    />
   )
 }
 
 function TextareaInput({ value, onChange, placeholder, rows = 4, maxLength, error }) {
   return (
-    <div style={{
-      background: 'var(--c-surface)',
-      border: `1.5px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
-      borderRadius: 4, padding: '10px 12px', boxSizing: 'border-box',
-    }}>
-      <textarea
-        value={value ?? ''} onChange={e => onChange(e.target.value)} rows={rows} maxLength={maxLength}
-        placeholder={placeholder}
-        style={{
-          width: '100%', border: 0, outline: 0, background: 'transparent', resize: 'vertical',
-          fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--c-text)',
-          textAlign: 'right', direction: 'rtl', boxSizing: 'border-box',
-        }}
-      />
-    </div>
+    <textarea
+      className={`sn-input ${error ? 'is-error' : ''}`}
+      value={value ?? ''} onChange={e => onChange(e.target.value)} rows={rows} maxLength={maxLength}
+      placeholder={placeholder} aria-invalid={Boolean(error)}
+    />
   )
 }
 
-// ── Tab switch ────────────────────────────────────────────────────────────────
-
-function TabButton({ active, icon: Icon, label, onClick, disabled, title }) {
+function SubHead({ children, action }) {
   return (
-    <button
-      type="button" onClick={onClick} disabled={disabled} title={title}
-      style={{
-        display: 'flex', alignItems: 'center', gap: 8, padding: '10px 18px', borderRadius: 4,
-        border: `1.5px solid ${active ? 'var(--c-primary)' : 'var(--c-border)'}`,
-        background: active ? 'var(--c-primary)' : 'var(--c-card)',
-        color: active ? 'var(--c-on-primary)' : 'var(--c-text-2)',
-        fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
-        cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1,
-        transition: 'all .14s',
-      }}
-    >
-      <Icon size={15} />
-      {label}
-    </button>
-  )
-}
-
-// ── Workflow mode radio card ─────────────────────────────────────────────────
-
-function WorkflowModeCard({ mode, active, onSelect }) {
-  return (
-    <div
-      onClick={onSelect}
-      style={{
-        flex: 1, padding: 14, borderRadius: 8, cursor: 'pointer',
-        background: active ? 'rgba(29,84,70,0.03)' : 'var(--c-card)',
-        border: `1.5px solid ${active ? 'var(--c-primary)' : 'var(--c-border)'}`,
-        boxShadow: active ? '0 0 0 3px rgba(29,84,70,0.07)' : 'none',
-        transition: 'all .14s',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-        <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--c-text)' }}>{mode.label}</span>
-        <div style={{
-          width: 18, height: 18, borderRadius: '50%', flexShrink: 0,
-          border: `1.5px solid ${active ? 'var(--c-primary)' : 'var(--c-border)'}`,
-          background: active ? 'var(--c-primary)' : 'transparent',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--c-on-primary)',
-        }}>
-          {active && (
-            <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-              <path d="M1 4L4 7L9 1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          )}
-        </div>
-      </div>
-      <div style={{ fontSize: 12, color: 'var(--c-text-2)', lineHeight: 1.6 }}>{mode.desc}</div>
+    <div className="sn-subhead">
+      <h3>{children}</h3>
+      {action}
     </div>
   )
 }
@@ -206,55 +126,43 @@ function FileDropzone({ file, onSelect, onRemove, accept, hint, error }) {
 
   return (
     <div>
-      <div
-        onClick={() => inputRef.current?.click()}
-        onDragOver={e => { e.preventDefault(); setDragOver(true) }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={handleDrop}
-        style={{
-          border: `1.5px dashed ${error ? 'var(--c-rejected)' : dragOver ? 'var(--c-primary)' : 'var(--c-border)'}`,
-          borderRadius: 8, padding: '30px 16px', textAlign: 'center', cursor: 'pointer',
-          background: dragOver ? 'var(--c-accent-tint)' : 'var(--c-surface)',
-          transition: 'all .14s',
-        }}
-      >
-        <input
-          ref={inputRef} type="file" accept={accept} style={{ display: 'none' }}
-          onChange={e => { if (e.target.files?.[0]) onSelect(e.target.files[0]); e.target.value = '' }}
-        />
-        {!file ? (
-          <>
-            <Upload size={26} style={{ color: 'var(--c-text-3)', marginBottom: 8 }} />
-            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--c-text)' }}>اسحب الملف هنا أو انقر للاختيار</div>
-            {hint && <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 4 }}>{hint}</div>}
-          </>
-        ) : (
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
-            <div style={{
-              width: 40, height: 40, borderRadius: 4, flexShrink: 0,
-              background: 'var(--c-accent-tint)', color: 'var(--c-accent)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <FileText size={18} />
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--c-text)' }}>{file.name}</div>
-              <div style={{ fontSize: 12, color: 'var(--c-text-3)' }}>{formatFileSize(file.size)}</div>
-            </div>
-            <button
-              type="button" onClick={e => { e.stopPropagation(); onRemove() }}
-              style={{
-                width: 28, height: 28, borderRadius: 4, border: '1px solid var(--c-border)',
-                background: 'var(--c-card)', color: 'var(--c-text-3)', cursor: 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-              }}
-            >
-              <X size={14} />
-            </button>
-          </div>
-        )}
+      <input
+        ref={inputRef} type="file" accept={accept} hidden
+        onChange={e => { if (e.target.files?.[0]) onSelect(e.target.files[0]); e.target.value = '' }}
+      />
+      {!file ? (
+        <button
+          type="button"
+          className={`sn-upload ${dragOver ? 'is-over' : ''} ${error ? 'is-error' : ''}`}
+          onClick={() => inputRef.current?.click()}
+          onDragOver={e => { e.preventDefault(); setDragOver(true) }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={handleDrop}
+        >
+          <span className="sn-upload-main"><FileUp size={17} aria-hidden="true" /> اختر الملف أو أسقطه هنا</span>
+          {hint && <small>{hint}</small>}
+        </button>
+      ) : (
+        <FileRow file={file} onRemove={onRemove} big />
+      )}
+      {error && <div className="sn-field-error" role="alert">{error}</div>}
+    </div>
+  )
+}
+
+function FileRow({ file, onRemove, big }) {
+  return (
+    <div className={`sn-filerow ${big ? 'is-big' : ''}`}>
+      <span className="sn-tile sn-tone-sage" style={{ width: big ? 40 : 32, height: big ? 40 : 32 }}>
+        <FileText size={big ? 18 : 15} />
+      </span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <b>{file.name}</b>
+        <small>{formatFileSize(file.size)}</small>
       </div>
-      {error && <div style={{ fontSize: 12, color: 'var(--c-rejected)', marginTop: 6 }}>{error}</div>}
+      <button type="button" className="sn-iconbtn is-danger" onClick={onRemove} aria-label={`إزالة ${file.name}`} title="إزالة">
+        <X size={15} />
+      </button>
     </div>
   )
 }
@@ -262,44 +170,19 @@ function FileDropzone({ file, onSelect, onRemove, accept, hint, error }) {
 // ── Template card (generate tab) ─────────────────────────────────────────────
 
 function TemplateCard({ tpl, active, onSelect }) {
+  const Tag = active ? 'div' : 'button'
   return (
-    <div
-      onClick={onSelect}
-      style={{
-        display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 8, cursor: 'pointer',
-        border: `1.5px solid ${active ? 'var(--c-primary)' : 'var(--c-border)'}`,
-        background: active ? 'rgba(29,84,70,0.03)' : 'var(--c-card)',
-        boxShadow: active ? '0 0 0 3px rgba(29,84,70,0.07)' : 'none',
-        transition: 'all .14s',
-      }}
+    <Tag
+      {...(active ? {} : { type: 'button', onClick: onSelect })}
+      className={`sn-choice ${active ? 'is-on' : ''}`}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div style={{
-          width: 38, height: 38, borderRadius: 4, flexShrink: 0,
-          background: 'var(--c-accent-tint)', color: 'var(--c-accent)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <LayoutTemplate size={17} />
-        </div>
-        <div style={{ minWidth: 0 }}>
-          <div style={{
-            fontSize: 13.5, fontWeight: 800, color: 'var(--c-text)',
-            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          }}>
-            {tpl.name}
-          </div>
-          {tpl.type && <div style={{ fontSize: 12, color: 'var(--c-text-3)' }}>{tpl.type}</div>}
-        </div>
-      </div>
-      {tpl.description && (
-        <div style={{
-          fontSize: 12, color: 'var(--c-text-2)', lineHeight: 1.6,
-          display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-        }}>
-          {tpl.description}
-        </div>
-      )}
-    </div>
+      <span className="sn-tile sn-tone-sage" style={{ width: 38, height: 38 }}><LayoutTemplate size={17} /></span>
+      <span style={{ minWidth: 0, flex: 1 }}>
+        <b>{tpl.name}</b>
+        {tpl.type && <small>{tpl.type}</small>}
+        {tpl.description && <small className="sn-clamp2">{tpl.description}</small>}
+      </span>
+    </Tag>
   )
 }
 
@@ -618,137 +501,93 @@ export default function DocumentSubmitPage() {
         ? 'يرجى إعادة اختيار المعتمدين بعد إزالة معتمد غير مؤهل'
         : undefined
 
+  const mode = WORKFLOW_MODES.find(m => m.key === workflowMode)
+
   return (
-    <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 880, margin: '0 auto' }}>
+    <Page>
+      <PageHeader title="مستند جديد" subtitle="إعداد المستند وتحديد مسار الاعتماد." />
 
-      {/* Page header */}
-      <div style={{ marginBottom: 26 }}>
-        <Link to="/documents/sent" style={{
-          display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 10,
-          fontSize: 12.5, fontWeight: 700, color: 'var(--c-text-2)', textDecoration: 'none',
-        }}>
-          <ArrowRight size={14} />
-          العودة للصادر
-        </Link>
-        <h1 style={{ margin: '0 0 5px', fontSize: 26, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.5 }}>
-          مستند جديد
-        </h1>
-        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
-          ارفع مستنداً جاهزاً أو أنشئ واحداً من قالب، وحدد المعتمدين عليه.
-        </p>
-      </div>
-
-      {/* Tabs */}
-      <div style={{ display: 'flex', gap: 10, marginBottom: 20 }}>
-        <TabButton active={tab === 'upload'} icon={Upload} label="رفع ملف" onClick={() => handleTabChange('upload')} />
-        <TabButton
-          active={tab === 'generate'} icon={LayoutTemplate} label="إنشاء من قالب"
-          onClick={() => handleTabChange('generate')}
-          disabled={generationDisabled}
-          title={generationDisabled ? 'إنشاء المستندات من القوالب متوقف حالياً من الخادم' : undefined}
-        />
-      </div>
-
-      {/* Document info */}
-      <div style={cardStyle}>
-        <div style={cardHeaderStyle}>
-          <FileText size={16} style={{ color: 'var(--c-primary)' }} />
-          <span style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--c-text)' }}>بيانات المستند</span>
-        </div>
-        <div style={cardBodyStyle}>
-          <FieldWrap label="العنوان" required error={errors.title}>
-            <TextInput value={title} onChange={setTitle} placeholder="عنوان المستند" maxLength={255} error={errors.title} />
-          </FieldWrap>
-          <div style={{ marginBottom: 0 }}>
-            <FieldWrap label="الوصف (اختياري)">
-              <TextareaInput value={description} onChange={setDescription} placeholder="وصف مختصر للمستند..." rows={3} maxLength={2000} />
-            </FieldWrap>
-          </div>
-        </div>
-      </div>
-
-      {/* Tab content */}
-      {tab === 'upload' ? (
-        <div style={cardStyle}>
-          <div style={cardHeaderStyle}>
-            <Upload size={16} style={{ color: 'var(--c-primary)' }} />
-            <span style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--c-text)' }}>الملف</span>
-          </div>
-          <div style={cardBodyStyle}>
-            <FileDropzone
-              file={file}
-              onSelect={handleSelectFile}
-              onRemove={() => { setFile(null); setErrors(prev => ({ ...prev, file: undefined })) }}
-              accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
-              hint={`الصيغ المدعومة: PDF, Word, JPG, PNG, WEBP — الحد الأقصى ${MAX_DOCUMENT_MB} ميجابايت`}
-              error={errors.file}
+      <div className="sn-formsplit">
+        {/* ── Document ─────────────────────────────────────────────────────── */}
+        <section className="sn-card is-pad">
+          <div className="sn-cardhead">
+            <h2>بيانات المستند</h2>
+            <Tabs
+              label="طريقة إنشاء المستند" value={tab} onChange={handleTabChange}
+              items={[
+                { value: 'upload', label: 'رفع ملف' },
+                {
+                  value: 'generate', label: 'إنشاء من قالب', disabled: generationDisabled,
+                  title: generationDisabled ? 'إنشاء المستندات من القوالب متوقف حالياً من الخادم' : undefined,
+                },
+              ]}
             />
           </div>
-        </div>
-      ) : (
-        <>
-          {/* Template picker */}
-          <div style={cardStyle}>
-            <div style={cardHeaderStyle}>
-              <LayoutTemplate size={16} style={{ color: 'var(--c-primary)' }} />
-              <span style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--c-text)' }}>القالب</span>
-              {template && (
-                <>
-                  <div style={{ flex: 1 }} />
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTemplateId(null)}
-                    style={{
-                      border: '1px solid var(--c-border)', background: 'var(--c-card)', borderRadius: 4,
-                      padding: '5px 12px', fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)',
-                      cursor: 'pointer', fontFamily: 'var(--font-sans)',
-                    }}
+
+          <FieldWrap label="عنوان المستند" required error={errors.title}>
+            <TextInput value={title} onChange={setTitle} placeholder="عنوان المستند" maxLength={255} error={errors.title} />
+          </FieldWrap>
+          <FieldWrap label="الوصف (اختياري)">
+            <TextareaInput value={description} onChange={setDescription} placeholder="وصف مختصر للمستند..." rows={3} maxLength={2000} />
+          </FieldWrap>
+
+          {tab === 'upload' ? (
+            <>
+              <SubHead>الملف الرئيسي</SubHead>
+              <FileDropzone
+                file={file}
+                onSelect={handleSelectFile}
+                onRemove={() => { setFile(null); setErrors(prev => ({ ...prev, file: undefined })) }}
+                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
+                hint={`PDF أو Word أو صورة — حتى ${MAX_DOCUMENT_MB} ميجابايت`}
+                error={errors.file}
+              />
+            </>
+          ) : (
+            <>
+              {/* Export / import counters */}
+              {showCounters && (
+                <div className="sn-fieldpair">
+                  <FieldWrap
+                    label="رقم الصادر" required={exportRequired} error={errors.export_number}
+                    hint={exportRequired ? 'لم تُحدَّد بعد بداية ترقيم الصادر لهذه الإدارة؛ أدخل الرقم الذي يبدأ منه الترقيم.' : undefined}
                   >
-                    تغيير القالب
-                  </button>
-                </>
+                    <TextInput type="number" value={exportNumber} onChange={setExportNumber} placeholder="رقم الصادر" error={errors.export_number} />
+                  </FieldWrap>
+                  <FieldWrap label="رقم الوارد (اختياري)">
+                    <TextInput type="number" value={importNumber} onChange={setImportNumber} placeholder="إدخال الرقم" />
+                  </FieldWrap>
+                </div>
               )}
-            </div>
-            <div style={cardBodyStyle}>
+
+              {/* Template picker */}
+              <SubHead
+                action={template && (
+                  <Button variant="ghost" size="sm" onClick={() => setSelectedTemplateId(null)}>تغيير القالب</Button>
+                )}
+              >
+                القالب
+              </SubHead>
               {!template ? (
                 <>
-                  <div style={{
-                    display: 'flex', alignItems: 'center', gap: 9,
-                    background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-                    borderRadius: 4, padding: '0 12px', height: 40, marginBottom: 16,
-                  }}>
-                    <Search size={14} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-                    <input
-                      value={templateSearch} onChange={e => setTemplateSearch(e.target.value)}
-                      placeholder="ابحث عن قالب بالاسم..."
-                      style={{
-                        flex: 1, border: 0, outline: 0, background: 'transparent',
-                        fontFamily: 'var(--font-sans)', fontSize: 12.5, color: 'var(--c-text)', textAlign: 'right',
-                      }}
-                    />
+                  <div style={{ marginBottom: 12 }}>
+                    <SearchField value={templateSearch} onChange={setTemplateSearch} placeholder="ابحث عن قالب بالاسم" width="100%" />
                   </div>
-
-                  {errors.template && (
-                    <div style={{ fontSize: 12, color: 'var(--c-rejected)', marginBottom: 10 }}>{errors.template}</div>
-                  )}
-
-                  {templatesLoading ? (
-                    <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--c-text-3)', fontSize: 12.5 }}>
-                      ...جارِ التحميل
-                    </div>
+                  {errors.template && <div className="sn-field-error" role="alert" style={{ marginBottom: 10 }}>{errors.template}</div>}
+                  {templatesLoading || templateLoading ? (
+                    <div className="sn-empty" style={{ padding: '20px 0' }}><small>...جارِ التحميل</small></div>
                   ) : templates.length === 0 ? (
                     /* An empty list is ambiguous by contract: the generation
                        killswitch empties this endpoint, and so does having no
                        active templates. The API exposes nothing that tells the
                        two apart, so the copy covers both and submission stays
                        blocked either way. */
-                    <div style={{ padding: '20px 0', textAlign: 'center', color: 'var(--c-text-3)', fontSize: 12.5, lineHeight: 1.8 }}>
-                      لا توجد قوالب متاحة.
-                      <br />
-                      قد تكون ميزة الإنشاء من قالب موقوفة من الخادم، أو لا توجد قوالب مفعّلة حالياً.
-                    </div>
+                    <EmptyState
+                      icon={LayoutTemplate} title="لا توجد قوالب متاحة"
+                      hint="قد تكون ميزة الإنشاء من قالب موقوفة من الخادم، أو لا توجد قوالب مفعّلة حالياً."
+                    />
                   ) : (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
+                    <div className="sn-choicegrid">
                       {templates.map(tpl => (
                         <TemplateCard key={tpl.id} tpl={tpl} active={false} onSelect={() => setSelectedTemplateId(tpl.id)} />
                       ))}
@@ -756,210 +595,107 @@ export default function DocumentSubmitPage() {
                   )}
                 </>
               ) : templateLoading ? (
-                <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--c-text-3)', fontSize: 12.5 }}>
-                  ...جارِ التحميل
-                </div>
+                <div className="sn-empty" style={{ padding: '20px 0' }}><small>...جارِ التحميل</small></div>
               ) : (
-                <TemplateCard tpl={template} active onSelect={() => {}} />
+                <>
+                  <TemplateCard tpl={template} active />
+                  <SubHead>بيانات القالب</SubHead>
+                  {(template.fields_schema ?? []).length === 0 ? (
+                    <p style={{ margin: 0, color: 'var(--c-text-3)', fontSize: 12.5 }}>لا توجد حقول إضافية لهذا القالب</p>
+                  ) : (
+                    <TemplateFieldForm
+                      schema={template.fields_schema}
+                      value={fieldValues}
+                      onChange={setFieldValues}
+                      errors={errors.field_values ?? {}}
+                    />
+                  )}
+                </>
               )}
-            </div>
-          </div>
-
-          {/* Dynamic fields */}
-          {template && !templateLoading && (
-            <div style={cardStyle}>
-              <div style={cardHeaderStyle}>
-                <FileText size={16} style={{ color: 'var(--c-primary)' }} />
-                <span style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--c-text)' }}>بيانات القالب</span>
-              </div>
-              <div style={cardBodyStyle}>
-                {(template.fields_schema ?? []).length === 0 ? (
-                  <div style={{ padding: '8px 0', color: 'var(--c-text-3)', fontSize: 12.5 }}>
-                    لا توجد حقول إضافية لهذا القالب
-                  </div>
-                ) : (
-                  <TemplateFieldForm
-                    schema={template.fields_schema}
-                    value={fieldValues}
-                    onChange={setFieldValues}
-                    errors={errors.field_values ?? {}}
-                  />
-                )}
-              </div>
-            </div>
+            </>
           )}
 
-          {/* Export / import counters */}
-          {showCounters && (
-            <div style={cardStyle}>
-              <div style={cardHeaderStyle}>
-                <Hash size={16} style={{ color: 'var(--c-primary)' }} />
-                <span style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--c-text)' }}>أرقام الصادر والوارد</span>
-              </div>
-              <div style={cardBodyStyle}>
-                <FieldWrap
-                  label="رقم الصادر" required={exportRequired} error={errors.export_number}
-                  hint={exportRequired ? 'لم يتم بعد تحديد بداية ترقيم الصادر لهذه الإدارة، يرجى إدخال الرقم الذي يبدأ منه الترقيم.' : undefined}
-                >
-                  <TextInput type="number" value={exportNumber} onChange={setExportNumber} placeholder="رقم الصادر" error={errors.export_number} />
-                </FieldWrap>
-                <div style={{ marginBottom: 0 }}>
-                  <FieldWrap label="رقم الوارد (اختياري)">
-                    <TextInput type="number" value={importNumber} onChange={setImportNumber} placeholder="رقم الوارد" />
-                  </FieldWrap>
-                </div>
-              </div>
-            </div>
-          )}
-        </>
-      )}
-
-      {/* Attachments */}
-      <div style={cardStyle}>
-        <div style={cardHeaderStyle}>
-          <Paperclip size={16} style={{ color: 'var(--c-primary)' }} />
-          <span style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--c-text)' }}>مرفقات إضافية (اختياري)</span>
-        </div>
-        <div style={cardBodyStyle}>
-          <div
-            onClick={() => attachInputRef.current?.click()}
-            style={{
-              border: '1.5px dashed var(--c-border)', borderRadius: 8, padding: '20px 16px',
-              textAlign: 'center', cursor: 'pointer', background: 'var(--c-surface)', marginBottom: 12,
-            }}
-          >
-            <input
-              ref={attachInputRef} type="file" multiple
-              accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.xlsx,.xls"
-              style={{ display: 'none' }}
-              onChange={e => { if (e.target.files?.length) handleAddAttachments(e.target.files); e.target.value = '' }}
-            />
-            <FileUp size={22} style={{ color: 'var(--c-text-3)', marginBottom: 6 }} />
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--c-text)' }}>انقر لإضافة مرفقات</div>
-            <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 4 }}>
-              حتى {MAX_ATTACHMENTS} ملفات — PDF, Word, Excel, صور — {MAX_ATTACHMENT_MB} ميجابايت لكل ملف
-            </div>
-          </div>
-
-          {errors.attachments && (
-            <div style={{ fontSize: 12, color: 'var(--c-rejected)', marginBottom: 10 }}>{errors.attachments}</div>
-          )}
-
+          {/* Attachments */}
+          <SubHead>مرفقات إضافية</SubHead>
+          <input
+            ref={attachInputRef} type="file" multiple hidden
+            accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.xlsx,.xls"
+            onChange={e => { if (e.target.files?.length) handleAddAttachments(e.target.files); e.target.value = '' }}
+          />
           {attachments.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {attachments.map((f, i) => (
-                <div key={i} style={{
-                  display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px',
-                  border: '1px solid var(--c-border)', borderRadius: 4, background: 'var(--c-card)',
-                }}>
-                  <FileText size={16} style={{ color: 'var(--c-accent)', flexShrink: 0 }} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{
-                      fontSize: 12.5, fontWeight: 700, color: 'var(--c-text)',
-                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                    }}>
-                      {f.name}
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--c-text-3)' }}>{formatFileSize(f.size)}</div>
-                  </div>
-                  <button
-                    type="button" onClick={() => removeAttachment(i)}
-                    style={{
-                      width: 26, height: 26, borderRadius: 3, border: '1px solid var(--c-border)',
-                      background: 'var(--c-card)', color: 'var(--c-text-3)', cursor: 'pointer',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                    }}
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-              ))}
+            <div style={{ display: 'grid', gap: 8, marginBottom: 8 }}>
+              {attachments.map((f, i) => <FileRow key={i} file={f} onRemove={() => removeAttachment(i)} />)}
             </div>
           )}
-        </div>
-      </div>
+          <button
+            type="button" className="sn-addrow" onClick={() => attachInputRef.current?.click()}
+            disabled={attachments.length >= MAX_ATTACHMENTS}
+          >
+            <Plus size={15} aria-hidden="true" /> إضافة مرفق
+            <small>حتى {MAX_ATTACHMENTS} ملفات من المستندات والجداول والصور، {MAX_ATTACHMENT_MB} ميجابايت لكل ملف</small>
+          </button>
+          {errors.attachments && <div className="sn-field-error" role="alert">{errors.attachments}</div>}
+        </section>
 
-      {/* Workflow & approvers */}
-      <div style={cardStyle}>
-        <div style={cardHeaderStyle}>
-          <UserCheck size={16} style={{ color: 'var(--c-primary)' }} />
-          <span style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--c-text)' }}>سير الاعتماد</span>
-        </div>
-        <div style={cardBodyStyle}>
-          <FieldWrap label="نمط الاعتماد" required>
-            <div style={{ display: 'flex', gap: 12 }}>
-              {WORKFLOW_MODES.map(mode => (
-                <WorkflowModeCard
-                  key={mode.key} mode={mode} active={workflowMode === mode.key}
-                  onSelect={() => setWorkflowMode(mode.key)}
-                />
-              ))}
-            </div>
+        {/* ── Approval path ────────────────────────────────────────────────── */}
+        <aside className="sn-card is-pad sn-sticky">
+          <div className="sn-cardhead" style={{ flexWrap: 'wrap' }}>
+            <h2>مسار الاعتماد</h2>
+            <Tabs
+              label="نمط الاعتماد" value={workflowMode} onChange={setWorkflowMode}
+              items={WORKFLOW_MODES.map(m => ({ value: m.key, label: m.label }))}
+            />
+          </div>
+          <p style={{ margin: '-4px 0 14px', fontSize: 12.5, color: 'var(--c-text-3)', lineHeight: 1.7 }}>{mode?.desc}</p>
+
+          <div className="sn-divider" />
+
+          <FieldWrap label="المعتمدون" required error={errors.approver_ids} last>
+            {staleApproverIds.length > 0 && (
+              <div className="sn-note is-warn">
+                <AlertCircle size={15} aria-hidden="true" />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  تمت إزالة معتمد لم يعد مؤهلاً (لم يعد مديراً أو رئيساً، أو حُذف حسابه).
+                  تم تحديث قائمة المعتمدين — راجع القائمة وأكّدها قبل الإرسال.
+                  <div style={{ marginTop: 8 }}>
+                    <Button variant="ghost" size="sm" onClick={() => setStaleApproverIds([])}>
+                      تأكيد قائمة المعتمدين الحالية
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+            <ApproverPicker
+              value={approverIds}
+              onChange={next => { setApproverIds(next); setStaleApproverIds([]) }}
+              workflowMode={workflowMode}
+              refreshKey={approverRefreshKey}
+            />
           </FieldWrap>
 
-          <div style={{ marginBottom: 0 }}>
-            <FieldWrap label="المعتمدون" required error={errors.approver_ids}>
-              {staleApproverIds.length > 0 && (
-                <div style={{
-                  display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 10,
-                  padding: '10px 12px', borderRadius: 4,
-                  background: 'var(--c-pending-bg)', color: 'var(--c-text-2)',
-                  fontSize: 12, lineHeight: 1.7,
-                }}>
-                  <AlertCircle size={14} style={{ flexShrink: 0, marginTop: 2, color: 'var(--c-pending)' }} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    تمت إزالة معتمد لم يعد مؤهلاً (لم يعد مديراً أو رئيساً، أو حُذف حسابه).
-                    تم تحديث قائمة المعتمدين — راجع القائمة وأكّدها قبل الإرسال.
-                    <div style={{ marginTop: 7 }}>
-                      <button
-                        type="button" onClick={() => setStaleApproverIds([])}
-                        style={{
-                          height: 30, padding: '0 12px', borderRadius: 4,
-                          border: '1px solid var(--c-border)', background: 'var(--c-card)',
-                          fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700,
-                          color: 'var(--c-text)', cursor: 'pointer',
-                        }}
-                      >
-                        تأكيد قائمة المعتمدين الحالية
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-              <ApproverPicker
-                value={approverIds}
-                onChange={next => { setApproverIds(next); setStaleApproverIds([]) }}
-                workflowMode={workflowMode}
-                refreshKey={approverRefreshKey}
-              />
-            </FieldWrap>
+          <div className="sn-divider" />
+
+          {submitError && (
+            <div className="sn-note is-error" role="alert">
+              <AlertCircle size={15} aria-hidden="true" />
+              <div style={{ flex: 1, minWidth: 0 }}>{submitError}</div>
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Button
+              onClick={handleSubmit} disabled={submitDisabled} title={submitDisabledReason}
+              style={submitDisabled ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+            >
+              <Check size={16} aria-hidden="true" />
+              {submitting ? '...جارِ الإرسال' : 'إرسال للاعتماد'}
+            </Button>
+            <Button variant="ghost" onClick={() => navigate('/documents/sent')} disabled={submitting}>
+              إلغاء
+            </Button>
           </div>
-        </div>
+        </aside>
       </div>
-
-      {/* Submit */}
-      {submitError && (
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 8, padding: '11px 14px', borderRadius: 4,
-          background: 'var(--c-rejected-bg)', color: 'var(--c-rejected)', fontSize: 12.5, fontWeight: 600,
-          marginBottom: 16,
-        }}>
-          <AlertCircle size={15} style={{ flexShrink: 0 }} />
-          {submitError}
-        </div>
-      )}
-
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-        <Button variant="ghost" onClick={() => navigate('/documents/sent')} disabled={submitting}>
-          إلغاء
-        </Button>
-        <Button
-          onClick={handleSubmit} disabled={submitDisabled} title={submitDisabledReason}
-          style={submitDisabled ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-        >
-          {submitting ? '...جارِ الإرسال' : 'إرسال المستند'}
-        </Button>
-      </div>
-    </div>
+    </Page>
   )
 }

@@ -50,7 +50,7 @@ function ManagerRow({ manager, selected, disabled, badge, onToggle }) {
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{
         width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-        padding: '9px 10px', borderRadius: 4, border: 'none',
+        padding: '9px 10px', borderRadius: 'var(--r-md)', border: 'none',
         background: selected ? 'var(--c-accent-tint)' : hov && !disabled ? 'var(--c-surface-2)' : 'transparent',
         cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.45 : 1,
         textAlign: 'right', fontFamily: 'var(--font-sans)',
@@ -74,7 +74,7 @@ function ManagerRow({ manager, selected, disabled, badge, onToggle }) {
       </div>
       {badge?.(manager)}
       <div style={{
-        width: 20, height: 20, borderRadius: 3, flexShrink: 0,
+        width: 20, height: 20, borderRadius: 'var(--r-sm)', flexShrink: 0,
         border: `1.5px solid ${selected ? 'var(--c-primary)' : 'var(--c-border)'}`,
         background: selected ? 'var(--c-primary)' : 'var(--c-card)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--c-on-primary)',
@@ -127,7 +127,7 @@ function ApproverChip({ manager, fallbackId, badge, error, onRemove }) {
   return (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px',
-      background: 'var(--c-card)', borderRadius: 4, marginBottom: 8,
+      background: 'var(--c-card)', borderRadius: 'var(--r-md)', marginBottom: 8,
       border: `1px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
     }}>
       <ChipBody manager={manager} fallbackId={fallbackId} badge={badge} error={error} onRemove={onRemove} />
@@ -153,7 +153,7 @@ function SortableApproverChip({ id, manager, index, badge, caption, error, onRem
         display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px',
         background: isDragging ? 'var(--c-surface)' : 'var(--c-card)',
         border: `1px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
-        borderRadius: 4, marginBottom: 8,
+        borderRadius: 'var(--r-md)', marginBottom: 8,
         boxShadow: isDragging ? 'var(--sh-card-lg)' : 'none',
       }}
     >
@@ -162,7 +162,7 @@ function SortableApproverChip({ id, manager, index, badge, caption, error, onRem
         style={{
           width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center',
           cursor: 'grab', border: 'none', background: 'transparent',
-          color: 'var(--c-text-3)', borderRadius: 3, flexShrink: 0, padding: 0,
+          color: 'var(--c-text-3)', borderRadius: 'var(--r-sm)', flexShrink: 0, padding: 0,
         }}
       >
         <GripVertical size={14} />
@@ -187,7 +187,7 @@ function SequenceSummary({ value, known }) {
   return (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
-      padding: '8px 11px', borderRadius: 4, marginBottom: 10,
+      padding: '8px 11px', borderRadius: 'var(--r-md)', marginBottom: 10,
       background: 'var(--c-surface-2)',
     }}>
       {value.map((id, i) => (
@@ -294,7 +294,7 @@ export default function ApproverPickerBase({
           style={{
             width: '100%', height: 40, boxSizing: 'border-box',
             paddingInlineStart: 36, paddingInlineEnd: 12,
-            borderRadius: 4, border: '1px solid var(--c-border)',
+            borderRadius: 'var(--r-md)', border: '1px solid var(--c-border)',
             fontFamily: 'var(--font-sans)', fontSize: 13, outline: 'none',
           }}
         />
@@ -302,7 +302,7 @@ export default function ApproverPickerBase({
 
       <div style={{
         maxHeight: 220, overflowY: 'auto', border: '1px solid var(--c-border)',
-        borderRadius: 4, padding: 6, marginBottom: 14, background: 'var(--c-surface)',
+        borderRadius: 'var(--r-md)', padding: 6, marginBottom: 14, background: 'var(--c-surface)',
       }}>
         {loading && (
           <div style={{ padding: 16, textAlign: 'center', color: 'var(--c-text-3)', fontSize: 12.5 }}>
@@ -339,7 +339,7 @@ export default function ApproverPickerBase({
       {value.length === 0 && (
         <div style={{
           padding: '18px 12px', textAlign: 'center', color: 'var(--c-text-3)', fontSize: 12.5,
-          border: '1px dashed var(--c-border)', borderRadius: 4, marginBottom: 10,
+          border: '1px dashed var(--c-border)', borderRadius: 'var(--r-md)', marginBottom: 10,
         }}>
           {noneSelectedText}
         </div>

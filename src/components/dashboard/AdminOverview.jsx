@@ -188,11 +188,11 @@ function RecentDocuments({ docs, loading }) {
           {docs.map(doc => {
             const status = DOC_STATUS[doc.status] ?? DOC_STATUS.pending
             return (
-              <tr key={doc.id} className="is-link" onClick={() => navigate(`/documents/${doc.id}`)}>
+              <tr key={doc.id} className="is-link" onClick={() => navigate(`/admin/documents?search=${encodeURIComponent(doc.title ?? '')}`)}>
                 <td>
                   <div className="sn-titlecell">
                     <b>
-                      <Link to={`/documents/${doc.id}`} onClick={e => e.stopPropagation()} style={{ color: 'inherit', textDecoration: 'none' }}>
+                      <Link to={`/admin/documents?search=${encodeURIComponent(doc.title ?? '')}`} onClick={e => e.stopPropagation()} style={{ color: 'inherit', textDecoration: 'none' }}>
                         {doc.title}
                       </Link>
                     </b>
