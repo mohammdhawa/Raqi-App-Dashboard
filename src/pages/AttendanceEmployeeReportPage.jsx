@@ -2,10 +2,15 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import api from '../services/api'
 import {
-  UserCheck, LogIn, AlertTriangle, Plane, CalendarOff, UserX,
-  Clock, Building2, Layers, ChevronRight, Loader2,
-  ShieldPlus, ShieldCheck, ShieldX, Undo2,
+  UserCheck, AlertTriangle, Plane, CalendarOff, UserX, Clock, ChevronRight,
+  ShieldPlus, ShieldCheck, Undo2,
 } from 'lucide-react'
+import Button from '../components/ui/Button'
+import { Avatar, Card, MetricCard } from '../components/ui/sunaa'
+import { toneFor } from '../components/ui/sunaaMeta'
+import {
+  Page, PageHeader, Toolbar, FilterSelect, TableCard, TableFoot, EmptyState, SkeletonRows,
+} from '../components/ui/page'
 import { leaveTypeLabel, EXCUSED_META, LEAVE_COPY } from '../utils/leave'
 import {
   readRejection, rejectionTooltip, REJECTION_COPY,
@@ -48,11 +53,13 @@ function fmtTime(value) {
         timeZone: TIME_ZONE,
       })
 }
-function fmtHours(value) {
+// Decimal work-hours → "H:MM" for the metric card, as the design shows it.
+function clockHours(value) {
   if (value == null) return '—'
   const mins = Math.round(Number(value) * 60)
-  return `${Math.floor(mins / 60)}h ${mins % 60}m`
+  return `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`
 }
+const pad2 = n => String(n ?? 0).padStart(2, '0')
 
 const WEEKDAY_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
 
@@ -72,18 +79,18 @@ const WEEKDAY_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأ�
 // anything that legitimately explains the day (a day off, an excuse, approved
 // leave) outranks it — and a `rejected` day is itself counted in `absent_days`.
 const STATUS_META = {
-  present:          { label: 'حاضر',         color: 'var(--c-approved)', bg: 'var(--c-approved-bg)', icon: UserCheck },
-  checked_in:       { label: 'بالداخل',      color: 'var(--c-info)',           bg: 'var(--c-info-bg)',              icon: LogIn },
-  missing_checkout: { label: 'انصراف ناقص',  color: 'var(--c-pending)',  bg: 'var(--c-pending-bg)',  icon: AlertTriangle },
+  present:          { label: 'حاضر',         tone: 'sage' },
+  checked_in:       { label: 'بالداخل',      tone: 'sky' },
+  missing_checkout: { label: 'انصراف ناقص',  tone: 'sand' },
   // An absence HR answered for — neither planned leave nor an unexplained
   // absence, so it gets its own colour rather than borrowing either one's.
-  excused:          { label: EXCUSED_META.label, color: EXCUSED_META.color, bg: EXCUSED_META.bg,     icon: ShieldCheck },
-  on_leave:         { label: 'إجازة',        color: 'var(--c-primary)',  bg: 'var(--c-accent-tint)', icon: Plane },
-  off:              { label: 'عطلة',         color: 'var(--c-text-3)',   bg: 'var(--c-surface-2)',   icon: CalendarOff },
+  excused:          { label: EXCUSED_META.label, tone: 'lav' },
+  on_leave:         { label: 'إجازة',        tone: 'sky' },
+  off:              { label: 'عطلة',         tone: 'muted' },
   // A day whose only check-in HR refused, with nothing accepted in its place.
   // Counted inside `absent_days`, never alongside it.
-  rejected:         { label: REJECTION_COPY.dayStatus, color: 'var(--c-rejected)', bg: 'var(--c-rejected-bg)', icon: ShieldX },
-  absent:           { label: LEAVE_COPY.absentNoExcuseShort, color: 'var(--c-rejected)', bg: 'var(--c-rejected-bg)', icon: UserX },
+  rejected:         { label: REJECTION_COPY.dayStatus, tone: 'rose' },
+  absent:           { label: LEAVE_COPY.absentNoExcuseShort, tone: 'rose' },
 }
 
 // Day statuses that mean "absent with nothing accounting for it", so HR can
@@ -97,91 +104,32 @@ function readApiError(err) {
   return 'تعذّر تحميل التقرير، حاول مرة أخرى'
 }
 
-function InitialsTag({ name, size = 44 }) {
-  const initials = (name ?? '؟').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('')
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: 'var(--c-primary)',
-      color: 'var(--c-on-primary)', fontWeight: 800, fontSize: size * 0.34,
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-    }}>
-      {initials}
-    </div>
-  )
-}
-
 function StatusBadge({ status }) {
   const m = STATUS_META[status]
-  if (!m) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
-  const Icon = m.icon
-  return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 11px', borderRadius: 2,
-      fontSize: 12, fontWeight: 700, color: m.color, background: m.bg, border: `1px solid color-mix(in srgb, ${m.color} 13%, transparent)`, whiteSpace: 'nowrap',
-    }}>
-      <Icon size={12} />
-      {m.label}
-    </span>
-  )
+  if (!m) return <span className="sn-muted">—</span>
+  return <span className={`sn-pill sn-tone-${m.tone}`}>{m.label}</span>
 }
 
-function StatCard({ icon: Icon, label, value, accent, hint }) {
-  return (
-    <div style={{
-      flex: 1, minWidth: 120, display: 'flex', alignItems: 'center', gap: 11,
-      padding: '12px 14px', borderRadius: 8, background: 'var(--c-card)', border: '1px solid var(--c-border)',
-    }}>
-      <div style={{
-        width: 36, height: 36, borderRadius: 4, flexShrink: 0,
-        display: 'flex', alignItems: 'center', justifyContent: 'center', background: accent.bg, color: accent.color,
-      }}>
-        <Icon size={17} />
-      </div>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>{label}</div>
-        <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--c-text)', lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>{value}</div>
-        {hint && <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2, whiteSpace: 'nowrap' }}>{hint}</div>}
-      </div>
-    </div>
-  )
-}
-
-// Day-status legend — the grid's colours are the only thing distinguishing a
-// planned leave day from an absence that was answered for, so they are named.
+// Day-status legend — the colours are the only thing distinguishing a planned
+// leave day from an absence that was answered for, so they are named.
 function StatusLegend() {
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap',
-      padding: '10px 16px', borderBottom: '1px solid var(--c-border)', background: 'var(--c-surface)',
-    }}>
-      <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--c-text-3)' }}>دليل الحالات</span>
-      {DAY_STATUSES.map(status => {
-        const meta = STATUS_META[status]
-        return (
-          <span key={status} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>
-            <span style={{
-              width: 10, height: 10, borderRadius: 2, flexShrink: 0,
-              background: meta.bg, border: `1.5px solid ${meta.color}`,
-            }} />
-            {meta.label}
-          </span>
-        )
-      })}
+    <div className="sn-legend" aria-label="دليل الحالات">
+      <b>دليل الحالات</b>
+      {DAY_STATUSES.map(status => (
+        <span key={status}><i className={`sn-tone-${STATUS_META[status].tone}`} />{STATUS_META[status].label}</span>
+      ))}
     </div>
   )
 }
 
 function TimeCell({ time }) {
   const t = fmtTime(time)
-  if (!t) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
-  return (
-    <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--c-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{t}</span>
-  )
+  if (!t) return <span className="sn-muted">—</span>
+  return <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{t}</span>
 }
 
-function DayRow({ day, last, onExcuse, onUndoExcuse, onCorrect }) {
-  const [hov, setHov] = useState(false)
+function DayRow({ day, onExcuse, onUndoExcuse, onCorrect }) {
   const dim = day.status === 'off'
   // A day inside a leave/excuse span names the span in `leave_type` whatever
   // its status, so the whole range shades — including any non-working day in
@@ -197,75 +145,63 @@ function DayRow({ day, last, onExcuse, onUndoExcuse, onCorrect }) {
   // later accepted check-in outranks it in `status`. It is what the employee was
   // notified about and what HR will be asked about, so it is always shown.
   const rejection = readRejection(day)
-  const background = hov
-    ? 'rgba(29,84,70,0.015)'
-    : day.status === 'rejected'
-      ? 'rgba(179,38,30,0.05)'
-      : day.status === 'excused'
-        ? EXCUSED_META.bg
-        : inSpan
-          ? 'var(--c-accent-tint)'
-          : dim ? 'var(--c-surface)' : 'transparent'
+  const rowClass = day.status === 'rejected' ? 'is-rejected'
+    : day.status === 'excused' ? 'is-excused'
+      : inSpan ? 'is-span'
+        : dim ? 'is-off' : undefined
   return (
-    <tr
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        borderBottom: last ? 'none' : '1px solid var(--c-border)',
-        background, transition: 'background .1s',
-      }}
-    >
-      <td style={{ padding: '11px 16px' }}>
-        <div style={{ fontSize: 12.5, fontWeight: 700, color: dim ? 'var(--c-text-2)' : 'var(--c-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-          {fmtDate(day.date)}
+    <tr className={rowClass}>
+      <td>
+        <div className="sn-titlecell">
+          <b style={{ whiteSpace: 'nowrap' }}>{fmtDate(day.date)}</b>
+          <small>{WEEKDAY_AR[day.weekday] ?? ''}</small>
         </div>
-        <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>{WEEKDAY_AR[day.weekday] ?? ''}</div>
       </td>
-      <td style={{ padding: '11px 16px' }}>
-        <StatusBadge status={day.status} />
-        {rejection && (
-          <div
-            title={rejectionTooltip(day)}
-            style={{
-              display: 'flex', alignItems: 'flex-start', gap: 5, marginTop: 6,
-              maxWidth: 220, cursor: 'help',
-            }}
-          >
-            <ShieldX size={11} style={{ color: 'var(--c-rejected)', flexShrink: 0, marginTop: 2 }} />
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-rejected)', lineHeight: 1.6 }}>
+      <td>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 5 }}>
+          <StatusBadge status={day.status} />
+          {/* Shown for every day inside a span, not only `on_leave` ones — a
+              non-working day in the middle of a leave is `off` but still part
+              of it. */}
+          {inSpan && <small className="sn-muted" style={{ fontSize: 12 }}>{leaveTypeLabel(excuse?.leave_type_name ?? day.leave_type)}</small>}
+          {rejection && (
+            <small className="sn-rejnote" title={rejectionTooltip(day)}>
               {rejection.recordedAt ? `${fmtTime(rejection.recordedAt)} · ` : ''}
               {rejection.short}
-              {rejection.note && (
-                <span style={{ display: 'block', fontWeight: 600, color: 'var(--c-text-2)' }}>
-                  {rejection.note}
-                </span>
-              )}
-            </span>
-          </div>
-        )}
+              {rejection.note && <span>{rejection.note}</span>}
+            </small>
+          )}
+        </div>
       </td>
-      <td style={{ padding: '11px 16px' }}><TimeCell time={day.check_in_time} /></td>
-      <td style={{ padding: '11px 16px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 5 }}>
+      <td><TimeCell time={day.check_in_time} /></td>
+      <td>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
           <TimeCell time={day.check_out_time} />
           {/* A checkout filed by hand still reads as a normal `present` day, so
               the badge is the only thing saying the time came from HR. */}
           {correction && (
-            <span title={correctionTooltip(correction)} style={{
-              display: 'inline-flex', alignItems: 'center', gap: 4,
-              fontSize: 12, fontWeight: 700, color: 'var(--c-approved)', cursor: 'help',
-            }}>
-              <ShieldCheck size={11} />
-              تم التصحيح
-            </span>
+            <small className="sn-corrected" title={correctionTooltip(correction)}>
+              <ShieldCheck size={11} /> تم التصحيح
+            </small>
           )}
         </div>
       </td>
-      <td style={{ padding: '11px 16px' }}>
+      <td>
         {day.work_hours_formatted
-          ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: 'var(--c-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-              <Clock size={12} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />{day.work_hours_formatted}
-            </span>
-          : <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>}
+          ? <span className="num" style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{day.work_hours_formatted}</span>
+          : <span className="sn-muted">—</span>}
+      </td>
+      {/* The excuse behind an `excused` day — null on every other status. */}
+      <td>
+        {excuse ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, maxWidth: 240 }}>
+            <DeductsBalanceBadge deducts={excuse.deducts_balance} compact short />
+            {excuse.reason && <span className="sn-clamp2" style={{ fontSize: 12.5 }} title={excuse.reason}>{excuse.reason}</span>}
+            <small className="sn-muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
+              سجّلها: {excuse.recorded_by ?? 'الموارد البشرية'}
+            </small>
+          </div>
+        ) : <span className="sn-muted">—</span>}
       </td>
       {/* `rejected` is an absence too — it outranks `absent` in the day's
           status only because it explains *why* the day is empty, and it is
@@ -274,13 +210,13 @@ function DayRow({ day, last, onExcuse, onUndoExcuse, onCorrect }) {
           the day is already answered for (`off` / `excused` / `on_leave`)
           outranks both, so this stays the "unanswered absence" test.
 
-          An `excused` day is the one HR may have to take back, and it used to
-          fall into the bare dash. The undo is the quiet counterpart of filing:
-          the excuse block already carries `leave_request_id`, and it is only
-          ever an HR-filed excuse — an employee's own request is decided through
-          its approval chain and the endpoint refuses it. No capability gate
-          here: filing has none either (the page is behind attendance-view
-          routing), the server enforces scope, and the modal shows its 403.
+          An `excused` day is the one HR may have to take back. The undo is the
+          quiet counterpart of filing: the excuse block already carries
+          `leave_request_id`, and it is only ever an HR-filed excuse — an
+          employee's own request is decided through its approval chain and the
+          endpoint refuses it. No capability gate here: filing has none either
+          (the page is behind attendance-view routing), the server enforces
+          scope, and the modal shows its 403.
 
           A `missing_checkout` day takes the third action, on the same terms:
           the day is worth zero work hours until someone says when the employee
@@ -288,66 +224,86 @@ function DayRow({ day, last, onExcuse, onUndoExcuse, onCorrect }) {
           checkouts are actually noticed — the daily board only reaches the day
           it happened. The three statuses are disjoint, so the branches never
           compete for the cell. */}
-      <td style={{ padding: '11px 16px' }}>
-        {canCorrect ? <button onClick={() => onCorrect(day)} title="تسجيل وقت الخروج الفعلي ليُحتسب وقت العمل" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px', borderRadius: 4, border: 'none', background: 'var(--c-primary)', color: 'var(--c-on-primary)', fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', cursor: 'pointer' }}><Clock size={13} /> تصحيح الخروج</button>
-          : EXCUSABLE_STATUSES.includes(day.status) ? <button onClick={() => onExcuse(day)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px', borderRadius: 4, border: 'none', background: 'var(--c-primary-light)', color: 'var(--c-primary)', fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', cursor: 'pointer' }}><ShieldPlus size={13} /> تسجيل عذر</button>
-          : day.status === 'excused' && excuse ? <button onClick={() => onUndoExcuse(day)} title={LEAVE_COPY.undoExcuseTitle} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px', borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)', fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', cursor: 'pointer' }}><Undo2 size={13} /> {LEAVE_COPY.undoExcuse}</button>
-          : <span style={{ color: 'var(--c-text-3)' }}>—</span>}
-      </td>
-      {/* Shown for every day inside a span, not only `on_leave` ones — a
-          non-working day in the middle of a leave is `off` but still part
-          of it. */}
-      <td style={{ padding: '11px 16px' }}>
-        {inSpan
-          ? <span style={{
-              display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 2,
-              fontSize: 12, fontWeight: 700, background: 'var(--c-surface-2)', color: 'var(--c-text-2)', whiteSpace: 'nowrap',
-            }}>{leaveTypeLabel(excuse?.leave_type_name ?? day.leave_type)}</span>
-          : <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>}
-      </td>
-      {/* The excuse behind an `excused` day — null on every other status. */}
-      <td style={{ padding: '11px 16px' }}>
-        {excuse ? (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, maxWidth: 260 }}>
-            <DeductsBalanceBadge deducts={excuse.deducts_balance} compact short />
-            {excuse.reason && (
-              <span style={{ fontSize: 12, color: 'var(--c-text-2)', lineHeight: 1.5 }} title={excuse.reason}>
-                {excuse.reason}
-              </span>
-            )}
-            <span style={{ fontSize: 12, color: 'var(--c-text-3)', whiteSpace: 'nowrap' }}>
-              سجّلها: {excuse.recorded_by ?? 'الموارد البشرية'}
-            </span>
-          </div>
-        ) : <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>}
+      <td>
+        <div className="sn-rowactions">
+          {canCorrect ? (
+            <Button size="sm" onClick={() => onCorrect(day)} title="تسجيل وقت الخروج الفعلي ليُحتسب وقت العمل">
+              <Clock size={13} /> تصحيح الخروج
+            </Button>
+          ) : EXCUSABLE_STATUSES.includes(day.status) ? (
+            <Button variant="ghost" size="sm" onClick={() => onExcuse(day)}>
+              <ShieldPlus size={13} /> تسجيل عذر
+            </Button>
+          ) : day.status === 'excused' && excuse ? (
+            <Button variant="ghost" size="sm" onClick={() => onUndoExcuse(day)} title={LEAVE_COPY.undoExcuseTitle}>
+              <Undo2 size={13} /> {LEAVE_COPY.undoExcuse}
+            </Button>
+          ) : null}
+        </div>
       </td>
     </tr>
   )
 }
 
-function SkeletonRow() {
-  const pulse = { animation: 'pulse 1.5s ease-in-out infinite', background: 'var(--c-surface-2)' }
+// The employee card beside the day table: who, the period, and the figures
+// the four metric cards above have no room for.
+function EmployeeCard({ user: u, report, summary, loading }) {
   return (
-    <tr>
-      {Array.from({ length: COLS.length }, (_, i) => (
-        <td key={i} style={{ padding: '11px 16px' }}>
-          <div style={{ ...pulse, height: 16, width: i === 0 ? 110 : 70, borderRadius: 3, animationDelay: `${i * 0.08}s` }} />
-        </td>
-      ))}
-    </tr>
+    <Card title="بيانات الموظف">
+      {loading ? (
+        <div className="sn-skelstack">
+          <span className="sn-skel" style={{ width: '60%', height: 18 }} />
+          <span className="sn-skel" style={{ width: '90%', height: 14 }} />
+          <span className="sn-skel" style={{ width: '80%', height: 14 }} />
+        </div>
+      ) : (
+        <>
+          <div className="sn-person sn-empcard-head">
+            <Avatar name={u?.name ?? '؟'} tone={toneFor(u?.name ?? '')} />
+            <div className="sn-titlecell">
+              <b>{u?.name ?? '—'}</b>
+              <small>{[u?.department, u?.section].filter(Boolean).join(' · ') || '—'}</small>
+              {u?.email && <small className="mono">{u.email}</small>}
+            </div>
+          </div>
+          <dl className="sn-kvrows" style={{ margin: 0 }}>
+            <div><dt>الفترة</dt><dd>{fmtDate(report?.from)} — {fmtDate(report?.to)}</dd></div>
+            <div><dt>نسبة الحضور</dt><dd className="num">{summary.attendance_rate == null ? '—' : `${summary.attendance_rate}%`}</dd></div>
+            <div>
+              <dt>{LEAVE_COPY.absentNoExcuse}</dt>
+              <dd className="num">{summary.absent_days ?? 0}</dd>
+            </div>
+            {/* A subset of the absence count above, never an addition to it: a
+                refused check-in with no accepted one in its place. */}
+            <div title={`ضمن ${LEAVE_COPY.absentNoExcuse}`}>
+              <dt>{REJECTION_COPY.rejectedDays}</dt>
+              <dd className="num" style={summary.rejected_days ? { color: 'var(--c-rejected)' } : undefined}>{summary.rejected_days ?? 0}</dd>
+            </div>
+            <div
+              title={`${summary.excused_deducted_days ?? 0} ${LEAVE_COPY.deductedFromBalance} · ${summary.excused_not_deducted_days ?? 0} ${LEAVE_COPY.notDeductedFromBalance}`}
+            >
+              <dt>أيام {LEAVE_COPY.excusedStatus}</dt>
+              <dd className="num">{summary.excused_days ?? 0}</dd>
+            </div>
+            <div><dt>{LEAVE_COPY.deductedFromBalance}</dt><dd className="num">{summary.excused_deducted_days ?? 0}</dd></div>
+            <div><dt>أيام العطل</dt><dd className="num">{summary.off_days ?? 0}</dd></div>
+          </dl>
+        </>
+      )}
+    </Card>
   )
 }
 
 // `field` = sortable (employee-report day grid whitelist: date, status, work_hours).
+// The leave type sits under the status pill rather than in its own column.
 const COLS = [
-  { label: 'التاريخ', field: 'date' },
+  { label: 'اليوم', field: 'date' },
   { label: 'الحالة', field: 'status' },
   { label: 'الدخول' },
   { label: 'الخروج' },
   { label: 'ساعات العمل', field: 'work_hours' },
-  { label: 'إجراءات' },
-  { label: 'نوع الإجازة' },
   { label: 'العذر' },
+  { label: '' },
 ]
 
 // Day-status filter options (status=…) — labels reuse STATUS_META, and the
@@ -435,163 +391,101 @@ export default function AttendanceEmployeeReportPage() {
   const days = report?.days ?? []
 
   const backBtn = (
-    <button
-      onClick={goBack}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 6, height: 34, padding: '0 12px', borderRadius: 4,
-        background: 'var(--c-card)', border: '1px solid var(--c-border)',
-        fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700, color: 'var(--c-text-2)', cursor: 'pointer',
-      }}
-    >
+    <button type="button" className="sn-outbtn" onClick={goBack}>
       <ChevronRight size={15} />
-      العودة إلى التقرير الشهري
+      التقرير الشهري
     </button>
   )
 
   if (!loading && error) {
     return (
-      <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 1240, margin: '0 auto' }}>
-        <div style={{ marginBottom: 18 }}>{backBtn}</div>
-        <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, boxShadow: 'var(--sh-card)', padding: '56px 24px', textAlign: 'center' }}>
-          <UserX size={36} style={{ color: 'var(--c-text-3)', marginBottom: 14 }} />
-          <p style={{ margin: '0 0 4px', color: 'var(--c-text)', fontSize: 16, fontWeight: 800 }}>تعذّر عرض التقرير</p>
-          <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 13.5, lineHeight: 1.6 }}>{error}</p>
-        </div>
-      </div>
+      <Page>
+        <PageHeader title="تقرير الموظف" subtitle="مراجعة مؤشرات الدوام والسجل الفردي." actions={backBtn} />
+        <section className="sn-card">
+          <EmptyState icon={UserX} title="تعذّر عرض التقرير" hint={error} />
+        </section>
+      </Page>
     )
   }
 
   return (
-    <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 1240, margin: '0 auto' }}>
-      <div style={{ marginBottom: 16 }}>{backBtn}</div>
-
-      {/* Employee header card */}
-      <div style={{
-        background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, boxShadow: 'var(--sh-card)',
-        padding: '18px 20px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap',
-      }}>
-        {loading ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Loader2 size={22} className="animate-spin" style={{ color: 'var(--c-text-3)' }} />
-            <span style={{ fontSize: 13.5, color: 'var(--c-text-3)' }}>جارٍ تحميل تقرير الموظف...</span>
-          </div>
-        ) : (
+    <Page>
+      <PageHeader
+        title="تقرير الموظف"
+        subtitle={u?.name ? `مراجعة مؤشرات الدوام والسجل الفردي · ${u.name}` : 'مراجعة مؤشرات الدوام والسجل الفردي.'}
+        actions={(
           <>
-            <InitialsTag name={u?.name} />
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--c-text)' }}>{u?.name ?? '—'}</div>
-              <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>{u?.email ?? '—'}</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
-                {u?.department && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--c-text-2)' }}>
-                    <Building2 size={12} style={{ color: 'var(--c-text-3)' }} />{u.department}
-                  </span>
-                )}
-                {u?.section && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--c-text-3)' }}>
-                    <Layers size={11} />{u.section}
-                  </span>
-                )}
-              </div>
-            </div>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--c-text-2)', background: 'var(--c-surface-2)', borderRadius: 2, padding: '6px 12px', whiteSpace: 'nowrap' }}>
-              {fmtDate(report?.from)} — {fmtDate(report?.to)}
-            </span>
+            {backBtn}
+            {/* The employee workbook gained three appended day-grid columns —
+                سبب رفض التسجيل، ملاحظة الرفض، مرفوض بواسطة — plus a
+                «منها تسجيلات مرفوضة» row in the summary sheet. Nothing here
+                reads the file back, so there is no fixed index to update. */}
+            <ExportButton
+              url="/attendance/report/employee" params={buildParams()}
+              filename="attendance-employee-report.xlsx" disabled={!userId || !from || !to}
+            />
           </>
         )}
-      </div>
+      />
 
-      {/* Summary stat cards */}
-      {!loading && (
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
-          <StatCard icon={UserCheck} label="أيام الحضور" value={summary.present_days ?? 0}
-            accent={{ bg: 'var(--c-approved-bg)', color: 'var(--c-approved)' }} />
-          <StatCard icon={UserX} label={LEAVE_COPY.absentNoExcuse} value={summary.absent_days ?? 0}
-            accent={{ bg: 'var(--c-rejected-bg)', color: 'var(--c-rejected)' }}
-            hint={`${summary.rejected_days ?? 0} ${REJECTION_COPY.rejectedDays}`} />
-          {/* A subset of the absence count on its right, never an addition to
-              it: a refused check-in with no accepted one in its place. */}
-          <StatCard icon={ShieldX} label={REJECTION_COPY.rejectedDays} value={summary.rejected_days ?? 0}
-            accent={{ bg: 'var(--c-rejected-bg)', color: 'var(--c-rejected)' }}
-            hint={`ضمن ${LEAVE_COPY.absentNoExcuse}`} />
-          <StatCard
-            icon={ShieldCheck} label={`أيام ${LEAVE_COPY.excusedStatus}`} value={summary.excused_days ?? 0}
-            accent={{ bg: EXCUSED_META.bg, color: EXCUSED_META.color }}
-            hint={`${summary.excused_deducted_days ?? 0} ${LEAVE_COPY.deductedFromBalance} · ${summary.excused_not_deducted_days ?? 0} ${LEAVE_COPY.notDeductedFromBalance}`}
-          />
-          <StatCard icon={Plane} label="أيام الإجازة" value={summary.on_leave_days ?? 0}
-            accent={{ bg: 'var(--c-accent-tint)', color: 'var(--c-primary)' }} />
-          <StatCard icon={CalendarOff} label="أيام العطل" value={summary.off_days ?? 0}
-            accent={{ bg: 'var(--c-surface-2)', color: 'var(--c-text-2)' }} />
-          <StatCard icon={AlertTriangle} label="انصراف ناقص" value={summary.missing_checkouts ?? 0}
-            accent={{ bg: 'var(--c-pending-bg)', color: 'var(--c-pending)' }} />
-          <StatCard icon={Clock} label="إجمالي الساعات" value={summary.total_work_hours_formatted ?? fmtHours(summary.total_work_hours)}
-            accent={{ bg: 'var(--c-primary-light)', color: 'var(--c-primary)' }} />
-          <StatCard icon={UserCheck} label="نسبة الحضور" value={summary.attendance_rate == null ? '—' : `${summary.attendance_rate}%`}
-            accent={{ bg: 'var(--c-primary-light)', color: 'var(--c-primary)' }} />
-        </div>
-      )}
-
-      {/* Day filters + export — narrow the grid only; the summary above keeps
-          describing the full range */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-        <select
-          value={dayStatus} onChange={e => setDayStatus(e.target.value)}
-          style={{
-            height: 38, padding: '0 10px', borderRadius: 4, minWidth: 140,
-            background: 'var(--c-card)', border: '1px solid var(--c-border)',
-            fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
-            cursor: 'pointer', direction: 'rtl', outline: 'none',
-            color: dayStatus ? 'var(--c-text)' : 'var(--c-text-2)',
-          }}
-        >
-          <option value="">حالة اليوم: الكل</option>
+      {/* Day filters — narrow the grid only; the figures keep describing the
+          full range */}
+      <Toolbar>
+        <FilterSelect label="حالة اليوم" value={dayStatus} onChange={setDayStatus} minWidth={150}>
+          <option value="">كل الحالات</option>
           {DAY_STATUSES.map(s => <option key={s} value={s}>{STATUS_META[s].label}</option>)}
-        </select>
+        </FilterSelect>
         <ToggleChip
           label="أيام العمل فقط" icon={CalendarOff}
           active={workingDaysOnly} onChange={setWorkingDaysOnly}
           title="إخفاء أيام العطلة من الجدول"
         />
-        <div style={{ flex: 1 }} />
-        {/* The employee workbook gained three appended day-grid columns —
-            سبب رفض التسجيل، ملاحظة الرفض، مرفوض بواسطة — plus a
-            «منها تسجيلات مرفوضة» row in the summary sheet. Nothing here reads
-            the file back, so there is no fixed index to update. */}
-        <ExportButton
-          url="/attendance/report/employee" params={buildParams()}
-          filename="attendance-employee-report.xlsx" disabled={!userId || !from || !to}
-        />
+      </Toolbar>
+
+      <div className="sn-metricgrid">
+        <MetricCard icon={UserCheck} tone="sage" label="أيام الحضور" loading={loading && !report}
+          value={pad2(summary.present_days)} />
+        <MetricCard icon={Plane} tone="sky" label="أيام الإجازة" loading={loading && !report}
+          value={pad2(summary.on_leave_days)} />
+        <MetricCard icon={AlertTriangle} tone="sand" label="انصراف ناقص" loading={loading && !report}
+          value={pad2(summary.missing_checkouts)} />
+        <MetricCard icon={Clock} tone="lav" label="ساعات العمل" loading={loading && !report}
+          value={clockHours(summary.total_work_hours)} />
       </div>
 
-      {/* Day-by-day table */}
-      <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
-        <StatusLegend />
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ background: 'var(--c-surface)' }}>
-                {COLS.map(c => (
-                  <SortableTh key={c.label} label={c.label} field={c.field} sort={sort} onSort={setSort} />
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {loading
-                ? [0, 1, 2, 3, 4, 5, 6].map(i => <SkeletonRow key={i} />)
-                : days.map((d, idx) => <DayRow key={d.date ?? idx} day={d} last={idx === days.length - 1} onExcuse={setExcuseDay} onUndoExcuse={setUndoDay} onCorrect={setCorrectDay} />)
-              }
-            </tbody>
-          </table>
-        </div>
-
-        {!loading && days.length === 0 && (
-          <div className="site-grid-light" style={{ padding: '56px 20px', textAlign: 'center' }}>
-            <CalendarOff size={32} style={{ color: 'var(--c-text-3)', marginBottom: 12 }} />
-            <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 14, fontWeight: 600 }}>لا توجد أيام في هذه الفترة</p>
-          </div>
-        )}
+      <div className="sn-empreport">
+        <TableCard
+          title="تفاصيل السجل"
+          subtitle={report ? `${fmtDate(report.from)} — ${fmtDate(report.to)}` : ' '}
+          banner={<StatusLegend />}
+          footer={!loading && days.length > 0 && (
+            <TableFoot shown={days.length} page={1} lastPage={1} />
+          )}
+        >
+          {!loading && days.length === 0 ? (
+            <EmptyState icon={CalendarOff} title="لا توجد أيام في هذه الفترة" />
+          ) : (
+            <table className="sn-table">
+              <thead>
+                <tr>
+                  {COLS.map((c, i) => (
+                    <SortableTh key={c.label || i} label={c.label} field={c.field} sort={sort} onSort={setSort} />
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {loading
+                  ? <SkeletonRows cols={COLS.length} rows={7} />
+                  : days.map((d, idx) => (
+                      <DayRow key={d.date ?? idx} day={d} onExcuse={setExcuseDay} onUndoExcuse={setUndoDay} onCorrect={setCorrectDay} />
+                    ))}
+              </tbody>
+            </table>
+          )}
+        </TableCard>
+        <EmployeeCard user={u} report={report} summary={summary} loading={loading && !report} />
       </div>
+
       {excuseDay && <ExcuseLeaveModal employee={{ id: u?.id ?? Number(userId), name: u?.name, email: u?.email }} date={excuseDay.date} onClose={() => setExcuseDay(null)} onSubmitted={fetchReport} />}
       {/* One undo moves the day's status, three summary counters and the
           balance at once, so the report is pulled again rather than patched. */}
@@ -627,6 +521,6 @@ export default function AttendanceEmployeeReportPage() {
           onDone={fetchReport}
         />
       )}
-    </div>
+    </Page>
   )
 }
