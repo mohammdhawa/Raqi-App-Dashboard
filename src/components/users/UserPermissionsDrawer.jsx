@@ -3,7 +3,7 @@ import { Check, Minus, Search } from 'lucide-react'
 import api from '../../services/api'
 import Button from '../ui/Button'
 import { Drawer, ErrorBar } from '../ui/SideDrawer'
-import { formError, inputStyle } from '../ui/sideDrawerForm'
+import { formError } from '../ui/sideDrawerForm'
 import { extractErrorMessage } from '../documents/shared'
 import {
   DOMAIN_LABELS, SCOPE_LABELS, permissionLabel, sourceLabel,
@@ -24,27 +24,18 @@ const EFFECTS = [
   { value: 'deny', label: 'حجب' },
 ]
 
-function EffectSwitch({ value, onChange }) {
+function EffectSwitch({ value, onChange, label }) {
   return (
-    <div role="radiogroup" style={{ display: 'inline-flex', border: '1px solid var(--c-border)', borderRadius: 4, overflow: 'hidden', flexShrink: 0 }}>
-      {EFFECTS.map(e => {
-        const on = value === e.value
-        const color = e.value === 'deny' ? 'var(--c-rejected)' : e.value === 'grant' ? 'var(--c-approved)' : 'var(--c-text-2)'
-        return (
-          <button
-            key={e.value} role="radio" aria-checked={on} type="button"
-            onClick={() => onChange(e.value)}
-            style={{
-              padding: '4px 10px', fontSize: 11.5, fontWeight: 700, border: 0, cursor: 'pointer',
-              fontFamily: 'var(--font-sans)',
-              background: on ? (e.value === 'deny' ? 'var(--c-rejected-bg)' : e.value === 'grant' ? 'var(--c-approved-bg)' : 'var(--c-surface)') : 'var(--c-card)',
-              color: on ? color : 'var(--c-text-3)',
-            }}
-          >
-            {e.label}
-          </button>
-        )
-      })}
+    <div role="radiogroup" aria-label={label} className="sn-effects">
+      {EFFECTS.map(e => (
+        <button
+          key={e.value} role="radio" aria-checked={value === e.value} type="button"
+          className={e.value ? `is-${e.value}` : undefined}
+          onClick={() => onChange(e.value)}
+        >
+          {e.label}
+        </button>
+      ))}
     </div>
   )
 }
@@ -114,46 +105,41 @@ export default function UserPermissionsDrawer({ user, onClose, onSaved }) {
 
   return (
     <Drawer
+      busy={saving}
       eyebrow="صلاحيات المستخدم"
       title={user.name}
       subtitle="الصلاحيات الفعلية ومصدر كل منها. يرث المستخدم صلاحيات أدواره ووحداته التنظيمية، ويمكن منحه صلاحية إضافية أو حجب صلاحية موروثة."
       onClose={onClose}
       footer={<>
         <ErrorBar error={error} />
-        <div style={{ padding: '16px 24px', display: 'flex', gap: 10 }}>
-          <Button style={{ flex: 1, height: 44 }} onClick={save} disabled={!data || saving || !changed}>
+        <div className="sn-drawer-actions">
+          <Button onClick={save} disabled={!data || saving || !changed}>
             {saving ? '...' : 'حفظ التخصيص'}
           </Button>
-          <Button variant="ghost" style={{ flex: 1, height: 44 }} onClick={onClose}>إغلاق</Button>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>إغلاق</Button>
         </div>
       </>}
     >
       {units.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
+        <div className="sn-pillrow" style={{ marginBottom: 14 }}>
           {units.map(u => (
-            <span key={`${u.type}:${u.id}`} style={{
-              fontSize: 11.5, fontWeight: 700, padding: '3px 9px', borderRadius: 999,
-              background: 'var(--c-surface)', border: '1px solid var(--c-border)', color: 'var(--c-text-2)',
-            }}>
+            <span key={`${u.type}:${u.id}`} className="sn-pill sn-pill-icon sn-tone-muted">
               {u.label}: {u.name}
             </span>
           ))}
         </div>
       )}
 
-      <div style={{ position: 'relative', marginBottom: 16 }}>
-        <Search size={14} style={{ position: 'absolute', insetInlineStart: 12, top: 14, color: 'var(--c-text-3)' }} />
-        <input
-          value={search} onChange={e => setSearch(e.target.value)} placeholder="ابحث عن صلاحية"
-          style={{ ...inputStyle, paddingInlineStart: 34 }}
-        />
-      </div>
+      <label className="sn-search" style={{ width: '100%', marginBottom: 16 }}>
+        <Search size={15} strokeWidth={1.8} aria-hidden="true" />
+        <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="ابحث عن صلاحية" aria-label="ابحث عن صلاحية" />
+      </label>
 
       {!catalog || !data ? (
-        <p style={{ fontSize: 12.5, color: 'var(--c-text-2)' }}>{error ? '' : 'جارٍ التحميل...'}</p>
+        <p className="sn-muted">{error ? '' : 'جارٍ التحميل...'}</p>
       ) : groups.map(([domain, perms]) => (
         <div key={domain} style={{ marginBottom: 18 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--c-accent)', marginBottom: 8 }}>
+          <div className="sn-formsection" style={{ marginTop: 0, marginBottom: 4 }}>
             {DOMAIN_LABELS[domain] ?? domain}
           </div>
           {perms.map(p => {
@@ -161,26 +147,18 @@ export default function UserPermissionsDrawer({ user, onClose, onSaved }) {
             const allowed = Boolean(eff?.allowed)
             const inherited = (eff?.sources ?? []).filter(s => s.source !== 'override' && s.effect !== 'deny')
             return (
-              <div key={p.key} style={{
-                display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 0',
-                borderBottom: '1px solid var(--c-border)',
-              }}>
-                <span style={{
-                  width: 20, height: 20, borderRadius: 999, flexShrink: 0, marginTop: 1,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  background: allowed ? 'var(--c-approved-bg)' : 'var(--c-surface)',
-                  color: allowed ? 'var(--c-approved)' : 'var(--c-text-3)',
-                }} title={allowed ? 'مسموحة' : 'غير مسموحة'}>
+              <div key={p.key} className="sn-permrow">
+                <span className={`sn-permdot ${allowed ? 'is-on' : ''}`} title={allowed ? 'مسموحة' : 'غير مسموحة'}>
                   {allowed ? <Check size={12} /> : <Minus size={12} />}
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--c-text)' }}>{p.label}</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--c-text-3)', marginTop: 3, lineHeight: 1.6 }}>
+                  <b>{p.label}</b>
+                  <small>
                     {allowed && eff.scope && <>النطاق: {SCOPE_LABELS[eff.scope] ?? eff.scope} · </>}
                     {inherited.length
                       ? inherited.map(sourceLabel).join(' · ')
                       : 'غير موروثة'}
-                  </div>
+                  </small>
                   {/* Unit grants stand in for an organization-wide one: shown
                       while the permission is inherited, not while it is
                       granted to everyone or denied outright. */}
@@ -193,6 +171,7 @@ export default function UserPermissionsDrawer({ user, onClose, onSaved }) {
                   )}
                 </div>
                 <EffectSwitch
+                  label={p.label}
                   value={overrides[p.key] ?? ''}
                   onChange={v => setOverrides(o => ({ ...o, [p.key]: v }))}
                 />

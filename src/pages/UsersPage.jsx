@@ -3,13 +3,21 @@ import api from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../components/ui/Toast'
 import {
-  Users, Settings, Shield, Search, Pencil, Trash2,
+  Users, Shield, Pencil, Trash2,
   X, User, Mail, Lock, Eye, EyeOff, Star, AlertCircle, Crown,
   UserPlus, KeyRound, Copy, Check, Clock, Building2, WandSparkles, LoaderCircle,
-  RotateCcw, UserX, ShieldCheck, MapPin,
+  RotateCcw, UserX, ShieldCheck, MapPin, Plus,
 } from 'lucide-react'
 import UserPermissionsDrawer from '../components/users/UserPermissionsDrawer'
 import Button from '../components/ui/Button'
+import ConfirmDialog from '../components/ui/ConfirmDialog'
+import { MetricCard } from '../components/ui/sunaa'
+import { useDebounced } from '../components/ui/usePagedList'
+import { ToggleChip } from '../components/attendance/controls'
+import {
+  Page, PageHeader, Toolbar, SearchField, FilterSelect, Tabs, TableCard, TableFoot, EmptyState,
+  PersonCell, SkeletonRows, IconButton,
+} from '../components/ui/page'
 import { onSectionsChanged } from '../utils/dataEvents'
 import { liteWorkLocations } from '../components/workLocations/api'
 import {
@@ -26,112 +34,26 @@ const PERMISSION_KEYS = ['role', 'attendance_check', 'can_view_attendance', 'tea
 
 // ── Primitive components ──────────────────────────────────────────────────────
 
-const AVATAR_PALETTE = [
-  { bg: 'var(--c-primary)', fg: 'var(--c-on-primary)' },
-  { bg: 'var(--c-accent)', fg: 'var(--c-on-primary)' },
-  { bg: '#9B59B6', fg: '#fff' },
-  { bg: '#0077B6', fg: '#fff' },
-  { bg: '#E67E22', fg: '#fff' },
-  { bg: 'var(--c-rejected)', fg: 'var(--c-on-primary)' },
-]
-
-function Avatar({ name, size = 40 }) {
-  const initials = (name ?? '؟').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('')
-  const { bg, fg } = AVATAR_PALETTE[(name?.charCodeAt(0) ?? 0) % AVATAR_PALETTE.length]
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: bg, color: fg, fontWeight: 800, letterSpacing: -0.5,
-      fontSize: size * 0.36, display: 'flex', alignItems: 'center', justifyContent: 'center',
-    }}>
-      {initials}
-    </div>
-  )
-}
-
 const ROLE_META = {
-  admin:    { label: 'مدير النظام',   bg: 'var(--c-primary)',     color: 'var(--c-on-primary)',             border: 'none' },
-  chief:    { label: 'الرئيس الأعلى', bg: 'var(--c-accent-tint)', color: 'var(--c-accent-text)',          border: '1px solid var(--c-accent-soft)' },
-  manager:  { label: 'مدير',          bg: 'rgba(29,84,70,0.09)', color: 'var(--c-primary)', border: '1px solid rgba(29,84,70,0.18)' },
-  employee: { label: 'موظف',          bg: 'var(--c-surface-2)',   color: 'var(--c-text-2)',  border: 'none' },
+  admin:    { label: 'مدير النظام',   tone: 'sage' },
+  chief:    { label: 'الرئيس الأعلى', tone: 'sand' },
+  manager:  { label: 'مدير',          tone: 'sky' },
+  employee: { label: 'موظف',          tone: 'muted' },
 }
 
 function RoleBadge({ role }) {
   const m = ROLE_META[role] ?? ROLE_META.employee
-  return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 5,
-      padding: '3px 10px', borderRadius: 2,
-      fontSize: 12, fontWeight: 700, lineHeight: 1.5, whiteSpace: 'nowrap',
-      background: m.bg, color: m.color, border: m.border,
-    }}>
-      <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'currentColor', flexShrink: 0 }} />
-      {m.label}
-    </span>
-  )
-}
-
-function LiveDot({ on }) {
-  return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 7,
-      fontSize: 12, fontWeight: 700,
-      color: on ? 'var(--c-approved)' : 'var(--c-text-3)',
-    }}>
-      <span style={{
-        width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
-        background: on ? 'var(--c-approved)' : 'var(--c-text-3)',
-        boxShadow: on ? '0 0 0 3px var(--c-approved-bg)' : '0 0 0 3px var(--c-surface-2)',
-      }} />
-      {on ? 'مفعّل' : 'معطّل'}
-    </span>
-  )
-}
-
-function RowBtn({ children, danger, onClick, title, disabled }) {
-  const [hov, setHov] = useState(false)
-  const active = danger && hov && !disabled
-  return (
-    <button
-      onClick={onClick} title={title} disabled={disabled}
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        width: 32, height: 32, borderRadius: 4,
-        border: `1px solid ${active ? 'var(--c-rejected-border)' : 'var(--c-border)'}`,
-        background: active ? 'var(--c-rejected-bg)' : 'var(--c-card)',
-        color: active ? 'var(--c-rejected)' : 'var(--c-text-2)',
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        cursor: disabled ? 'not-allowed' : 'pointer', transition: 'all .14s',
-        opacity: disabled ? 0.45 : 1,
-      }}
-    >
-      {children}
-    </button>
-  )
+  return <span className={`sn-pill sn-tone-${m.tone}`}>{m.label}</span>
 }
 
 function Toggle({ on, onChange, labelledBy }) {
   return (
     <button
-      type="button" role="switch" aria-checked={on} aria-labelledby={labelledBy}
+      type="button" role="switch" aria-checked={on} aria-labelledby={labelledBy} className="sn-switch"
       // The row around it toggles too; stop the click so it doesn't flip twice.
       onClick={e => { e.stopPropagation(); onChange(!on) }}
-      style={{
-        width: 42, height: 24, borderRadius: 999, border: 0,
-        position: 'relative', flexShrink: 0, cursor: 'pointer',
-        background: on ? 'var(--c-approved)' : 'var(--c-border-strong)',
-        transition: 'background .16s ease',
-      }}
     >
-      {/* knob: inset-inline-end 3=off, 21=on — works for RTL where inline-end=left */}
-      <span style={{
-        position: 'absolute', top: 3,
-        insetInlineEnd: on ? 21 : 3,
-        width: 18, height: 18, borderRadius: '50%', background: 'var(--c-card)',
-        boxShadow: '0 1px 3px rgba(14,22,19,0.25)',
-        transition: 'inset-inline-end .16s ease',
-        display: 'block',
-      }} />
+      <span />
     </button>
   )
 }
@@ -140,26 +62,19 @@ function Toggle({ on, onChange, labelledBy }) {
 
 function DrawerSection({ icon: Icon, label, first }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, marginTop: first ? 0 : 26 }}>
-      {Icon && <Icon size={15} style={{ color: 'var(--c-primary)', flexShrink: 0 }} />}
-      <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--c-text)' }}>{label}</span>
-      <span style={{ flex: 1, height: 1, background: 'var(--c-border)' }} />
+    <div className="sn-formsection" style={first ? { marginTop: 0 } : undefined}>
+      {Icon && <Icon size={15} aria-hidden="true" />} {label}
     </div>
   )
 }
 
 function FieldWrap({ label, htmlFor, required, error, hint, children }) {
   return (
-    <div style={{ marginBottom: 16, minWidth: 0 }}>
-      <label htmlFor={htmlFor} style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--c-text)', marginBottom: 7 }}>
-        {label}{required && <span style={{ color: 'var(--c-rejected)', marginRight: 3 }}>*</span>}
-      </label>
+    <div className="sn-field" style={{ minWidth: 0 }}>
+      <label htmlFor={htmlFor}>{label}{required && <span className="sn-req">*</span>}</label>
       {children}
       {error ? (
-        <div role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: 5, fontSize: 12, color: 'var(--c-rejected)', marginTop: 6, lineHeight: 1.6 }}>
-          <AlertCircle size={13} style={{ flexShrink: 0, marginTop: 3 }} />
-          {error}
-        </div>
+        <div role="alert" className="sn-field-error"><AlertCircle size={13} aria-hidden="true" /> {error}</div>
       ) : hint}
     </div>
   )
@@ -168,11 +83,10 @@ function FieldWrap({ label, htmlFor, required, error, hint, children }) {
 // A small status line under a field: grey until it is met, then green (or red
 // when `state` says the value is wrong).
 function FieldHint({ state = 'neutral', children }) {
-  const color = state === 'ok' ? 'var(--c-approved)' : state === 'bad' ? 'var(--c-rejected)' : 'var(--c-text-3)'
-  const Icon  = state === 'ok' ? Check : state === 'bad' ? X : null
+  const Icon = state === 'ok' ? Check : state === 'bad' ? X : null
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color, marginTop: 6, lineHeight: 1.6 }}>
-      {Icon ? <Icon size={13} style={{ flexShrink: 0 }} /> : <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'currentColor', margin: '0 4px' }} />}
+    <div className={`sn-fieldstate is-${state}`}>
+      {Icon ? <Icon size={13} aria-hidden="true" /> : <span className="sn-fieldstate-dot" aria-hidden="true" />}
       {children}
     </div>
   )
@@ -180,23 +94,12 @@ function FieldHint({ state = 'neutral', children }) {
 
 function TextInput({ id, icon: Icon, type = 'text', placeholder, value, onChange, suffix, error, autoComplete, autoFocus, ltr }) {
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 9, height: 42, minWidth: 0,
-      background: 'var(--c-surface)', border: `1.5px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
-      borderRadius: 4, padding: '0 12px',
-    }}>
-      {Icon && <Icon size={15} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />}
+    <div className={`sn-input sn-inputwrap ${error ? 'is-error' : ''}`}>
+      {Icon && <Icon size={15} aria-hidden="true" />}
       <input
         id={id} type={type} placeholder={placeholder} value={value} onChange={onChange}
         autoComplete={autoComplete} autoFocus={autoFocus} aria-invalid={Boolean(error)}
-        spellCheck={false}
-        style={{
-          // minWidth 0: an <input> otherwise keeps its intrinsic ~20ch width and
-          // shoves the suffix buttons out of the box in a half-width column.
-          flex: 1, minWidth: 0, width: '100%', border: 0, outline: 0, background: 'transparent',
-          fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--c-text)',
-          textAlign: 'right', direction: ltr ? 'ltr' : 'rtl',
-        }}
+        spellCheck={false} dir={ltr ? 'ltr' : 'rtl'}
       />
       {suffix}
     </div>
@@ -205,15 +108,7 @@ function TextInput({ id, icon: Icon, type = 'text', placeholder, value, onChange
 
 function FieldIconBtn({ label, onClick, children }) {
   return (
-    <button
-      type="button" onClick={onClick} title={label} aria-label={label}
-      className="hover:!text-[var(--c-text)] hover:!bg-[var(--c-surface-2)]"
-      style={{
-        width: 28, height: 28, margin: '0 -6px', flexShrink: 0, borderRadius: 4,
-        border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--c-text-2)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .12s',
-      }}
-    >
+    <button type="button" onClick={onClick} title={label} aria-label={label} className="sn-fieldbtn">
       {children}
     </button>
   )
@@ -223,14 +118,7 @@ function SelectInput({ id, placeholder, value, onChange, options, error, disable
   return (
     <select
       id={id} value={value} onChange={onChange} disabled={disabled} aria-invalid={Boolean(error)}
-      style={{
-        width: '100%', height: 42, border: `1.5px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
-        borderRadius: 4, padding: '0 12px', background: 'var(--c-surface)',
-        fontFamily: 'var(--font-sans)', fontSize: 13,
-        color: value ? 'var(--c-text)' : 'var(--c-text-3)',
-        outline: 'none', cursor: disabled ? 'not-allowed' : 'pointer', direction: 'rtl',
-        opacity: disabled ? 0.6 : 1,
-      }}
+      className={`sn-input ${error ? 'is-error' : ''}`}
     >
       <option value="">{placeholder}</option>
       {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -241,18 +129,10 @@ function SelectInput({ id, placeholder, value, onChange, options, error, disable
 function ToggleRow({ title, desc, on, onChange }) {
   const labelId = useId()
   return (
-    <div
-      onClick={() => onChange(!on)}
-      style={{
-        display: 'flex', alignItems: 'center', gap: 14, padding: '13px 15px',
-        borderRadius: 8, cursor: 'pointer', transition: 'all .14s',
-        background: on ? 'rgba(29,84,70,0.035)' : 'var(--c-surface)',
-        border: `1px solid ${on ? 'rgba(29,84,70,0.22)' : 'var(--c-border)'}`,
-      }}
-    >
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div id={labelId} style={{ fontSize: 13, fontWeight: 700, color: 'var(--c-text)' }}>{title}</div>
-        <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 2, lineHeight: 1.5 }}>{desc}</div>
+    <div className={`sn-togglecard is-click ${on ? 'is-on' : ''}`} onClick={() => onChange(!on)} style={{ marginBottom: 0 }}>
+      <div style={{ minWidth: 0 }}>
+        <b id={labelId}>{title}</b>
+        <small>{desc}</small>
       </div>
       <Toggle on={on} onChange={onChange} labelledBy={labelId} />
     </div>
@@ -262,55 +142,25 @@ function ToggleRow({ title, desc, on, onChange }) {
 // ── Role picker card ──────────────────────────────────────────────────────────
 
 const ROLES = [
-  { key: 'admin',    label: 'مدير النظام',   desc: 'وصول كامل لجميع الإعدادات والصلاحيات', Icon: Crown, isChief: false },
-  { key: 'manager',  label: 'مدير',          desc: 'يعتمد المستندات ويتابع الفريق',        Icon: Users, isChief: false },
-  { key: 'chief',    label: 'الرئيس الأعلى', desc: 'الاعتماد النهائي — منصب واحد فقط',    Icon: Star,  isChief: true  },
-  { key: 'employee', label: 'موظف',          desc: 'يرفع المستندات فقط',                   Icon: User,  isChief: false },
+  { key: 'admin',    label: 'مدير النظام',   desc: 'وصول كامل لجميع الإعدادات والصلاحيات', Icon: Crown },
+  { key: 'manager',  label: 'مدير',          desc: 'يعتمد المستندات ويتابع الفريق',        Icon: Users },
+  { key: 'chief',    label: 'الرئيس الأعلى', desc: 'الاعتماد النهائي — منصب واحد فقط',    Icon: Star },
+  { key: 'employee', label: 'موظف',          desc: 'يرفع المستندات فقط',                   Icon: User },
 ]
 
 function RoleCard({ role, selected, onSelect }) {
-  const { key, label, desc, Icon, isChief } = role
+  const { key, label, desc, Icon } = role
   const active = selected === key
-  const accentChief = active && isChief
-
   return (
-    <button
-      type="button" role="radio" aria-checked={active}
-      onClick={() => onSelect(key)}
-      style={{
-        display: 'flex', alignItems: 'flex-start', gap: 10, padding: 12, width: '100%',
-        borderRadius: 8, cursor: 'pointer', textAlign: 'right', fontFamily: 'inherit',
-        background: accentChief ? 'rgba(133,114,69,0.03)' : active ? 'rgba(29,84,70,0.03)' : 'var(--c-card)',
-        border: `1.5px solid ${accentChief ? 'var(--c-accent)' : active ? 'var(--c-primary)' : 'var(--c-border)'}`,
-        boxShadow: accentChief ? '0 0 0 3px var(--c-accent-tint)' : active ? '0 0 0 3px rgba(29,84,70,0.07)' : 'none',
-        transition: 'all .14s',
-      }}
-    >
-      <div style={{
-        width: 32, height: 32, borderRadius: 4, flexShrink: 0,
-        background: accentChief ? 'var(--c-accent)' : 'var(--c-surface)',
-        color: accentChief ? 'var(--c-on-primary)' : 'var(--c-primary)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>
+    <button type="button" role="radio" aria-checked={active} className="sn-rolepick" onClick={() => onSelect(key)}>
+      <span className={`sn-tile sn-tone-${ROLE_META[key].tone}`} style={{ width: 32, height: 32, borderRadius: 9 }} aria-hidden="true">
         <Icon size={15} />
-      </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--c-text)' }}>{label}</div>
-        <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 2, lineHeight: 1.45 }}>{desc}</div>
-      </div>
-      <div style={{
-        width: 18, height: 18, borderRadius: '50%', flexShrink: 0, marginTop: 1,
-        border: `1.5px solid ${accentChief ? 'var(--c-accent)' : active ? 'var(--c-primary)' : 'var(--c-border-strong)'}`,
-        background: accentChief ? 'var(--c-accent)' : active ? 'var(--c-primary)' : 'transparent',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        color: 'var(--c-on-primary)',
-      }}>
-        {active && (
-          <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-            <path d="M1 4L4 7L9 1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        )}
-      </div>
+      </span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <b>{label}</b>
+        <small>{desc}</small>
+      </span>
+      <span className="sn-rolepick-check" aria-hidden="true">{active && <Check size={11} strokeWidth={3} />}</span>
     </button>
   )
 }
@@ -537,84 +387,40 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
   return (
     <>
       {/* Scrim — closes only a pristine form, so a stray click can't throw away typed data */}
-      <div
-        onClick={() => { if (!dirty && !saving) onClose() }}
-        style={{
-          position: 'fixed', inset: 0, zIndex: 39,
-          background: 'rgba(14,22,19,0.42)',
-          backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
-        }}
-      />
+      <div className="sn-drawer-backdrop" onClick={() => { if (!dirty && !saving) onClose() }} />
 
       {/* Drawer — pinned to inline-start (right in RTL) */}
-      <div
-        role="dialog" aria-modal="true" aria-labelledby={titleId}
-        style={{
-          position: 'fixed', top: 0, bottom: 0, insetInlineStart: 0,
-          width: 'min(520px, 100vw)', background: 'var(--c-card)', zIndex: 40,
-          boxShadow: '-14px 0 40px rgba(14,22,19,0.22)',
-          display: 'flex', flexDirection: 'column',
-          borderInlineEnd: '1px solid var(--c-border)',
-        }}
-      >
-        {/* Head */}
-        <div style={{
-          padding: '20px 24px 18px', borderBottom: '1px solid var(--c-border)', flexShrink: 0,
-          display: 'flex', alignItems: 'flex-start', gap: 14,
-        }}>
-          <div style={{
-            width: 42, height: 42, borderRadius: 8, flexShrink: 0,
-            background: 'var(--c-surface)', color: 'var(--c-primary)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            {isEdit ? <Pencil size={18} /> : <UserPlus size={19} />}
+      <aside className="sn-drawer" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <header className="sn-drawer-head">
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, minWidth: 0 }}>
+            <span className="sn-tile sn-tone-sage" aria-hidden="true">
+              {isEdit ? <Pencil size={17} /> : <UserPlus size={18} />}
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <h2 id={titleId}>{isEdit ? 'تعديل بيانات المستخدم' : 'إضافة مستخدم جديد'}</h2>
+              <p>
+                {isEdit
+                  ? 'عدّل بيانات الموظف أو صلاحياته وارتباطه بالإدارة.'
+                  : 'أكمل بيانات الموظف وحدّد دوره وارتباطه بالإدارة.'}
+              </p>
+            </div>
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <h2 id={titleId} style={{ margin: '1px 0 4px', fontSize: 19, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.3 }}>
-              {isEdit ? 'تعديل بيانات المستخدم' : 'إضافة مستخدم جديد'}
-            </h2>
-            <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
-              {isEdit
-                ? 'عدّل بيانات الموظف أو صلاحياته وارتباطه بالإدارة.'
-                : 'أكمل بيانات الموظف وحدّد دوره وارتباطه بالإدارة.'}
-            </p>
-          </div>
-          {/* Close — at inline-end (left in RTL), clear of the title */}
-          <button
-            type="button" onClick={onClose} aria-label="إغلاق" title="إغلاق (Esc)"
-            className="hover:!text-[var(--c-text)] hover:!border-[var(--c-border-strong)]"
-            style={{
-              width: 34, height: 34, borderRadius: 4, flexShrink: 0,
-              background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-              color: 'var(--c-text-2)', cursor: 'pointer', transition: 'all .12s',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}
-          >
+          <button type="button" className="sn-iconbtn" onClick={onClose} disabled={saving} aria-label="إغلاق" title="إغلاق (Esc)">
             <X size={16} />
           </button>
-        </div>
+        </header>
 
         <form
           noValidate autoComplete="off"
           onSubmit={e => { e.preventDefault(); handleSubmit() }}
           style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
         >
-          {/* Body */}
-          <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: '20px 24px 28px' }}>
+          <div className="sn-drawer-body" style={{ overflowX: 'hidden', paddingBottom: 28 }}>
 
             {/* Edit: identity card */}
             {isEdit && user && (
-              <div style={{
-                display: 'flex', alignItems: 'center', gap: 14, padding: 14,
-                borderRadius: 8, marginBottom: 22,
-                background: 'linear-gradient(120deg, var(--c-surface) 0%, var(--c-card) 80%)',
-                border: '1px solid var(--c-border)',
-              }}>
-                <Avatar name={user.name} size={44} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--c-text)' }}>{user.name}</div>
-                  <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email}</div>
-                </div>
+              <div className="sn-dialogperson" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 20 }}>
+                <PersonCell name={user.name} sub={user.email} />
                 <RoleBadge role={user.role} />
               </div>
             )}
@@ -643,15 +449,10 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
             <DrawerSection icon={KeyRound} label="كلمة المرور" />
 
             {!changingPw ? (
-              <div style={{
-                display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px',
-                borderRadius: 8, background: 'var(--c-surface)', border: '1px dashed var(--c-border-strong)',
-              }}>
-                <Lock size={15} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-                <span style={{ flex: 1, fontSize: 12.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
-                  كلمة المرور الحالية ستبقى كما هي.
-                </span>
-                <Button type="button" variant="ghost" style={{ height: 34, background: 'var(--c-card)' }} onClick={() => setChangingPw(true)}>
+              <div className="sn-pwkeep">
+                <Lock size={15} aria-hidden="true" />
+                <span>كلمة المرور الحالية ستبقى كما هي.</span>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setChangingPw(true)}>
                   تغيير كلمة المرور
                 </Button>
               </div>
@@ -697,14 +498,14 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
                 </FieldWrap>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: -4 }}>
-                  <Button type="button" variant="ghost" style={{ height: 34, fontSize: 12.5 }} onClick={generate}>
+                  <Button type="button" size="sm" variant="ghost" onClick={generate}>
                     <WandSparkles size={14} />
                     توليد كلمة مرور قوية
                   </Button>
                   {isEdit && (
-                    <Button type="button" variant="ghost" style={{ height: 34, fontSize: 12.5, border: 0 }} onClick={cancelPasswordChange}>
+                    <button type="button" className="sn-linkbtn" style={{ marginTop: 0 }} onClick={cancelPasswordChange}>
                       إبقاء كلمة المرور الحالية
-                    </Button>
+                    </button>
                   )}
                 </div>
               </>
@@ -713,19 +514,15 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
             {/* ── Role ── */}
             <DrawerSection icon={Shield} label="الدور والصلاحية" />
 
-            <div role="radiogroup" aria-label="الدور" className="grid grid-cols-1 sm:grid-cols-2" style={{ gap: 10 }}>
+            <div role="radiogroup" aria-label="الدور" className="sn-rolegrid">
               {ROLES.map(r => (
                 <RoleCard key={r.key} role={r} selected={form.role} onSelect={v => set('role', v)} />
               ))}
             </div>
 
             {chiefTaken && (
-              <div style={{
-                display: 'flex', gap: 10, alignItems: 'flex-start',
-                padding: '12px 14px', borderRadius: 8, marginTop: 10,
-                background: 'var(--c-accent-tint)', fontSize: 12, lineHeight: 1.6, color: 'var(--c-accent-text)',
-              }}>
-                <AlertCircle size={15} style={{ color: 'var(--c-accent)', flexShrink: 0, marginTop: 1 }} />
+              <div className="sn-note is-warn" style={{ marginTop: 10 }}>
+                <AlertCircle size={14} />
                 <span>تم تعيين رئيس أعلى بالفعل. لا يمكن أن يكون هناك أكثر من رئيس أعلى واحد في النظام.</span>
               </div>
             )}
@@ -733,7 +530,7 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
             {/* ── Department / Section ── */}
             <DrawerSection icon={Building2} label="الإدارة والقسم والمكتب" />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2" style={{ gap: 12 }}>
+            <div className="sn-rolegrid" style={{ gap: '0 12px' }}>
               <FieldWrap label="الإدارة" htmlFor={ids.department_id} error={fieldErrors.department_id}>
                 <SelectInput
                   id={ids.department_id}
@@ -785,10 +582,10 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
             </div>
 
             {isEdit && (
-              <div style={{ marginTop: 12, fontSize: 12.5, color: 'var(--c-text-2)', lineHeight: 1.7 }}>
-                <span style={{ fontWeight: 700, color: 'var(--c-text)' }}>المدير المباشر: </span>
+              <div className="sn-note is-info" style={{ display: 'block', fontWeight: 400 }}>
+                <b>المدير المباشر: </b>
                 <DirectManager manager={user?.direct_manager} inline />
-                <div style={{ fontSize: 11.5, color: 'var(--c-text-3)' }}>
+                <div style={{ marginTop: 4, fontSize: 11.5, color: 'var(--c-text-3)' }}>
                   يُحدَّد تلقائياً: مدير المكتب، وإلا مدير القسم، وإلا مدير الإدارة. مدير المكتب يتبع مدير القسم، أو مدير الإدارة إن كان المكتب تابعاً للإدارة مباشرة.
                 </div>
               </div>
@@ -833,39 +630,28 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
             </div>
           </div>
 
-          {/* Footer */}
-          <div style={{
-            flexShrink: 0, borderTop: '1px solid var(--c-border)', background: 'var(--c-card)',
-          }}>
+          <footer className="sn-drawer-foot">
             {error && (
-              <div role="alert" style={{
-                display: 'flex', gap: 9, alignItems: 'flex-start',
-                padding: '10px 24px', background: 'var(--c-rejected-bg)',
-                borderBottom: '1px solid var(--c-rejected-border)',
-                fontSize: 12.5, color: 'var(--c-rejected)', lineHeight: 1.6,
-              }}>
+              <div className="sn-drawer-error" role="alert">
                 <AlertCircle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
                 {error}
               </div>
             )}
-            <div style={{ padding: '16px 24px', display: 'flex', gap: 10 }}>
-              <Button
-                type="submit" variant="primary" disabled={saving}
-                style={{ flex: 2, height: 46, opacity: saving ? 0.75 : 1, cursor: saving ? 'wait' : 'pointer' }}
-              >
+            <div className="sn-drawer-actions">
+              <Button type="submit" disabled={saving} style={{ flex: 2, cursor: saving ? 'wait' : 'pointer' }}>
                 {saving
                   ? <><LoaderCircle size={16} style={{ animation: 'spin 0.9s linear infinite' }} /> جارٍ الحفظ…</>
                   : isEdit
                     ? <><Check size={16} /> حفظ التعديلات</>
                     : <><UserPlus size={16} /> إنشاء المستخدم</>}
               </Button>
-              <Button type="button" variant="ghost" style={{ flex: 1, height: 46 }} onClick={onClose} disabled={saving}>
+              <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
                 إلغاء
               </Button>
             </div>
-          </div>
+          </footer>
         </form>
-      </div>
+      </aside>
     </>
   )
 }
@@ -873,99 +659,30 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
 // ── Delete Confirmation Modal ──────────────────────────────────────────────────
 
 function DeleteModal({ user, onClose, onConfirm }) {
-  const [deleting, setDeleting] = useState(false)
-  const [error, setError]       = useState('')
-
   const handleDelete = async () => {
-    if (deleting) return
-    setError('')
-    setDeleting(true)
     try {
       await api.delete(`/admin/users/${user.id}`)
-      onConfirm()
     } catch (e) {
       // 422 here is a rule the backend owns — deleting your own account, or a
       // deletion that would empty the administrator roster. Both arrive as a
       // plain `message`, and both are decided server-side under a lock, so the
       // sentence is shown as sent rather than second-guessed from the page's
       // (paginated, possibly stale) user list.
-      setError(e.response?.data?.message ?? 'تعذّر حذف المستخدم.')
-      setDeleting(false)
+      throw new Error(e.response?.data?.message ?? 'تعذّر حذف المستخدم.', { cause: e })
     }
+    onConfirm()
   }
 
   return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 50,
-      background: 'rgba(14,22,19,0.48)',
-      backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
-    }}>
-      <div style={{
-        width: 'min(440px, calc(100vw - 32px))', background: 'var(--c-card)', borderRadius: 8,
-        boxShadow: 'var(--sh-card-lg)', overflow: 'hidden',
-      }}>
-        <div style={{ padding: '26px 26px 22px', textAlign: 'center' }}>
-          <div style={{
-            width: 60, height: 60, borderRadius: 8, margin: '0 auto 16px',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'var(--c-rejected-bg)', color: 'var(--c-rejected)',
-          }}>
-            <Trash2 size={26} />
-          </div>
-          <h3 style={{ margin: '0 0 8px', fontSize: 19, fontWeight: 800, color: 'var(--c-text)' }}>
-            حذف المستخدم
-          </h3>
-          <p style={{ margin: '0 auto', maxWidth: 340, fontSize: 13, color: 'var(--c-text-2)', lineHeight: 1.7 }}>
-            هل أنت متأكد من حذف <strong>{user.name}</strong>؟ يمكنك استعادته لاحقاً من قائمة «المحذوفون».
-          </p>
-          {error && (
-            <div style={{
-              marginTop: 12, padding: '9px 14px', borderRadius: 4,
-              background: 'var(--c-rejected-bg)', color: 'var(--c-rejected)',
-              fontSize: 12.5, display: 'inline-block',
-            }}>
-              {error}
-            </div>
-          )}
-        </div>
-        <div style={{
-          display: 'flex', gap: 10, padding: '16px 22px',
-          borderTop: '1px solid var(--c-border)', background: 'var(--c-surface)',
-        }}>
-          <Button variant="danger" style={{ flex: 1, height: 46 }} onClick={handleDelete}>
-            {deleting ? '...' : 'حذف'}
-          </Button>
-          <Button variant="ghost" style={{ flex: 1, height: 46 }} onClick={onClose}>
-            إلغاء
-          </Button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ── Skeleton row ──────────────────────────────────────────────────────────────
-
-function SkeletonRow() {
-  const widths = ['160px', '80px', '100px', '120px', '100px', '110px', '70px', '60px']
-  return (
-    <tr>
-      <td style={{ padding: '14px 16px', width: 40 }}>
-        <div style={{ width: 16, height: 16, borderRadius: 2, background: 'var(--c-surface-2)', animation: 'pulse 1.5s ease-in-out infinite' }} />
-      </td>
-      {widths.map((w, i) => (
-        <td key={i} style={{ padding: '14px 16px' }}>
-          <div style={{ height: 14, borderRadius: 3, background: 'var(--c-surface-2)', width: w, animation: 'pulse 1.5s ease-in-out infinite', animationDelay: `${i * 0.1}s` }} />
-        </td>
-      ))}
-    </tr>
+    <ConfirmDialog icon={Trash2} title="حذف المستخدم" confirmLabel="حذف" onConfirm={handleDelete} onClose={onClose}>
+      هل أنت متأكد من حذف <strong>{user.name}</strong>؟ يمكنك استعادته لاحقاً من قائمة «المحذوفون».
+    </ConfirmDialog>
   )
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-const TABLE_COLS = ['المستخدم', 'الدور', 'الإدارة', 'القسم', 'مكان العمل', 'المدير المباشر', 'تسجيل الحضور', 'إجراءات']
+const TABLE_COLS = ['الموظف', 'الدور', 'الإدارة', 'مكان العمل', 'المدير المباشر', 'تسجيل الحضور', '']
 
 export default function UsersPage() {
   const toast = useToast()
@@ -977,7 +694,9 @@ export default function UsersPage() {
   const [lastPage, setLastPage]     = useState(1)
   const [total, setTotal]           = useState(0)
   const [tab, setTab]               = useState('all')
-  const [search, setSearch]         = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const search                      = useDebounced(searchInput)
+  const [deptTotal, setDeptTotal]   = useState(null)
   const [roleFilter, setRoleFilter] = useState('')
   const [deptFilter, setDeptFilter] = useState('')
   const [locationFilter, setLocationFilter] = useState('')
@@ -1021,7 +740,10 @@ export default function UsersPage() {
   const fetchDepts = useCallback(async () => {
     try {
       const res = await api.get('/admin/departments')
-      setDepts(res.data.departments?.data ?? res.data.departments ?? [])
+      const raw = res.data.departments
+      const list = raw?.data ?? (Array.isArray(raw) ? raw : [])
+      setDepts(list)
+      setDeptTotal(raw?.total ?? list.length)
     } catch { /* leave empty */ }
   }, [])
 
@@ -1037,13 +759,6 @@ export default function UsersPage() {
 
   useEffect(() => { fetchDepts() }, [fetchDepts])
   useEffect(() => { liteWorkLocations().then(setLocations).catch(() => {}) }, [])
-
-  // Topbar action button → open create drawer
-  useEffect(() => {
-    const handler = () => setDrawer({ mode: 'create' })
-    window.addEventListener('topbar:action', handler)
-    return () => window.removeEventListener('topbar:action', handler)
-  }, [])
 
   // Topbar refresh button
   useEffect(() => {
@@ -1068,18 +783,6 @@ export default function UsersPage() {
     manager:  leadership,
     employee: countOf('employee'),
   }
-
-  const metrics = [
-    { Icon: Settings, label: 'مدير نظام', value: countOf('admin') },
-    { Icon: Shield,   label: 'رئيس أعلى', value: countOf('chief') },
-    { Icon: Users,    label: 'إجمالي',     value: counts.all },
-  ]
-
-  const tabs = [
-    { key: 'all',      label: 'الكل',     count: counts.all },
-    { key: 'manager',  label: 'مديرون',   count: counts.manager },
-    { key: 'employee', label: 'موظفون',   count: counts.employee },
-  ]
 
   const handleSave = async (result) => {
     const wasEdit = drawer?.mode === 'edit'
@@ -1116,251 +819,95 @@ export default function UsersPage() {
   }
 
   // ── Render ───────────────────────────────────────────────────────────────────
+  const n = v => String(v).padStart(2, '0')
+  const ar = v => v.toLocaleString('ar-EG')
+
   return (
-    <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 1180, margin: '0 auto' }}>
+    <Page>
+      <PageHeader
+        title="الأشخاص والصلاحيات"
+        subtitle="إدارة حسابات الموظفين وأدوارهم وارتباطاتهم بالإدارات والأقسام."
+        actions={<Button onClick={() => setDrawer({ mode: 'create' })}><Plus size={15} /> إضافة مستخدم</Button>}
+      />
 
-      {/* ── Page header ─────────────────────────────────────────────────────── */}
-      <div style={{ marginBottom: 26 }}>
-        <h1 style={{ margin: '0 0 5px', fontSize: 26, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.5 }}>
-          الأشخاص والصلاحيات
-        </h1>
-        <p style={{ margin: '0 0 20px', fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
-          إدارة حسابات الموظفين وأدوارهم وارتباطاتهم بالإدارات والأقسام.
-        </p>
-
-        {/* Metric strip */}
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          {metrics.map(({ Icon, label, value }) => (
-            <div key={label} style={{
-              display: 'inline-flex', alignItems: 'center', gap: 9,
-              background: 'var(--c-card)', border: '1px solid var(--c-border)',
-              borderRadius: 8, padding: '9px 14px',
-            }}>
-              <div style={{
-                width: 30, height: 30, borderRadius: 4, flexShrink: 0,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'var(--c-surface)', color: 'var(--c-primary)',
-              }}>
-                <Icon size={15} />
-              </div>
-              <div>
-                <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.3, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
-                  {value}
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--c-text-2)', fontWeight: 600, marginTop: 2 }}>{label}</div>
-              </div>
-            </div>
-          ))}
-        </div>
+      <div className="sn-metricgrid">
+        <MetricCard icon={Users} tone="sage" label="حسابات المستخدمين" loading={loading} value={n(counts.all)} />
+        <MetricCard
+          icon={Shield} tone="sand" label="القيادات" loading={loading} value={n(counts.manager)}
+          sub={`مدير نظام ${ar(countOf('admin'))} · رئيس أعلى ${ar(countOf('chief'))}`}
+        />
+        <MetricCard icon={User} tone="sky" label="الموظفون" loading={loading} value={n(counts.employee)} />
+        <MetricCard icon={Building2} tone="lav" label="الإدارات" loading={deptTotal == null} value={n(deptTotal ?? 0)} to="/admin/departments" />
       </div>
 
-      {/* ── Main card ───────────────────────────────────────────────────────── */}
-      <div style={{
-        background: 'var(--c-card)', border: '1px solid var(--c-border)',
-        borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
-      }}>
+      <Toolbar>
+        <SearchField value={searchInput} onChange={setSearchInput} placeholder="ابحث بالاسم أو البريد" />
+        <FilterSelect label="الدور" value={roleFilter} onChange={v => { setTab('all'); setRoleFilter(v) }}>
+          <option value="">كل الأدوار</option>
+          <option value="admin">مدير النظام</option>
+          <option value="chief">الرئيس الأعلى</option>
+          <option value="manager">مدير</option>
+          <option value="employee">موظف</option>
+        </FilterSelect>
+        <FilterSelect label="الإدارة" value={deptFilter} onChange={setDeptFilter}>
+          <option value="">كل الإدارات</option>
+          {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </FilterSelect>
+        <FilterSelect label="مكان العمل" value={locationFilter} onChange={setLocationFilter}>
+          <option value="">كل أماكن العمل</option>
+          {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </FilterSelect>
+        <ToggleChip
+          icon={UserX} label="المحذوفون" active={showDeleted} onChange={setShowDeleted}
+          title={showDeleted ? 'العودة إلى المستخدمين الحاليين' : 'عرض المستخدمين المحذوفين لاستعادتهم'}
+        />
+      </Toolbar>
 
-        {/* Toolbar */}
-        <div style={{
-          padding: '14px 20px', borderBottom: '1px solid var(--c-border)',
-          display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-        }}>
-          {/* Title + count */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-            <Users size={17} style={{ color: 'var(--c-primary)' }} />
-            <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--c-text)' }}>
-              {showDeleted ? 'المستخدمون المحذوفون' : 'قائمة المستخدمين'}
-            </span>
-            <span style={{
-              fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)',
-              background: 'var(--c-surface-2)', borderRadius: 2, padding: '2px 9px',
-            }}>
-              {total} حسابات
-            </span>
-          </div>
-
-          {/* Tabs */}
-          <div style={{
-            display: 'flex', gap: 4, alignItems: 'center',
-            background: 'var(--c-surface)', borderRadius: 4, padding: 4,
-          }}>
-            {tabs.map(t => (
-              <button
-                key={t.key} onClick={() => { setRoleFilter(''); setTab(t.key) }}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 6,
-                  height: 30, padding: '0 12px', borderRadius: 4, border: 0,
-                  background: tab === t.key ? 'var(--c-primary)' : 'transparent',
-                  color: tab === t.key ? 'var(--c-on-primary)' : 'var(--c-text-2)',
-                  fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700,
-                  cursor: 'pointer', transition: 'all .14s',
-                }}
-              >
-                {t.label}
-                <span style={{
-                  fontSize: 12, fontWeight: 800, borderRadius: 2, padding: '1px 7px',
-                  background: tab === t.key ? 'rgba(255,255,255,0.2)' : 'var(--c-surface-2)',
-                  color: tab === t.key ? 'var(--c-on-primary)' : 'var(--c-text-2)',
-                }}>
-                  {t.count}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {/* Deleted accounts */}
-          <button
-            onClick={() => setShowDeleted(v => !v)}
-            aria-pressed={showDeleted}
-            title={showDeleted ? 'العودة إلى المستخدمين الحاليين' : 'عرض المستخدمين المحذوفين لاستعادتهم'}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6,
-              height: 38, padding: '0 12px', borderRadius: 4,
-              border: showDeleted ? '1px solid var(--c-rejected)' : '1px solid var(--c-border)',
-              background: showDeleted ? 'var(--c-rejected-bg)' : 'var(--c-card)',
-              color: showDeleted ? 'var(--c-rejected)' : 'var(--c-text-2)',
-              fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700,
-              cursor: 'pointer', transition: 'all .14s',
-            }}
-          >
-            <UserX size={14} />
-            المحذوفون
-          </button>
-
-          <div style={{ flex: 1 }} />
-
-          {/* Search */}
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 9,
-            background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-            borderRadius: 4, padding: '0 12px', height: 38, minWidth: 220,
-          }}>
-            <Search size={14} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-            <input
-              value={search} onChange={e => setSearch(e.target.value)}
-              placeholder="ابحث بالاسم أو البريد الإلكتروني..."
-              style={{
-                flex: 1, border: 0, outline: 0, background: 'transparent',
-                fontFamily: 'var(--font-sans)', fontSize: 12.5, color: 'var(--c-text)', textAlign: 'right',
-              }}
-            />
-          </div>
-
-          {/* Role filter */}
-          <select
-            value={roleFilter} onChange={e => { setTab('all'); setRoleFilter(e.target.value) }}
-            style={{
-              height: 38, padding: '0 10px', borderRadius: 4,
-              background: 'var(--c-card)', border: '1px solid var(--c-border)',
-              fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
-              color: roleFilter ? 'var(--c-text)' : 'var(--c-text-2)',
-              cursor: 'pointer', direction: 'rtl', minWidth: 110, outline: 'none',
-            }}
-          >
-            <option value="">الدور: الكل</option>
-            <option value="admin">مدير النظام</option>
-            <option value="chief">الرئيس الأعلى</option>
-            <option value="manager">مدير</option>
-            <option value="employee">موظف</option>
-          </select>
-
-          {/* Dept filter */}
-          <select
-            value={deptFilter} onChange={e => setDeptFilter(e.target.value)}
-            style={{
-              height: 38, padding: '0 10px', borderRadius: 4,
-              background: 'var(--c-card)', border: '1px solid var(--c-border)',
-              fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
-              color: deptFilter ? 'var(--c-text)' : 'var(--c-text-2)',
-              cursor: 'pointer', direction: 'rtl', minWidth: 130, outline: 'none',
-            }}
-          >
-            <option value="">الإدارة: الكل</option>
-            {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </select>
-
-          {/* Work location filter */}
-          <select
-            value={locationFilter} onChange={e => setLocationFilter(e.target.value)}
-            style={{
-              height: 38, padding: '0 10px', borderRadius: 4,
-              background: 'var(--c-card)', border: '1px solid var(--c-border)',
-              fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
-              color: locationFilter ? 'var(--c-text)' : 'var(--c-text-2)',
-              cursor: 'pointer', direction: 'rtl', minWidth: 130, outline: 'none',
-            }}
-          >
-            <option value="">مكان العمل: الكل</option>
-            {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
-        </div>
-
-        {/* Table */}
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <TableCard
+        title={showDeleted ? 'المستخدمون المحذوفون' : 'دليل المستخدمين'}
+        subtitle={loading ? ' ' : `${ar(total)} حساب`}
+        action={(
+          <Tabs
+            label="تصفية حسب الدور" value={roleFilter ? '' : tab}
+            onChange={v => { setRoleFilter(''); setTab(v) }}
+            items={[
+              { value: 'all', label: 'الكل', count: counts.all },
+              { value: 'manager', label: 'مديرون', count: counts.manager },
+              { value: 'employee', label: 'موظفون', count: counts.employee },
+            ]}
+          />
+        )}
+        footer={users.length > 0 && (
+          <TableFoot shown={users.length} total={total} page={page} lastPage={lastPage} onPage={setPage} />
+        )}
+      >
+        {!loading && users.length === 0 ? (
+          <EmptyState icon={showDeleted ? UserX : Users} title={showDeleted ? 'لا يوجد مستخدمون محذوفون' : 'لا توجد نتائج'} />
+        ) : (
+          <table className="sn-table">
             <thead>
-              <tr style={{ background: 'var(--c-surface)' }}>
-                <th style={{ width: 44, padding: '11px 16px', textAlign: 'center', borderBottom: '1px solid var(--c-border)' }}>
-                  <input type="checkbox" style={{ accentColor: 'var(--c-primary)', cursor: 'pointer' }} />
-                </th>
-                {TABLE_COLS.map(col => (
-                  <th key={col} style={{
-                    padding: '11px 16px', textAlign: 'right',
-                    fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)',
-                    borderBottom: '1px solid var(--c-border)', whiteSpace: 'nowrap',
-                  }}>
-                    {col}
-                  </th>
-                ))}
-              </tr>
+              <tr>{TABLE_COLS.map((c, i) => <th key={i}>{c}</th>)}</tr>
             </thead>
             <tbody>
               {loading
-                ? [0, 1, 2].map(i => <SkeletonRow key={i} />)
-                : users.map((u, idx) => (
-                  <UserRow
-                    key={u.id} user={u}
-                    last={idx === users.length - 1}
-                    isSelf={u.id === authUser?.id}
-                    onEdit={() => setDrawer({ mode: 'edit', user: u })}
-                    onDelete={() => setDelete(u)}
-                    onPermissions={() => setPermsFor(u)}
-                    deleted={showDeleted}
-                    restoring={restoringId === u.id}
-                    onRestore={() => handleRestore(u)}
-                  />
-                ))
-              }
+                ? <SkeletonRows cols={TABLE_COLS.length} />
+                : users.map(u => (
+                    <UserRow
+                      key={u.id} user={u}
+                      isSelf={u.id === authUser?.id}
+                      onEdit={() => setDrawer({ mode: 'edit', user: u })}
+                      onDelete={() => setDelete(u)}
+                      onPermissions={() => setPermsFor(u)}
+                      deleted={showDeleted}
+                      restoring={restoringId === u.id}
+                      onRestore={() => handleRestore(u)}
+                    />
+                  ))}
             </tbody>
           </table>
-        </div>
-
-        {/* Empty state */}
-        {!loading && users.length === 0 && (
-          <div className="site-grid-light" style={{ padding: '48px 20px', textAlign: 'center' }}>
-            <Users size={32} style={{ color: 'var(--c-text-3)', marginBottom: 12 }} />
-            <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 14, fontWeight: 600 }}>
-              {showDeleted ? 'لا يوجد مستخدمون محذوفون' : 'لا توجد نتائج'}
-            </p>
-          </div>
         )}
+      </TableCard>
 
-        {/* Pagination */}
-        {lastPage > 1 && (
-          <div style={{
-            padding: '12px 20px', borderTop: '1px solid var(--c-border)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-          }}>
-            <PagBtn disabled={page <= 1}      onClick={() => setPage(p => p - 1)}>‹</PagBtn>
-            {Array.from({ length: lastPage }, (_, i) => i + 1).map(p => (
-              <PagBtn key={p} active={p === page} onClick={() => setPage(p)}>{p}</PagBtn>
-            ))}
-            <PagBtn disabled={page >= lastPage} onClick={() => setPage(p => p + 1)}>›</PagBtn>
-          </div>
-        )}
-      </div>
-
-      {/* Drawer */}
       {drawer && (
         <UserDrawer
           mode={drawer.mode}
@@ -1383,15 +930,10 @@ export default function UsersPage() {
         />
       )}
 
-      {/* Delete modal */}
       {deleteTarget && (
-        <DeleteModal
-          user={deleteTarget}
-          onClose={() => setDelete(null)}
-          onConfirm={handleDeleted}
-        />
+        <DeleteModal user={deleteTarget} onClose={() => setDelete(null)} onConfirm={handleDeleted} />
       )}
-    </div>
+    </Page>
   )
 }
 
@@ -1407,110 +949,66 @@ const MANAGER_OF = {
 }
 
 function DirectManager({ manager, inline }) {
-  if (!manager) return <span style={{ color: 'var(--c-text-3)' }}>—</span>
+  if (!manager) return <span className="sn-muted">—</span>
   const via = MANAGER_OF[manager.unit?.type] ?? 'المدير'
   if (inline) return <span>{manager.name} <span style={{ color: 'var(--c-text-3)' }}>({via} «{manager.unit?.name}»)</span></span>
   return (
-    <div>
-      <div style={{ fontWeight: 600, color: 'var(--c-text)' }}>{manager.name}</div>
-      <div style={{ fontSize: 11.5, color: 'var(--c-text-3)', marginTop: 2 }}>{via}</div>
+    <div className="sn-titlecell is-nowrap">
+      <b style={{ fontWeight: 600 }}>{manager.name}</b>
+      <small>{via}</small>
     </div>
   )
 }
 
-// ── UserRow (separated to avoid hook-in-loop) ─────────────────────────────────
-function UserRow({ user: u, last, isSelf, onEdit, onDelete, onPermissions, deleted, restoring, onRestore }) {
-  const [hov, setHov] = useState(false)
+// ── UserRow ───────────────────────────────────────────────────────────────────
+function UserRow({ user: u, isSelf, onEdit, onDelete, onPermissions, deleted, restoring, onRestore }) {
   return (
-    <tr
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        borderBottom: last ? 'none' : '1px solid var(--c-border)',
-        background: hov ? 'rgba(29,84,70,0.015)' : 'transparent',
-        transition: 'background .1s',
-      }}
-    >
-      <td style={{ padding: '12px 16px', textAlign: 'center' }}>
-        <input type="checkbox" style={{ accentColor: 'var(--c-primary)', cursor: 'pointer' }} />
+    <tr className={deleted ? 'is-off' : undefined}>
+      <td><PersonCell name={u.name} sub={u.email} /></td>
+      <td><RoleBadge role={u.role} /></td>
+      <td>
+        {u.department
+          ? (
+            <div className="sn-titlecell is-nowrap">
+              <b style={{ fontWeight: 600 }}>{u.department.name}</b>
+              {(u.section?.name || u.office?.name) && (
+                <small>{[u.section?.name, u.office?.name].filter(Boolean).join(' · ')}</small>
+              )}
+            </div>
+          )
+          : <span className="sn-muted">—</span>}
       </td>
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Avatar name={u.name} size={38} />
-          <div>
-            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--c-text)' }}>{u.name}</div>
-            <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>{u.email}</div>
-          </div>
+      <td>{u.work_location?.name ?? <span className="sn-muted">—</span>}</td>
+      <td><DirectManager manager={u.direct_manager} /></td>
+      <td>
+        <span className={`sn-pill ${u.attendance_check ? 'sn-tone-sage' : 'sn-tone-muted'}`}>
+          {u.attendance_check ? 'مفعّل' : 'معطّل'}
+        </span>
+      </td>
+      <td>
+        <div className="sn-rowactions">
+          {deleted ? (
+            <Button size="sm" variant="ghost" disabled={restoring} onClick={restoring ? undefined : onRestore}>
+              {restoring
+                ? <LoaderCircle size={14} style={{ animation: 'spin 0.9s linear infinite' }} />
+                : <RotateCcw size={14} />}
+              استعادة
+            </Button>
+          ) : (
+            <>
+              <IconButton label="تعديل المستخدم" onClick={onEdit}><Pencil size={15} /></IconButton>
+              <IconButton label="صلاحيات المستخدم" onClick={onPermissions}><ShieldCheck size={15} /></IconButton>
+              {/* The API refuses self-deletion with a 422; don't offer the action. */}
+              <IconButton
+                label={isSelf ? 'لا يمكنك حذف حسابك الخاص' : 'حذف المستخدم'} tone="danger"
+                disabled={isSelf} onClick={isSelf ? undefined : onDelete}
+              >
+                <Trash2 size={15} />
+              </IconButton>
+            </>
+          )}
         </div>
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <RoleBadge role={u.role} />
-      </td>
-      <td style={{ padding: '12px 16px', fontSize: 13, color: 'var(--c-text-2)' }}>
-        {u.department?.name ?? '—'}
-      </td>
-      <td style={{ padding: '12px 16px', fontSize: 13, color: 'var(--c-text-2)' }}>
-        {u.section?.name ?? '—'}
-        {u.office?.name && (
-          <div style={{ fontSize: 11.5, color: 'var(--c-text-3)', marginTop: 2 }}>{u.office.name}</div>
-        )}
-      </td>
-      <td style={{ padding: '12px 16px', fontSize: 13, color: 'var(--c-text-2)' }}>
-        {u.work_location?.name ?? '—'}
-      </td>
-      <td style={{ padding: '12px 16px', fontSize: 13, color: 'var(--c-text-2)' }}>
-        <DirectManager manager={u.direct_manager} />
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <LiveDot on={u.attendance_check} />
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        {deleted ? (
-          <RowBtn
-            disabled={restoring}
-            onClick={restoring ? undefined : onRestore}
-            title="استعادة المستخدم"
-          >
-            {restoring
-              ? <LoaderCircle size={14} style={{ animation: 'spin 0.9s linear infinite' }} />
-              : <RotateCcw size={14} />}
-          </RowBtn>
-        ) : (
-        <div style={{ display: 'inline-flex', gap: 6 }}>
-          <RowBtn onClick={onEdit} title="تعديل المستخدم"><Pencil size={14} /></RowBtn>
-          <RowBtn onClick={onPermissions} title="صلاحيات المستخدم"><ShieldCheck size={14} /></RowBtn>
-          {/* The API refuses self-deletion with a 422; don't offer the action. */}
-          <RowBtn
-            danger disabled={isSelf}
-            onClick={isSelf ? undefined : onDelete}
-            title={isSelf ? 'لا يمكنك حذف حسابك الخاص' : 'حذف المستخدم'}
-          >
-            <Trash2 size={14} />
-          </RowBtn>
-        </div>
-        )}
       </td>
     </tr>
-  )
-}
-
-// ── Pagination button ─────────────────────────────────────────────────────────
-function PagBtn({ children, active, disabled, onClick }) {
-  return (
-    <button
-      onClick={onClick} disabled={disabled}
-      style={{
-        width: 32, height: 32, borderRadius: 4,
-        cursor: disabled ? 'default' : 'pointer',
-        border: active ? 'none' : '1px solid var(--c-border)',
-        background: active ? 'var(--c-primary)' : 'var(--c-card)',
-        color: active ? 'var(--c-on-primary)' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
-        fontFamily: 'var(--font-sans)', fontWeight: active ? 700 : 400,
-        fontSize: active ? 12.5 : 14,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        opacity: disabled ? 0.5 : 1,
-      }}
-    >
-      {children}
-    </button>
   )
 }

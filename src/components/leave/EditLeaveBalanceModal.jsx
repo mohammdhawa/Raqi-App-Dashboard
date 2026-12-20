@@ -1,25 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Check, Loader2, X } from 'lucide-react'
+import { Check, Info, Loader2, Wallet } from 'lucide-react'
+import Button from '../ui/Button'
+import FormDialog, { DialogField } from '../ui/FormDialog'
 import api from '../../services/api'
 import { useToast } from '../ui/Toast'
 import { LEAVE_COPY } from '../../utils/leave'
-
-const inputStyle = {
-  width: '100%', height: 42, borderRadius: 4, border: '1px solid var(--c-border)',
-  background: 'var(--c-card)', padding: '0 12px', outline: 'none',
-  fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--c-text)',
-}
-
-function Field({ label, required, error, hint, children }) {
-  return <div>
-    <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: 'var(--c-text-2)', marginBottom: 6 }}>
-      {label}{required && <span style={{ color: 'var(--c-rejected)', marginInlineStart: 3 }}>*</span>}
-    </label>
-    {children}
-    {error && <div style={{ color: 'var(--c-rejected)', fontSize: 12, fontWeight: 600, marginTop: 5 }}>{error}</div>}
-    {!error && hint && <div style={{ color: 'var(--c-text-3)', fontSize: 12, marginTop: 5, lineHeight: 1.6 }}>{hint}</div>}
-  </div>
-}
 
 export default function EditLeaveBalanceModal({ row, defaultDays, selectedYear, onClose, onSaved }) {
   const toast = useToast()
@@ -75,42 +60,48 @@ export default function EditLeaveBalanceModal({ row, defaultDays, selectedYear, 
     }
   }
 
+  const clear = key => setErrors(value => ({ ...value, [key]: undefined }))
+
   return (
-    <div onClick={() => !submitting && onClose()} style={{ position: 'fixed', inset: 0, zIndex: 60, padding: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(14,22,19,0.52)', backdropFilter: 'blur(2px)' }}>
-      <div role='dialog' aria-modal='true' aria-label='تعديل رصيد الإجازات' onClick={event => event.stopPropagation()} style={{ width: 'min(540px, 100%)', background: 'var(--c-card)', borderRadius: 8, boxShadow: 'var(--sh-card-lg)', overflow: 'hidden' }}>
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--c-text)' }}>تعديل رصيد الإجازات — {row.user.name}</div>
-            <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 4 }}>
-              السنة {selectedYear} · مستخدم {row.used_days} يوم · متبقي {row.remaining_days} يوم
-              {/* Approved days under a non-deducting type — never part of
-                  used_days, so they are named apart from it. */}
-              {Number(row.non_deducting_days ?? 0) > 0 && (
-                <span title={LEAVE_COPY.nonDeductingDaysHint}> · {LEAVE_COPY.nonDeductingDays} {row.non_deducting_days} يوم</span>
-              )}
-            </div>
-          </div>
-          <button type='button' onClick={onClose} disabled={submitting} title='إغلاق' style={{ width: 34, height: 34, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><X size={16} /></button>
-        </div>
-        <div style={{ padding: 20, display: 'grid', gap: 16 }}>
-          {!row.is_custom && <div style={{ padding: '9px 12px', borderRadius: 4, background: 'var(--c-primary-light)', color: 'var(--c-primary)', fontSize: 12, fontWeight: 700 }}>هذا الموظف يستخدم الرصيد الافتراضي حالياً.</div>}
-          <Field label='الرصيد السنوي' required error={errors.allocated_days}>
-            <input type='number' min='0' max='365' step='1' value={allocatedDays} onChange={event => { setAllocatedDays(event.target.value); setErrors(value => ({ ...value, allocated_days: undefined })) }} style={inputStyle} />
-          </Field>
-          <Field label='تسوية (ترحيل/خصم)' error={errors.adjustment_days} hint='رصيد مرحّل من العام السابق (+) أو خصم (−)'>
-            <input type='number' min='-365' max='365' step='1' value={adjustmentDays} onChange={event => { setAdjustmentDays(event.target.value); setErrors(value => ({ ...value, adjustment_days: undefined })) }} style={inputStyle} />
-          </Field>
-          <Field label='ملاحظة' error={errors.note} hint={`${note.length} / ٢٥٥`}>
-            <textarea value={note} maxLength={255} rows={3} onChange={event => { setNote(event.target.value); setErrors(value => ({ ...value, note: undefined })) }} style={{ ...inputStyle, height: 'auto', minHeight: 82, padding: 12, resize: 'vertical' }} />
-          </Field>
-        </div>
-        <div style={{ padding: '12px 20px', borderTop: '1px solid var(--c-border)', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button type='button' onClick={onClose} disabled={submitting} style={{ height: 38, padding: '0 16px', borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)', fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700 }}>إلغاء</button>
-          <button type='button' onClick={submit} disabled={submitting} style={{ height: 38, padding: '0 18px', borderRadius: 4, border: 'none', background: 'var(--c-primary)', color: 'var(--c-on-primary)', fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 7, opacity: submitting ? 0.7 : 1 }}>
+    <FormDialog
+      icon={Wallet} title={`تعديل رصيد الإجازات — ${row.user.name}`}
+      subtitle={(
+        <>
+          السنة {selectedYear} · مستخدم {row.used_days} يوم · متبقي {row.remaining_days} يوم
+          {/* Approved days under a non-deducting type — never part of
+              used_days, so they are named apart from it. */}
+          {Number(row.non_deducting_days ?? 0) > 0 && (
+            <span title={LEAVE_COPY.nonDeductingDaysHint}> · {LEAVE_COPY.nonDeductingDays} {row.non_deducting_days} يوم</span>
+          )}
+        </>
+      )}
+      onClose={onClose} busy={submitting} width={540}
+      footer={(
+        <>
+          <Button onClick={submit} disabled={submitting}>
             {submitting ? <Loader2 size={14} className='animate-spin' /> : <Check size={14} />} حفظ التعديل
-          </button>
-        </div>
+          </Button>
+          <Button variant='ghost' onClick={onClose} disabled={submitting}>إلغاء</Button>
+        </>
+      )}
+    >
+      {!row.is_custom && (
+        <div className='sn-note is-info' style={{ marginBottom: 15 }}><Info size={14} /><span>هذا الموظف يستخدم الرصيد الافتراضي حالياً.</span></div>
+      )}
+      <div className='sn-fieldpair'>
+        <DialogField label='الرصيد السنوي' required error={errors.allocated_days}>
+          <input type='number' min='0' max='365' step='1' value={allocatedDays} className={`sn-input ${errors.allocated_days ? 'is-error' : ''}`}
+            onChange={event => { setAllocatedDays(event.target.value); clear('allocated_days') }} />
+        </DialogField>
+        <DialogField label='تسوية (ترحيل/خصم)' error={errors.adjustment_days} hint='رصيد مرحّل من العام السابق (+) أو خصم (−)'>
+          <input type='number' min='-365' max='365' step='1' value={adjustmentDays} className={`sn-input ${errors.adjustment_days ? 'is-error' : ''}`}
+            onChange={event => { setAdjustmentDays(event.target.value); clear('adjustment_days') }} />
+        </DialogField>
       </div>
-    </div>
+      <DialogField label='ملاحظة' error={errors.note} hint={`${note.length} / ٢٥٥`} style={{ marginBottom: 0 }}>
+        <textarea value={note} maxLength={255} rows={3} className={`sn-input ${errors.note ? 'is-error' : ''}`}
+          onChange={event => { setNote(event.target.value); clear('note') }} />
+      </DialogField>
+    </FormDialog>
   )
 }
