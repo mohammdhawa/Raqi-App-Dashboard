@@ -5,9 +5,15 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../components/ui/Toast'
 import {
   CalendarCheck, CalendarDays, CalendarClock, Wallet, Check, X,
-  Inbox, Loader2, Building2, MessageSquare, Calendar, ClipboardCheck,
-  CalendarPlus, AlertTriangle, Hourglass, UserCog,
+  Inbox, Loader2, Plus, AlertTriangle, Hourglass, UserCog, SlidersHorizontal,
 } from 'lucide-react'
+import Button from '../components/ui/Button'
+import FormDialog from '../components/ui/FormDialog'
+import { Avatar, MetricCard } from '../components/ui/sunaa'
+import { toneFor } from '../components/ui/sunaaMeta'
+import {
+  Page, PageHeader, Toolbar, FilterSelect, Tabs, TableCard, TableFoot, EmptyState, PersonCell, SkeletonRows,
+} from '../components/ui/page'
 import LeaveStatusBadge from '../components/ui/LeaveStatusBadge'
 import LeaveExcuseBadge from '../components/ui/LeaveExcuseBadge'
 import DeductsBalanceBadge from '../components/ui/DeductsBalanceBadge'
@@ -18,7 +24,7 @@ import { LeaveTypeFilter } from '../components/leave/LeaveTypeSelect'
 import {
   getLeaveUser, getLeaveReason, getLeaveStart, getLeaveEnd,
   getLeaveDays, getLeaveCalendarDays, leaveTypeName, deductsBalance, readLeaveBalance,
-  leaveApiMessage, LEAVE_COPY, EXCUSED_META,
+  leaveApiMessage, LEAVE_COPY,
   getApprovalChain, getCurrentApprover, getCurrentApproverId, getDecidingApprover,
   canReviewLeave,
 } from '../utils/leave'
@@ -48,30 +54,6 @@ function pickPage(data, keys) {
 
 // ── Small UI atoms ───────────────────────────────────────────────────────────
 
-function InitialsTag({ name, size = 34 }) {
-  const initials = (name ?? '؟').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('')
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: 'var(--c-primary)',
-      color: 'var(--c-on-primary)', fontWeight: 800, fontSize: size * 0.34,
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-    }}>
-      {initials}
-    </div>
-  )
-}
-
-function DeptCell({ name }) {
-  if (!name) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
-  return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--c-text-2)' }}>
-      <Building2 size={12} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-      {name}
-    </span>
-  )
-}
-
 // The type label plus, on a non-deducting row, the badge saying so — an
 // approver reviewing a queue needs to see which requests are free.
 //
@@ -82,14 +64,8 @@ function DeptCell({ name }) {
 function LeaveTypePill({ item }) {
   const deducts = deductsBalance(item)
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
-      <span style={{
-        display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 2,
-        fontSize: 12, fontWeight: 700, lineHeight: 1.5, whiteSpace: 'nowrap',
-        background: 'var(--c-surface-2)', color: 'var(--c-text-2)',
-      }}>
-        {leaveTypeName(item)}
-      </span>
+    <div className="sn-cellstack">
+      <span className="sn-pill sn-pill-icon sn-tone-sky">{leaveTypeName(item)}</span>
       {deducts === false && <DeductsBalanceBadge deducts={false} compact short />}
     </div>
   )
@@ -104,133 +80,68 @@ function LeaveTypePill({ item }) {
 function DaysCell({ item }) {
   const days = getLeaveDays(item)
   const calendar = getLeaveCalendarDays(item)
-  if (days == null) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
+  if (days == null) return <span className="sn-muted">—</span>
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--c-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-        {days} يوم عمل
-      </span>
-      {calendar != null && calendar !== days && (
-        <span style={{ fontSize: 12, color: 'var(--c-text-3)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-          {calendar} يوم تقويمي
-        </span>
-      )}
+    <div className="sn-titlecell" style={{ whiteSpace: 'nowrap' }}>
+      <b style={{ fontWeight: 600 }}>{days} يوم عمل</b>
+      {calendar != null && calendar !== days && <small>{calendar} يوم تقويمي</small>}
     </div>
   )
 }
 
-function PagBtn({ children, active, disabled, onClick }) {
+function PeriodCell({ item }) {
   return (
-    <button
-      onClick={onClick} disabled={disabled}
-      style={{
-        width: 32, height: 32, borderRadius: 4,
-        cursor: disabled ? 'default' : 'pointer',
-        border: active ? 'none' : '1px solid var(--c-border)',
-        background: active ? 'var(--c-primary)' : 'var(--c-card)',
-        color: active ? 'var(--c-on-primary)' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
-        fontFamily: 'var(--font-sans)', fontWeight: active ? 700 : 400,
-        fontSize: active ? 12.5 : 14,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        opacity: disabled ? 0.5 : 1,
-      }}
-    >
-      {children}
-    </button>
+    <span style={{ whiteSpace: 'nowrap' }}>
+      {formatDate(getLeaveStart(item))} — {formatDate(getLeaveEnd(item))}
+    </span>
   )
 }
 
-// ── Leave balance widget ─────────────────────────────────────────────────────
-
-function BalanceTile({ icon: Icon, label, value, accent, title }) {
-  return (
-    <div title={title} style={{
-      flex: 1, minWidth: 150, display: 'flex', alignItems: 'center', gap: 12,
-      padding: '14px 16px', borderRadius: 8, cursor: title ? 'help' : undefined,
-      background: 'var(--c-card)', border: '1px solid var(--c-border)',
-    }}>
-      <div style={{
-        width: 40, height: 40, borderRadius: 4, flexShrink: 0,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: accent.bg, color: accent.color,
-      }}>
-        <Icon size={19} />
-      </div>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)' }}>{label}</div>
-        <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--c-text)', lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>
-          <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{value == null ? '—' : value}</span>
-          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-3)', marginInlineStart: 4 }}>يوم</span>
-        </div>
-      </div>
-    </div>
-  )
+function ReasonCell({ reason }) {
+  return reason
+    ? <div className="sn-clamp2" style={{ fontSize: 12.5, maxWidth: 240 }} title={reason}>{reason}</div>
+    : <span className="sn-muted">—</span>
 }
+
+// ── Leave balance ────────────────────────────────────────────────────────────
+
+const fmtDays = v => (v == null ? '—' : String(v).padStart(2, '0'))
 
 function BalanceWidget({ balance, loading }) {
-  if (loading) {
-    return (
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 22 }}>
-        {[0, 1, 2, 3].map(i => (
-          <div key={i} style={{
-            flex: 1, minWidth: 150, height: 68, borderRadius: 8,
-            background: 'var(--c-surface-2)', animation: 'pulse 1.5s ease-in-out infinite',
-            animationDelay: `${i * 0.08}s`,
-          }} />
-        ))}
-      </div>
-    )
-  }
   return (
-    <div style={{ marginBottom: 22 }}>
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-      <BalanceTile
-        icon={Wallet} label="الرصيد السنوي المخصص" value={balance?.allocated}
-        accent={{ bg: 'var(--c-primary-light)', color: 'var(--c-primary)' }}
-      />
-      <BalanceTile
-        icon={CalendarClock} label="الأيام المستخدمة" value={balance?.used}
-        accent={{ bg: 'var(--c-rejected-bg)', color: 'var(--c-rejected)' }}
-      />
-      {/* Approved days that justified an absence without costing the
-          allocation. Deliberately labelled apart from "الأيام المستخدمة": it is
-          excluded from used_days by design, and reading it as part of the
-          allocation is exactly the mistake to prevent. */}
-      <BalanceTile
-        icon={CalendarCheck} label={LEAVE_COPY.nonDeductingDays} value={balance?.nonDeducting}
-        title={LEAVE_COPY.nonDeductingDaysHint}
-        accent={{ bg: EXCUSED_META.bg, color: EXCUSED_META.color }}
-      />
-      <BalanceTile
-        icon={CalendarCheck} label="الأيام المتبقية" value={balance?.remaining}
-        accent={{ bg: 'var(--c-approved-bg)', color: 'var(--c-approved)' }}
-      />
+    <>
+      <div className="sn-metricgrid">
+        <MetricCard icon={Wallet} tone="sage" label="الرصيد السنوي المخصص" loading={loading} value={fmtDays(balance?.allocated)} sub="يوم" />
+        <MetricCard icon={CalendarClock} tone="rose" label="الأيام المستخدمة" loading={loading} value={fmtDays(balance?.used)} sub="يوم" />
+        {/* Approved days that justified an absence without costing the
+            allocation. Deliberately labelled apart from "الأيام المستخدمة": it
+            is excluded from used_days by design, and reading it as part of the
+            allocation is exactly the mistake to prevent. */}
+        <div title={LEAVE_COPY.nonDeductingDaysHint} style={{ display: 'grid' }}>
+          <MetricCard icon={CalendarCheck} tone="lav" label={LEAVE_COPY.nonDeductingDays} loading={loading} value={fmtDays(balance?.nonDeducting)} sub="يوم" />
+        </div>
+        <MetricCard icon={CalendarDays} tone="sky" label="الأيام المتبقية" loading={loading} value={fmtDays(balance?.remaining)} sub="يوم" />
       </div>
       {/* One block per allocated day while that stays readable, else tenths. */}
-      {balance?.allocated > 0 && balance?.used != null && (
-        <div style={{
-          marginTop: 10, padding: '12px 16px', borderRadius: 8,
-          background: 'var(--c-card)', border: '1px solid var(--c-border)',
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 9 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)' }}>المستخدم من الرصيد السنوي</span>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, fontWeight: 500, color: 'var(--c-text-2)', direction: 'ltr' }}>
-              {balance.used} / {balance.allocated}
-            </span>
+      {!loading && balance?.allocated > 0 && balance?.used != null && (
+        <section className="sn-card is-pad sn-balancebar">
+          <div className="sn-balancebar-head">
+            <span>المستخدم من الرصيد السنوي</span>
+            <span className="num">{balance.used} / {balance.allocated}</span>
           </div>
           <BlockProgress
             value={balance.used} max={balance.allocated}
             blocks={Number.isInteger(balance.allocated) && balance.allocated <= 31 ? balance.allocated : 10}
             label="المستخدم من الرصيد السنوي"
           />
+        </section>
+      )}
+      {!loading && Number(balance?.overBalance ?? 0) > 0 && (
+        <div className="sn-note is-error" role="status">
+          <AlertTriangle size={14} /><span>تجاوز الرصيد بـ {balance.overBalance} يوم</span>
         </div>
       )}
-      {Number(balance?.overBalance ?? 0) > 0 && (
-        <div style={{ marginTop: 10, padding: '10px 13px', borderRadius: 4, background: 'var(--c-rejected-bg)', color: 'var(--c-rejected)', fontSize: 12.5, fontWeight: 800 }}>
-          تجاوز الرصيد بـ {balance.overBalance} يوم
-        </div>
-      )}
-    </div>
+    </>
   )
 }
 
@@ -243,11 +154,9 @@ function BalanceWidget({ balance, loading }) {
 function LeaveOriginCell({ item }) {
   if (item.is_excuse) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+      <div className="sn-cellstack">
         <LeaveExcuseBadge compact />
-        <span style={{ fontSize: 12, color: 'var(--c-text-3)', whiteSpace: 'nowrap' }}>
-          {item.creator?.name ?? 'الموارد البشرية'}
-        </span>
+        <small style={{ whiteSpace: 'nowrap' }}>{item.creator?.name ?? 'الموارد البشرية'}</small>
       </div>
     )
   }
@@ -258,11 +167,9 @@ function LeaveOriginCell({ item }) {
   const decided = current ? null : getDecidingApprover(item)
   const name = current?.name ?? decided?.name ?? item.manager?.name ?? '—'
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
-      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)' }}>طلب موظف</span>
-      <span style={{ fontSize: 12, color: 'var(--c-text-3)', whiteSpace: 'nowrap' }}>
-        {current ? `${LEAVE_COPY.currentApprover}: ${name}` : name}
-      </span>
+    <div className="sn-titlecell">
+      <b style={{ fontWeight: 600 }}>طلب موظف</b>
+      <small style={{ whiteSpace: 'nowrap' }}>{current ? `${LEAVE_COPY.currentApprover}: ${name}` : name}</small>
     </div>
   )
 }
@@ -296,111 +203,52 @@ function ReviewModal({ item, action, onClose, onConfirm }) {
   }
 
   return (
-    <div
-      onClick={() => !submitting && onClose()}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(14,22,19,0.5)',
-        backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
-      }}
+    <FormDialog
+      icon={isApprove ? Check : X} tone={isApprove ? 'sage' : 'rose'}
+      title={isApprove ? 'الموافقة على طلب الإجازة' : 'رفض طلب الإجازة'}
+      subtitle={isApprove
+        ? 'سيتم اعتماد الإجازة وإظهار الموظف ضمن قائمة الإجازات المعتمدة.'
+        : 'سيتم رفض الطلب ولن يؤثر على سجل حضور الموظف.'}
+      onClose={onClose} busy={submitting} width={480}
+      footer={(
+        <>
+          <Button variant={isApprove ? 'primary' : 'solidDanger'} onClick={confirm} disabled={submitting}>
+            {submitting ? <Loader2 size={14} className="animate-spin" /> : (isApprove ? <Check size={14} /> : <X size={14} />)}
+            {isApprove ? 'اعتماد الموافقة' : 'تأكيد الرفض'}
+          </Button>
+          <Button variant="ghost" onClick={onClose} disabled={submitting}>إلغاء</Button>
+        </>
+      )}
     >
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{ width: 'min(460px, 100%)', background: 'var(--c-card)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card-lg)' }}
-      >
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--c-border)' }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--c-text)' }}>
-            {isApprove ? 'الموافقة على طلب الإجازة' : 'رفض طلب الإجازة'}
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 3 }}>
-            {isApprove
-              ? 'سيتم اعتماد الإجازة وإظهار الموظف ضمن قائمة الإجازات المعتمدة.'
-              : 'سيتم رفض الطلب ولن يؤثر على سجل حضور الموظف.'}
-          </div>
-        </div>
-
-        <div style={{ padding: '16px 20px' }}>
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px',
-            borderRadius: 8, background: 'var(--c-surface)', marginBottom: 14,
-          }}>
-            <InitialsTag name={u?.name} />
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--c-text)' }}>{u?.name ?? '—'}</div>
-              <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>
+          <div className="sn-person sn-dialogperson">
+            <Avatar name={u?.name ?? '؟'} tone={toneFor(u?.name ?? '')} />
+            <div className="sn-titlecell">
+              <b>{u?.name ?? '—'}</b>
+              <small>
                 {leaveTypeName(item)} · {formatDate(getLeaveStart(item))} — {formatDate(getLeaveEnd(item))}
                 {getLeaveDays(item) != null && ` · ${getLeaveDays(item)} يوم عمل`}
-              </div>
+              </small>
             </div>
           </div>
 
           {chain.length > 0 && (
-            <div style={{ marginBottom: 14 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', marginBottom: 6 }}>
-                {LEAVE_COPY.approvalChain}
-              </div>
+            <div className="sn-field">
+              <label>{LEAVE_COPY.approvalChain}</label>
               <ApprovalChain item={item} />
             </div>
           )}
 
           {endsChain && (
-            <div style={{
-              display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 14,
-              padding: '10px 12px', borderRadius: 4,
-              background: 'var(--c-pending-bg)', color: 'var(--c-text-2)',
-              fontSize: 12, lineHeight: 1.7,
-            }}>
-              <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 2, color: 'var(--c-pending)' }} />
-              {LEAVE_COPY.chainRejectionHint}
-            </div>
+            <div className="sn-note is-warn" style={{ marginBottom: 15 }}><AlertTriangle size={14} /><span>{LEAVE_COPY.chainRejectionHint}</span></div>
           )}
 
           {getLeaveReason(item) && (
-            <>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', marginBottom: 6 }}>
-                سبب الطلب
-              </div>
-              <div style={{
-                borderRadius: 4, padding: '10px 12px', background: 'var(--c-surface)',
-                fontSize: 12.5, color: 'var(--c-text-2)', lineHeight: 1.6,
-              }}>
-                {getLeaveReason(item)}
-              </div>
-            </>
+            <div className="sn-field" style={{ marginBottom: 0 }}>
+              <label>سبب الطلب</label>
+              <div className="sn-quote">{getLeaveReason(item)}</div>
+            </div>
           )}
-        </div>
-
-        <div style={{
-          padding: '12px 20px', borderTop: '1px solid var(--c-border)',
-          display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8,
-        }}>
-          <button
-            onClick={onClose} disabled={submitting}
-            style={{
-              height: 38, padding: '0 16px', borderRadius: 4,
-              background: 'transparent', border: '1px solid var(--c-border)',
-              fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
-              color: 'var(--c-text-2)', cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.6 : 1,
-            }}
-          >
-            إلغاء
-          </button>
-          <button
-            onClick={confirm} disabled={submitting}
-            style={{
-              height: 38, padding: '0 18px', borderRadius: 4, border: 'none',
-              background: isApprove ? 'var(--c-approved)' : 'var(--c-rejected)', color: 'var(--c-on-primary)',
-              fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
-              display: 'inline-flex', alignItems: 'center', gap: 7,
-              cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.7 : 1,
-            }}
-          >
-            {submitting ? <Loader2 size={14} className="animate-spin" /> : (isApprove ? <Check size={14} /> : <X size={14} />)}
-            {isApprove ? 'اعتماد الموافقة' : 'تأكيد الرفض'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </FormDialog>
   )
 }
 
@@ -408,11 +256,6 @@ function ReviewModal({ item, action, onClose, onConfirm }) {
 
 const SELF_APPROVAL_BLOCKED =
   'لا يمكن اعتماد طلب يظهر فيه مقدّم الطلب نفسه معتمِداً. يمكن رفض الطلب فقط.'
-
-const REASON_CELL_STYLE = {
-  fontSize: 12, color: 'var(--c-text-2)', lineHeight: 1.5, maxWidth: 240,
-  display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-}
 
 // A request whose own author holds the step that is currently up for decision.
 // v10 refuses to APPROVE these whenever they were created (ReviewLeaveRequest's
@@ -440,45 +283,18 @@ function WaitingOnApprover({ item, observer }) {
   const name = current?.name ?? (current?.id != null ? `#${current.id}` : null)
   const fallback = observer ? LEAVE_COPY.observingOnly : LEAVE_COPY.notYourTurn
   return (
-    <span
-      title={fallback}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 6,
-        padding: '5px 11px', borderRadius: 2, whiteSpace: 'nowrap',
-        fontSize: 12, fontWeight: 700,
-        color: 'var(--c-text-2)', background: 'var(--c-surface-2)',
-        border: '1px solid var(--c-border)',
-      }}
-    >
-      <Hourglass size={12} style={{ flexShrink: 0 }} />
+    <span className="sn-pill sn-pill-icon sn-tone-muted" title={fallback}>
+      <Hourglass size={12} aria-hidden="true" />
       {name ? `${LEAVE_COPY.waitingOn}: ${name}` : fallback}
     </span>
-  )
-}
-
-function ReassignButton({ onClick }) {
-  return (
-    <button
-      onClick={onClick} title={LEAVE_COPY.reassignHint}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 5, height: 30, padding: '0 11px',
-        borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
-        fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700,
-        color: 'var(--c-text-2)', cursor: 'pointer', whiteSpace: 'nowrap',
-      }}
-    >
-      <UserCog size={12} /> {LEAVE_COPY.reassign}
-    </button>
   )
 }
 
 // `supervisor` is the admin's reading of this queue: they see every request but
 // decide none of them, and reassignment is the one thing they may do. Both
 // halves come from the same role, so they travel as one prop.
-function ApprovalRow({ item, last, onReview, supervisor, onReassign }) {
-  const [hov, setHov] = useState(false)
+function ApprovalRow({ item, onReview, supervisor, onReassign }) {
   const u = getLeaveUser(item)
-  const reason = getLeaveReason(item)
   const isPending = item.status === 'pending' && !item.is_excuse
   const selfAssigned = isSelfAssigned(item)
   // The approvals queue now lists every request the caller is anywhere on the
@@ -486,131 +302,64 @@ function ApprovalRow({ item, last, onReview, supervisor, onReassign }) {
   // is not permission to decide. Only `can_review` is.
   const canReview = canReviewLeave(item)
   return (
-    <tr
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        borderBottom: last ? 'none' : '1px solid var(--c-border)',
-        background: hov ? 'rgba(29,84,70,0.015)' : 'transparent', transition: 'background .1s',
-      }}
-    >
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <InitialsTag name={u?.name} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--c-text)' }}>{u?.name ?? '—'}</div>
-            <DeptCell name={u?.department?.name} />
-          </div>
-        </div>
-      </td>
-      <td style={{ padding: '12px 16px' }}><LeaveTypePill item={item} /></td>
-      <td style={{ padding: '12px 16px' }}><LeaveOriginCell item={item} /></td>
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--c-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-          {formatDate(getLeaveStart(item))} — {formatDate(getLeaveEnd(item))}
-        </div>
-      </td>
-      <td style={{ padding: '12px 16px' }}><DaysCell item={item} /></td>
-      <td style={{ padding: '12px 16px' }}>
-        {reason ? <div style={REASON_CELL_STYLE} title={reason}>{reason}</div> : <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>}
-      </td>
-      <td style={{ padding: '12px 16px' }}><LeaveStatusBadge status={item.status} /></td>
-      <td style={{ padding: '12px 16px' }}><ApprovalChain item={item} compact /></td>
-      <td style={{ padding: '12px 16px' }}>
+    <tr>
+      <td><PersonCell name={u?.name} sub={u?.department?.name} /></td>
+      <td><LeaveTypePill item={item} /></td>
+      <td><LeaveOriginCell item={item} /></td>
+      <td><PeriodCell item={item} /></td>
+      <td><DaysCell item={item} /></td>
+      <td><ReasonCell reason={getLeaveReason(item)} /></td>
+      <td><LeaveStatusBadge status={item.status} /></td>
+      <td><ApprovalChain item={item} compact /></td>
+      <td>
         {isPending ? (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+          <div className="sn-cellstack" style={{ alignItems: 'flex-end' }}>
             {canReview ? (
               <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <button
-                    onClick={() => { if (!selfAssigned) onReview(item, 'approve') }}
-                    disabled={selfAssigned}
-                    title={selfAssigned ? SELF_APPROVAL_BLOCKED : 'موافقة'}
-                    style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 5, height: 32, padding: '0 12px',
-                      borderRadius: 4, border: 'none', background: 'var(--c-approved-bg)', color: 'var(--c-approved)',
-                      fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
-                      cursor: selfAssigned ? 'not-allowed' : 'pointer', opacity: selfAssigned ? 0.45 : 1,
-                    }}
+                <div className="sn-rowactions" style={{ gap: 6 }}>
+                  <Button
+                    size="sm" onClick={() => { if (!selfAssigned) onReview(item, 'approve') }}
+                    disabled={selfAssigned} title={selfAssigned ? SELF_APPROVAL_BLOCKED : 'موافقة'}
                   >
                     <Check size={13} /> موافقة
-                  </button>
-                  <button
-                    onClick={() => onReview(item, 'reject')} title="رفض"
-                    style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 5, height: 32, padding: '0 12px',
-                      borderRadius: 4, border: 'none', background: 'var(--c-rejected-bg)', color: 'var(--c-rejected)',
-                      fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap',
-                    }}
-                  >
+                  </Button>
+                  <Button size="sm" variant="ghost" className="sn-btn-reject" onClick={() => onReview(item, 'reject')} title="رفض">
                     <X size={13} /> رفض
-                  </button>
+                  </Button>
                 </div>
-                {selfAssigned && (
-                  <span style={{
-                    display: 'inline-flex', alignItems: 'flex-start', gap: 5,
-                    fontSize: 12, lineHeight: 1.5, color: 'var(--c-text-3)', maxWidth: 210,
-                  }}>
-                    <AlertTriangle size={11} style={{ flexShrink: 0, marginTop: 2, color: 'var(--c-pending)' }} />
-                    {SELF_APPROVAL_BLOCKED}
-                  </span>
-                )}
+                {selfAssigned && <small style={{ maxWidth: 210 }}>{SELF_APPROVAL_BLOCKED}</small>}
               </>
             ) : (
               <WaitingOnApprover item={item} observer={supervisor} />
             )}
-            {supervisor && <ReassignButton onClick={() => onReassign(item)} />}
+            {supervisor && (
+              <Button size="sm" variant="ghost" onClick={() => onReassign(item)} title={LEAVE_COPY.reassignHint}>
+                <UserCog size={13} /> {LEAVE_COPY.reassign}
+              </Button>
+            )}
           </div>
         ) : (
-          <span style={{ color: 'var(--c-text-3)', fontSize: 12 }}>—</span>
+          <span className="sn-muted">—</span>
         )}
       </td>
     </tr>
   )
 }
 
-function MineRow({ item, last }) {
-  const [hov, setHov] = useState(false)
-  const reason = getLeaveReason(item)
+function MineRow({ item }) {
   return (
-    <tr
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        borderBottom: last ? 'none' : '1px solid var(--c-border)',
-        background: hov ? 'rgba(29,84,70,0.015)' : 'transparent', transition: 'background .1s',
-      }}
-    >
-      <td style={{ padding: '12px 16px' }}><LeaveTypePill item={item} /></td>
-      <td style={{ padding: '12px 16px' }}><LeaveOriginCell item={item} /></td>
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--c-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-          {formatDate(getLeaveStart(item))} — {formatDate(getLeaveEnd(item))}
-        </div>
-      </td>
-      <td style={{ padding: '12px 16px' }}><DaysCell item={item} /></td>
-      <td style={{ padding: '12px 16px' }}>
-        {reason ? <div style={REASON_CELL_STYLE} title={reason}>{reason}</div> : <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>}
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ fontSize: 12, color: 'var(--c-text-3)' }}>{formatDate(item.created_at)}</div>
-      </td>
-      <td style={{ padding: '12px 16px' }}><LeaveStatusBadge status={item.status} /></td>
+    <tr>
+      <td><LeaveTypePill item={item} /></td>
+      <td><LeaveOriginCell item={item} /></td>
+      <td><PeriodCell item={item} /></td>
+      <td><DaysCell item={item} /></td>
+      <td><ReasonCell reason={getLeaveReason(item)} /></td>
+      <td style={{ whiteSpace: 'nowrap' }}>{formatDate(item.created_at)}</td>
+      <td><LeaveStatusBadge status={item.status} /></td>
       {/* Own requests get the chain too: where a request has got to, and who is
           holding it, is the first thing the employee asks. Excuses HR filed
           have no chain and fall back to a dash. */}
-      <td style={{ padding: '12px 16px' }}><ApprovalChain item={item} compact /></td>
-    </tr>
-  )
-}
-
-function SkeletonRow({ count }) {
-  const pulse = { animation: 'pulse 1.5s ease-in-out infinite', background: 'var(--c-surface-2)' }
-  return (
-    <tr>
-      {Array.from({ length: count }, (_, i) => (
-        <td key={i} style={{ padding: '12px 16px' }}>
-          <div style={{ ...pulse, height: 16, width: i === 0 ? 150 : 90, borderRadius: 3, animationDelay: `${i * 0.08}s` }} />
-        </td>
-      ))}
+      <td><ApprovalChain item={item} compact /></td>
     </tr>
   )
 }
@@ -630,7 +379,7 @@ const APPROVAL_COLS = [
   { label: 'السبب' },
   { label: 'الحالة', field: 'status' },
   { label: LEAVE_COPY.approvalChain },
-  { label: 'إجراءات' },
+  { label: '' },
 ]
 const MINE_COLS = [
   { label: 'نوع الإجازة', field: 'leave_type' },
@@ -654,19 +403,6 @@ const STATUS_OPTIONS = [
   { id: 'cancelled', name: 'ملغاة' },
 ]
 
-const filterSelectStyle = {
-  height: 38, padding: '0 10px', borderRadius: 4, minWidth: 140,
-  background: 'var(--c-card)', border: '1px solid var(--c-border)',
-  fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
-  cursor: 'pointer', direction: 'rtl', outline: 'none',
-}
-
-const filterDateStyle = {
-  height: 38, borderRadius: 4, border: '1px solid var(--c-border)',
-  background: 'var(--c-card)', padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)',
-  color: 'var(--c-text-2)', outline: 'none', cursor: 'pointer',
-}
-
 // ── Main page ────────────────────────────────────────────────────────────────
 
 export default function LeavePage() {
@@ -681,6 +417,10 @@ export default function LeavePage() {
   const hasFullAccess = user?.role === 'admin' || !!user?.can_view_attendance
 
   const [tab, setTab] = useState(canApprove ? 'approvals' : 'mine')
+  const tabs = [
+    ...(canApprove ? [{ value: 'approvals', label: 'بانتظار موافقتي', icon: Inbox }] : []),
+    { value: 'mine', label: 'طلباتي', icon: CalendarDays },
+  ]
 
   // Leave balance (authenticated user)
   const [balance, setBalance] = useState(null)
@@ -707,6 +447,7 @@ export default function LeavePage() {
   const [departments, setDepartments] = useState([])
   const [mineSort, setMineSort] = useState(null)
   const [approvalsSort, setApprovalsSort] = useState(null)
+  const [showExtra, setShowExtra] = useState(false)
 
   // Managers/chiefs have no department picker (their queue is already scoped)
   // but may still filter by section — feed them their own department's sections.
@@ -837,6 +578,9 @@ export default function LeavePage() {
   }
 
   const cols = isApprovals ? APPROVAL_COLS : MINE_COLS
+  // Past the main row, the rarer filters sit behind «فلاتر إضافية»; the chip
+  // counts the ones on so a narrowed list never looks complete.
+  const extraActive = [excuseFilter !== '', dateFrom, dateTo, reviewed].filter(Boolean).length
   const hasFilters = Boolean(
     statuses.length || leaveType || excuseFilter !== '' || dateFrom || dateTo || reviewed ||
     (isApprovals && (search || departmentId || sectionId))
@@ -854,191 +598,122 @@ export default function LeavePage() {
       : 'لم تقم بإرسال أي طلبات إجازة بعد'
 
   return (
-    <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 1240, margin: '0 auto' }}>
-
-      {/* Header */}
-      <div style={{
-        marginBottom: 22, display: 'flex', alignItems: 'flex-start',
-        justifyContent: 'space-between', gap: 16, flexWrap: 'wrap',
-      }}>
-        <div>
-          <h1 style={{ margin: '0 0 5px', fontSize: 26, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.5 }}>
-            إدارة الإجازات
-          </h1>
-          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
-            {canApprove
-              ? 'مراجعة طلبات الإجازة المُسندة إليك ومتابعة رصيد إجازاتك الخاص.'
-              : 'متابعة طلبات إجازتك ورصيدك السنوي المتبقّي.'}
-          </p>
-        </div>
-        {canSubmit && (
-          <button
-            onClick={() => setSubmitting(true)}
-            style={{
-              height: 42, padding: '0 18px', borderRadius: 4, border: 'none', flexShrink: 0,
-              background: 'var(--c-primary)', color: 'var(--c-on-primary)',
-              fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
-              display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer',
-            }}
-          >
-            <CalendarPlus size={15} />
-            طلب إجازة جديد
-          </button>
+    <Page>
+      <PageHeader
+        title="إدارة الإجازات"
+        subtitle={canApprove
+          ? 'الطلبات التي تنتظر قرارك، ومتابعة طلباتك ورصيد إجازاتك الشخصي.'
+          : 'متابعة طلبات إجازتك ورصيدك السنوي المتبقّي.'}
+        actions={(
+          <>
+            {/* The leave-list workbook gained a `يُخصم من الرصيد` column right
+                after `نوع الإجازة`, shifting every later column by one. Nothing
+                here reads the file back, so there is no fixed index to update. */}
+            <ExportButton
+              url={isApprovals ? '/attendance/leave-requests/approvals' : '/attendance/leave-requests'}
+              params={buildFilters()}
+              filename={isApprovals ? 'leave-approvals.xlsx' : 'leave-requests.xlsx'}
+            />
+            {canSubmit && (
+              <Button onClick={() => setSubmitting(true)}>
+                <Plus size={15} /> طلب إجازة
+              </Button>
+            )}
+          </>
         )}
-      </div>
+      />
 
-      {/* Balance widget */}
       <BalanceWidget balance={balance} loading={balanceLoading} />
 
-      {/* Main card */}
-      <div style={{
-        background: 'var(--c-card)', border: '1px solid var(--c-border)',
-        borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
-      }}>
+      <Toolbar>
+        {/* Employee-side filters — approvals queue only */}
+        {isApprovals && <SearchInput value={search} onChange={setSearch} placeholder="ابحث باسم الموظف" />}
+        {isApprovals && hasFullAccess && (
+          <DepartmentSelect departments={departments} value={departmentId} onChange={changeDepartment} />
+        )}
+        {/* Managers/chiefs see it too — fed from their own department */}
+        {isApprovals && (
+          <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={hasFullAccess && !departmentId} />
+        )}
 
-        {/* Tabs */}
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 4,
-          padding: '8px 12px', borderBottom: '1px solid var(--c-border)',
-        }}>
-          {[
-            ...(canApprove ? [{ key: 'approvals', label: 'بانتظار موافقتي', icon: Inbox }] : []),
-            { key: 'mine', label: 'طلباتي', icon: CalendarDays },
-          ].map(t => {
-            const Icon = t.icon
-            const active = tab === t.key
-            return (
-              <button
-                key={t.key} onClick={() => setTab(t.key)}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 7,
-                  height: 36, padding: '0 14px', borderRadius: 4, border: 'none',
-                  background: active ? 'var(--c-primary)' : 'transparent',
-                  color: active ? 'var(--c-on-primary)' : 'var(--c-text-2)',
-                  fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
-                  cursor: 'pointer', transition: 'background .12s',
-                }}
-              >
-                <Icon size={14} />
-                {t.label}
-              </button>
-            )
-          })}
-        </div>
+        {/* Status multi-filter (statuses=pending,approved,…) */}
+        <MultiSelect label="الحالة" options={STATUS_OPTIONS} values={statuses} onChange={setStatuses} />
 
-        {/* Count bar + filters */}
-        <div style={{
-          padding: '14px 20px', borderBottom: '1px solid var(--c-border)',
-          display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-        }}>
-          <span style={{
-            fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)',
-            background: 'var(--c-surface-2)', borderRadius: 2, padding: '2px 9px',
-          }}>
-            {total} طلباً
-          </span>
-          {isApprovals && (
-            <span
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--c-text-3)' }}
-              title={LEAVE_COPY.chainOrderHint}
-            >
-              <MessageSquare size={12} />
-              {isSupervisor ? LEAVE_COPY.adminQueueHint : LEAVE_COPY.queueHint}
-            </span>
-          )}
+        {/* Leave type — fed from the HR vocabulary and sending the type's
+            `code`. The filter accepts a code, an Arabic/English name or the
+            legacy free text, so it keeps matching rows filed both before and
+            after types existed.
 
-          <div style={{ flex: 1 }} />
+            Which types are offered follows the source filter: the approvals
+            queue only ever holds employee-filed requests, while "طلباتي" with
+            no source filter can hold both, so it gets the union — otherwise
+            excuse-only types would be missing from a list containing them. */}
+        <LeaveTypeFilter
+          forForm={isApprovals || excuseFilter === '0'
+            ? 'requests'
+            : excuseFilter === '1' ? 'excuses' : 'all'}
+          value={leaveType} onChange={setLeaveType}
+        />
 
-          {/* Employee-side filters — approvals queue only */}
-          {isApprovals && <SearchInput value={search} onChange={setSearch} />}
-          {isApprovals && hasFullAccess && (
-            <DepartmentSelect departments={departments} value={departmentId} onChange={changeDepartment} />
-          )}
-          {/* Managers/chiefs see it too — fed from their own department */}
-          {isApprovals && (
-            <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={hasFullAccess && !departmentId} />
-          )}
+        <button
+          type="button" className="sn-chip" aria-pressed={showExtra} aria-expanded={showExtra}
+          onClick={() => setShowExtra(v => !v)}
+        >
+          <SlidersHorizontal size={14} />
+          فلاتر إضافية
+          {extraActive > 0 && <span className="sn-tab-count">{extraActive.toLocaleString('ar-EG')}</span>}
+        </button>
 
-          {/* Status multi-filter (statuses=pending,approved,…) */}
-          <MultiSelect
-            icon={ClipboardCheck} label="الحالة" options={STATUS_OPTIONS}
-            values={statuses} onChange={setStatuses}
-          />
+        {hasFilters && (
+          <Button variant="ghost" onClick={clearFilters}><X size={14} /> مسح الفلاتر</Button>
+        )}
+      </Toolbar>
 
-          {/* Leave type — fed from the HR vocabulary and sending the type's
-              `code`. The filter accepts a code, an Arabic/English name or the
-              legacy free text, so it keeps matching rows filed both before and
-              after types existed.
-
-              Which types are offered follows the source filter: the approvals
-              queue only ever holds employee-filed requests, while "طلباتي" with
-              no source filter can hold both, so it gets the union — otherwise
-              excuse-only types would be missing from a list containing them. */}
-          <LeaveTypeFilter
-            forForm={isApprovals || excuseFilter === '0'
-              ? 'requests'
-              : excuseFilter === '1' ? 'excuses' : 'all'}
-            value={leaveType} onChange={setLeaveType}
-          />
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <select value={excuseFilter} onChange={event => setExcuseFilter(event.target.value)}
-              style={{ ...filterSelectStyle, color: excuseFilter !== '' ? 'var(--c-text)' : 'var(--c-text-2)' }}>
-              <option value=''>المصدر: الكل</option>
-              <option value='0'>طلبات الموظفين</option>
-              <option value='1'>أعذار إدارية</option>
-            </select>
-          </div>
-
+      {showExtra && (
+        <div className="sn-toolbar sn-extrafilters">
+          <FilterSelect label="المصدر" value={excuseFilter} onChange={setExcuseFilter}>
+            <option value="">كل المصادر</option>
+            <option value="0">طلبات الموظفين</option>
+            <option value="1">أعذار إدارية</option>
+          </FilterSelect>
           {/* Period window — matches any request whose leave overlaps it */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }} title="أي طلب تتقاطع فترته مع هذا النطاق">
-            <Calendar size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-            <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} style={filterDateStyle} />
-            <span style={{ fontSize: 12, color: 'var(--c-text-3)' }}>—</span>
-            <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} style={filterDateStyle} />
+          <div className="sn-range" title="أي طلب تتقاطع فترته مع هذا النطاق">
+            <input type="date" className="sn-date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} aria-label="من تاريخ" />
+            <span>—</span>
+            <input type="date" className="sn-date" value={dateTo} onChange={e => setDateTo(e.target.value)} aria-label="إلى تاريخ" />
           </div>
-
-          {/* Reviewed only */}
           <ToggleChip
             label="تمت مراجعتها" icon={Check}
             active={reviewed} onChange={setReviewed}
             title="عرض الطلبات التي تمت مراجعتها فقط"
           />
-
-          {hasFilters && (
-            <button
-              onClick={clearFilters}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6,
-                height: 38, padding: '0 12px', borderRadius: 4,
-                background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-                fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700,
-                color: 'var(--c-text-2)', cursor: 'pointer',
-              }}
-            >
-              <X size={13} />
-              مسح الفلاتر
-            </button>
-          )}
-
-          {/* The leave-list workbook gained a `يُخصم من الرصيد` column right
-              after `نوع الإجازة`, shifting every later column by one. Nothing
-              here reads the file back, so there is no fixed index to update. */}
-          <ExportButton
-            url={isApprovals ? '/attendance/leave-requests/approvals' : '/attendance/leave-requests'}
-            params={buildFilters()}
-            filename={isApprovals ? 'leave-approvals.xlsx' : 'leave-requests.xlsx'}
-          />
         </div>
+      )}
 
-        {/* Table */}
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <TableCard
+        title="طلبات الإجازة"
+        subtitle={loading ? ' ' : (
+          <span title={isApprovals ? LEAVE_COPY.chainOrderHint : undefined}>
+            {total.toLocaleString('ar-EG')} طلباً
+            {isApprovals && ` · ${isSupervisor ? LEAVE_COPY.adminQueueHint : LEAVE_COPY.queueHint}`}
+          </span>
+        )}
+        action={tabs.length > 1 && (
+          <Tabs label="قائمة الطلبات" value={tab} onChange={setTab} items={tabs} />
+        )}
+        footer={rows.length > 0 && (
+          <TableFoot shown={rows.length} total={total} page={page} lastPage={lastPage} onPage={setPage} />
+        )}
+      >
+        {!loading && rows.length === 0 ? (
+          <EmptyState icon={Inbox} title={emptyMessage} />
+        ) : (
+          <table className="sn-table">
             <thead>
-              <tr style={{ background: 'var(--c-surface)' }}>
-                {cols.map(col => (
+              <tr>
+                {cols.map((col, i) => (
                   <SortableTh
-                    key={col.label} label={col.label} field={col.field}
+                    key={col.label || i} label={col.label} field={col.field}
                     sort={isApprovals ? approvalsSort : mineSort}
                     onSort={isApprovals ? setApprovalsSort : setMineSort}
                   />
@@ -1047,45 +722,20 @@ export default function LeavePage() {
             </thead>
             <tbody>
               {loading
-                ? [0, 1, 2, 3, 4].map(i => <SkeletonRow key={i} count={cols.length} />)
+                ? <SkeletonRows cols={cols.length} />
                 : tab === 'approvals'
                   ? rows.map((item, idx) => (
                       <ApprovalRow
-                        key={item.id ?? idx} item={item} last={idx === rows.length - 1}
+                        key={item.id ?? idx} item={item}
                         onReview={(it, action) => setReview({ item: it, action })}
                         supervisor={isSupervisor} onReassign={setReassign}
                       />
                     ))
-                  : rows.map((item, idx) => (
-                      <MineRow key={item.id ?? idx} item={item} last={idx === rows.length - 1} />
-                    ))
-              }
+                  : rows.map((item, idx) => <MineRow key={item.id ?? idx} item={item} />)}
             </tbody>
           </table>
-        </div>
-
-        {/* Empty state */}
-        {!loading && rows.length === 0 && (
-          <div className="site-grid-light" style={{ padding: '56px 20px', textAlign: 'center' }}>
-            <Inbox size={32} style={{ color: 'var(--c-text-3)', marginBottom: 12 }} />
-            <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 14, fontWeight: 600 }}>{emptyMessage}</p>
-          </div>
         )}
-
-        {/* Pagination */}
-        {lastPage > 1 && (
-          <div style={{
-            padding: '12px 20px', borderTop: '1px solid var(--c-border)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-          }}>
-            <PagBtn disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</PagBtn>
-            {Array.from({ length: lastPage }, (_, i) => i + 1).map(p => (
-              <PagBtn key={p} active={p === page} onClick={() => setPage(p)}>{p}</PagBtn>
-            ))}
-            <PagBtn disabled={page >= lastPage} onClick={() => setPage(page + 1)}>›</PagBtn>
-          </div>
-        )}
-      </div>
+      </TableCard>
 
       {review && (
         <ReviewModal
@@ -1105,6 +755,6 @@ export default function LeavePage() {
       {submitting && (
         <SubmitLeaveModal onClose={() => setSubmitting(false)} onSubmitted={onSubmitted} />
       )}
-    </div>
+    </Page>
   )
 }

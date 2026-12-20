@@ -7,10 +7,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Tags, Plus, Pencil, Trash2, X, AlertTriangle, AlertCircle, Inbox,
+  Tags, Plus, Pencil, Trash2, X, AlertTriangle, Inbox,
   Check, ShieldCheck, UserCheck, Loader2,
 } from 'lucide-react'
 import Button from '../components/ui/Button'
+import ConfirmDialog from '../components/ui/ConfirmDialog'
+import { Drawer, ErrorBar } from '../components/ui/SideDrawer'
+import {
+  Page, PageHeader, Toolbar, FilterSelect, Tabs, TableCard, EmptyState, SkeletonRows,
+} from '../components/ui/page'
 import DeductsBalanceBadge from '../components/ui/DeductsBalanceBadge'
 import { useToast } from '../components/ui/Toast'
 import { LEAVE_COPY, leaveApiMessage } from '../utils/leave'
@@ -29,57 +34,11 @@ const EMPTY_FORM = {
   requires_reason: false, is_active: true,
 }
 
-const filterSelectStyle = {
-  height: 38, padding: '0 10px', borderRadius: 4, minWidth: 150,
-  background: 'var(--c-card)', border: '1px solid var(--c-border)',
-  fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
-  cursor: 'pointer', direction: 'rtl', outline: 'none',
-}
-
-const inputStyle = {
-  width: '100%', boxSizing: 'border-box', height: 42,
-  background: 'var(--c-surface)', border: '1.5px solid var(--c-border)',
-  borderRadius: 4, padding: '0 12px', outline: 'none',
-  fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--c-text)',
-}
-
 // ── Atoms ────────────────────────────────────────────────────────────────────
-
-function RowBtn({ children, danger, disabled, onClick, title }) {
-  const [hov, setHov] = useState(false)
-  return (
-    <button
-      onClick={onClick} title={title} disabled={disabled}
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        width: 32, height: 32, borderRadius: 4,
-        border: `1px solid ${danger && hov && !disabled ? 'var(--c-rejected-border)' : 'var(--c-border)'}`,
-        background: danger && hov && !disabled ? 'var(--c-rejected-bg)' : 'var(--c-card)',
-        color: disabled ? 'var(--c-text-3)' : danger && hov ? 'var(--c-rejected)' : 'var(--c-text-2)',
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.45 : 1,
-        transition: 'all .14s',
-      }}
-    >
-      {children}
-    </button>
-  )
-}
 
 function StatePill({ active }) {
   return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 5,
-      padding: '3px 10px', borderRadius: 2, whiteSpace: 'nowrap',
-      fontSize: 12, fontWeight: 800,
-      color: active ? 'var(--c-approved)' : 'var(--c-text-3)',
-      background: active ? 'var(--c-approved-bg)' : 'var(--c-surface-2)',
-      border: `1px solid ${active ? 'color-mix(in srgb, var(--c-approved) 13%, transparent)' : 'var(--c-border)'}`,
-    }}>
-      <span style={{
-        width: 6, height: 6, borderRadius: '50%', flexShrink: 0,
-        background: active ? 'var(--c-approved)' : 'var(--c-text-3)',
-      }} />
+    <span className={`sn-pill ${active ? 'sn-tone-sage' : 'sn-tone-muted'}`}>
       {active ? LEAVE_COPY.active : LEAVE_COPY.retired}
     </span>
   )
@@ -88,13 +47,8 @@ function StatePill({ active }) {
 function FormPill({ icon: Icon, label, on }) {
   if (!on) return null
   return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 5,
-      padding: '3px 9px', borderRadius: 2, whiteSpace: 'nowrap',
-      fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)',
-      background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-    }}>
-      <Icon size={11} style={{ color: 'var(--c-text-3)' }} />
+    <span className="sn-pill sn-pill-icon sn-tone-muted">
+      <Icon size={11} aria-hidden="true" />
       {label}
     </span>
   )
@@ -102,92 +56,72 @@ function FormPill({ icon: Icon, label, on }) {
 
 function Toggle({ checked, onChange, label, hint, disabled }) {
   return (
-    <label style={{
-      display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px',
-      borderRadius: 4, background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-      cursor: disabled ? 'not-allowed' : 'pointer', marginBottom: 10, opacity: disabled ? 0.6 : 1,
-    }}>
-      <input
-        type="checkbox" checked={checked} disabled={disabled}
-        onChange={e => onChange(e.target.checked)}
-        style={{ accentColor: 'var(--c-primary)', width: 16, height: 16, marginTop: 1, flexShrink: 0, cursor: 'inherit' }}
-      />
-      <span style={{ minWidth: 0 }}>
-        <span style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: 'var(--c-text)' }}>{label}</span>
-        {hint && <span style={{ display: 'block', fontSize: 12, color: 'var(--c-text-3)', marginTop: 3, lineHeight: 1.6 }}>{hint}</span>}
-      </span>
-    </label>
+    <div className="sn-togglecard" style={disabled ? { opacity: 0.6 } : undefined}>
+      <div style={{ minWidth: 0 }}>
+        <b>{label}</b>
+        {hint && <small>{hint}</small>}
+      </div>
+      <button
+        type="button" role="switch" aria-checked={checked} aria-label={label}
+        className="sn-switch" disabled={disabled} onClick={() => onChange(!checked)}
+      >
+        <span />
+      </button>
+    </div>
   )
 }
 
 function FieldWrap({ label, required, error, hint, children }) {
   return (
-    <div style={{ marginBottom: 14 }}>
-      <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--c-text)', marginBottom: 7 }}>
+    <div className="sn-field">
+      <label>
         {label}
-        {required && <span style={{ color: 'var(--c-rejected)', marginInlineStart: 3 }}>*</span>}
+        {required && <span className="sn-req">*</span>}
       </label>
       {children}
-      {error && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-rejected)', marginTop: 5 }}>{error}</div>}
-      {!error && hint && <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 5, lineHeight: 1.6 }}>{hint}</div>}
+      {error && <div className="sn-field-error">{error}</div>}
+      {!error && hint && <div className="sn-field-hint">{hint}</div>}
     </div>
   )
 }
 
 // ── Row ──────────────────────────────────────────────────────────────────────
 
-function TypeRow({ type, last, onEdit, onDelete }) {
-  const [hov, setHov] = useState(false)
+function TypeRow({ type, onEdit, onDelete }) {
   return (
-    <tr
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        borderBottom: last ? 'none' : '1px solid var(--c-border)',
-        background: hov ? 'rgba(29,84,70,0.015)' : 'transparent', transition: 'background .1s',
-        opacity: type.is_active ? 1 : 0.72,
-      }}
-    >
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--c-text)' }}>{type.name_ar}</div>
-        {type.name_en && (
-          <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2, direction: 'ltr', textAlign: 'right' }}>
-            {type.name_en}
+    <tr className={type.is_active ? undefined : 'is-off'}>
+      <td>
+        <div className="sn-person">
+          <span className={`sn-tile ${type.deducts_balance ? 'sn-tone-sky' : 'sn-tone-sage'}`} aria-hidden="true">
+            <Tags size={16} />
+          </span>
+          <div className="sn-titlecell">
+            <b>{type.name_ar}</b>
+            {type.name_en && <small style={{ direction: 'ltr', textAlign: 'right' }}>{type.name_en}</small>}
           </div>
-        )}
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <span style={{
-          fontFamily: 'var(--font-mono)', direction: 'ltr', display: 'inline-block',
-          fontSize: 12, color: 'var(--c-text-2)', background: 'var(--c-surface)',
-          border: '1px solid var(--c-border)', borderRadius: 3, padding: '2px 8px',
-        }}>
-          {type.code}
-        </span>
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <DeductsBalanceBadge deducts={type.deducts_balance} compact />
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-          <FormPill icon={UserCheck} label={LEAVE_COPY.forRequests} on={type.for_requests} />
-          <FormPill icon={ShieldCheck} label={LEAVE_COPY.forExcuses} on={type.for_excuses} />
-          {!type.for_requests && !type.for_excuses && (
-            <span style={{ fontSize: 12, color: 'var(--c-text-3)' }}>لا يظهر في أي نموذج</span>
-          )}
         </div>
       </td>
-      <td style={{ padding: '12px 16px' }}>
-        {type.requires_reason
-          ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)' }}>
-              <Check size={12} style={{ color: 'var(--c-approved)' }} />نعم
-            </span>
-          : <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>}
+      <td><span className="sn-code">{type.code}</span></td>
+      <td><DeductsBalanceBadge deducts={type.deducts_balance} compact /></td>
+      <td>
+        <div className="sn-pillrow">
+          <FormPill icon={UserCheck} label={LEAVE_COPY.forRequests} on={type.for_requests} />
+          <FormPill icon={ShieldCheck} label={LEAVE_COPY.forExcuses} on={type.for_excuses} />
+          {!type.for_requests && !type.for_excuses && <small className="sn-muted">لا يظهر في أي نموذج</small>}
+        </div>
       </td>
-      <td style={{ padding: '12px 16px' }}><StatePill active={type.is_active} /></td>
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ display: 'inline-flex', gap: 6 }}>
-          <RowBtn title="تعديل النوع" onClick={onEdit}><Pencil size={14} /></RowBtn>
-          <RowBtn danger title="حذف أو تقاعد النوع" onClick={onDelete}><Trash2 size={14} /></RowBtn>
+      <td>
+        <span className={`sn-pill ${type.requires_reason ? 'sn-tone-sand' : 'sn-tone-muted'}`}>
+          {type.requires_reason ? 'إلزامي' : 'اختياري'}
+        </span>
+      </td>
+      <td><StatePill active={type.is_active} /></td>
+      <td>
+        <div className="sn-rowactions">
+          <Button size="sm" variant="ghost" onClick={onEdit} title="تعديل النوع"><Pencil size={13} /> تعديل</Button>
+          <button type="button" className="sn-iconbtn is-danger" onClick={onDelete} title="حذف أو تقاعد النوع" aria-label="حذف أو تقاعد النوع">
+            <Trash2 size={15} />
+          </button>
         </div>
       </td>
     </tr>
@@ -219,15 +153,7 @@ function TypeDrawer({ mode, type, onClose, onSaved }) {
     setErrors(e => ({ ...e, [key]: undefined }))
   }
 
-  useEffect(() => {
-    const onKey = e => {
-      if (e.key !== 'Escape' || saving) return
-      if (confirmDeducts) setConfirmDeducts(false)
-      else onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [confirmDeducts, onClose, saving])
+  // Escape is handled by the Drawer (and by ConfirmDialog while it is open).
 
   const deductsChanged = isEdit && Boolean(type.deducts_balance) !== form.deducts_balance
 
@@ -277,44 +203,24 @@ function TypeDrawer({ mode, type, onClose, onSaved }) {
 
   return (
     <>
-      <div onClick={() => !saving && onClose()} style={{
-        position: 'fixed', inset: 0, zIndex: 39, background: 'rgba(14,22,19,0.42)',
-        backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
-      }} />
-      <div style={{
-        position: 'fixed', top: 0, bottom: 0, insetInlineStart: 0,
-        width: 'min(520px, 100vw)', background: 'var(--c-card)', zIndex: 40,
-        boxShadow: '-14px 0 40px rgba(14,22,19,0.22)',
-        display: 'flex', flexDirection: 'column', borderInlineEnd: '1px solid var(--c-border)',
-      }}>
-        <div style={{ padding: '22px 24px 18px', borderBottom: '1px solid var(--c-border)', flexShrink: 0, position: 'relative' }}>
-          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.4, color: 'var(--c-accent)', marginBottom: 6 }}>
-            {isEdit ? 'تعديل نوع' : 'نوع جديد'}
-          </div>
-          <h2 style={{ margin: '0 0 4px', fontSize: 21, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.4 }}>
-            {isEdit ? 'تعديل نوع الإجازة' : 'إضافة نوع إجازة'}
-          </h2>
-          <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
-            حدّد اسم النوع وما إذا كان يُخصم من الرصيد السنوي، والنماذج التي يظهر فيها.
-          </p>
-          {/* Closes only when idle, like the backdrop, Escape and the footer's
-              cancel: dismissing the drawer mid-save would leave the POST/PATCH
-              in flight with nowhere to report success or a validation failure. */}
-          <button
-            type="button" onClick={onClose} disabled={saving}
-            title={saving ? 'جارٍ الحفظ…' : 'إغلاق'}
-            style={{
-              position: 'absolute', insetInlineStart: 18, top: 18, width: 34, height: 34, borderRadius: 4,
-              background: 'var(--c-surface)', border: '1px solid var(--c-border)', color: 'var(--c-text-2)',
-              cursor: saving ? 'default' : 'pointer', opacity: saving ? 0.5 : 1,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        <div style={{ flex: 1, overflowY: 'auto', padding: 24 }}>
+      <Drawer
+        busy={saving}
+        eyebrow={isEdit ? 'تعديل نوع' : 'نوع جديد'}
+        title={isEdit ? 'تعديل نوع الإجازة' : 'إضافة نوع إجازة'}
+        subtitle="حدّد اسم النوع وما إذا كان يُخصم من الرصيد السنوي، والنماذج التي يظهر فيها."
+        onClose={() => { if (confirmDeducts) setConfirmDeducts(false); else onClose() }}
+        footer={(
+          <>
+            <ErrorBar error={formError} />
+            <div className="sn-drawer-actions">
+              <Button variant="primary" onClick={save} disabled={saving}>
+                {saving ? <Loader2 size={15} className="animate-spin" /> : isEdit ? 'حفظ التعديلات' : 'إنشاء النوع'}
+              </Button>
+              <Button variant="ghost" onClick={onClose} disabled={saving}>إلغاء</Button>
+            </div>
+          </>
+        )}
+      >
           <FieldWrap
             label="الاسم بالعربية" required error={errors.name_ar}
             hint="الاسم الذي يظهر في كل القوائم والتقارير."
@@ -323,7 +229,7 @@ function TypeDrawer({ mode, type, onClose, onSaved }) {
               value={form.name_ar} maxLength={100}
               onChange={e => set('name_ar', e.target.value)}
               placeholder="مثال: إجازة مرضية"
-              style={{ ...inputStyle, borderColor: errors.name_ar ? 'var(--c-rejected)' : 'var(--c-border)' }}
+              className={`sn-input ${errors.name_ar ? 'is-error' : ''}`}
             />
           </FieldWrap>
 
@@ -342,11 +248,10 @@ function TypeDrawer({ mode, type, onClose, onSaved }) {
               onChange={e => set('code', e.target.value)}
               placeholder="sick"
               title={isEdit ? LEAVE_COPY.codeLockedHint : undefined}
+              className={`sn-input ${errors.code ? 'is-error' : ''}`}
               style={{
-                ...inputStyle, direction: 'ltr', textAlign: 'left',
-                fontFamily: 'var(--font-mono)',
-                borderColor: errors.code ? 'var(--c-rejected)' : 'var(--c-border)',
-                ...(isEdit ? { color: 'var(--c-text-3)', cursor: 'not-allowed' } : {}),
+                direction: 'ltr', textAlign: 'left', fontFamily: 'var(--font-mono)',
+                ...(isEdit ? { color: 'var(--c-text-3)', cursor: 'not-allowed', background: 'var(--c-surface)' } : {}),
               }}
             />
           </FieldWrap>
@@ -356,18 +261,12 @@ function TypeDrawer({ mode, type, onClose, onSaved }) {
               value={form.name_en} maxLength={100}
               onChange={e => set('name_en', e.target.value)}
               placeholder="Sick leave"
-              style={{
-                ...inputStyle, direction: 'ltr', textAlign: 'left',
-                borderColor: errors.name_en ? 'var(--c-rejected)' : 'var(--c-border)',
-              }}
+              className={`sn-input ${errors.name_en ? 'is-error' : ''}`}
+              style={{ direction: 'ltr', textAlign: 'left' }}
             />
           </FieldWrap>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, marginTop: 22 }}>
-            <Tags size={15} style={{ color: 'var(--c-primary)', flexShrink: 0 }} />
-            <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--c-text)' }}>السياسة</span>
-            <span style={{ flex: 1, height: 1, background: 'var(--c-border)' }} />
-          </div>
+          <div className="sn-formsection"><Tags size={15} aria-hidden="true" /> السياسة</div>
 
           <Toggle
             checked={form.deducts_balance} onChange={v => set('deducts_balance', v)}
@@ -375,18 +274,11 @@ function TypeDrawer({ mode, type, onClose, onSaved }) {
             hint="عند التفعيل، كل يوم معتمد تحت هذا النوع يُخصم من رصيد الإجازات السنوي للموظف. عند الإيقاف يُبرَّر الغياب دون أي خصم."
           />
           {errors.deducts_balance && (
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-rejected)', margin: '-4px 0 10px' }}>
-              {errors.deducts_balance}
-            </div>
+            <div className="sn-field-error" style={{ margin: '-4px 0 10px' }}>{errors.deducts_balance}</div>
           )}
           {deductsChanged && (
-            <div style={{
-              display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px',
-              borderRadius: 8, marginBottom: 14, background: 'var(--c-accent-tint)',
-              fontSize: 12, lineHeight: 1.7, color: 'var(--c-accent-text)',
-            }}>
-              <AlertTriangle size={15} style={{ color: 'var(--c-accent)', flexShrink: 0, marginTop: 1 }} />
-              <span>{LEAVE_COPY.deductsChangeWarning}</span>
+            <div className="sn-note is-warn" style={{ marginBottom: 14 }}>
+              <AlertTriangle size={14} /><span>{LEAVE_COPY.deductsChangeWarning}</span>
             </div>
           )}
 
@@ -396,11 +288,7 @@ function TypeDrawer({ mode, type, onClose, onSaved }) {
             hint="يصبح حقل السبب إلزامياً عند اختيار هذا النوع."
           />
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, marginTop: 22 }}>
-            <UserCheck size={15} style={{ color: 'var(--c-primary)', flexShrink: 0 }} />
-            <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--c-text)' }}>الظهور</span>
-            <span style={{ flex: 1, height: 1, background: 'var(--c-border)' }} />
-          </div>
+          <div className="sn-formsection"><UserCheck size={15} aria-hidden="true" /> الظهور</div>
 
           <Toggle
             checked={form.for_requests} onChange={v => set('for_requests', v)}
@@ -417,62 +305,16 @@ function TypeDrawer({ mode, type, onClose, onSaved }) {
             label="نوع مُفعّل"
             hint="الأنواع المتقاعدة تختفي من كل القوائم، وتبقى الطلبات السابقة مرتبطة بها."
           />
-        </div>
-
-        <div style={{ flexShrink: 0, borderTop: '1px solid var(--c-border)', background: 'var(--c-card)' }}>
-          {formError && (
-            <div style={{
-              display: 'flex', gap: 9, alignItems: 'flex-start', padding: '10px 24px',
-              background: 'var(--c-rejected-bg)', borderBottom: '1px solid var(--c-rejected-border)',
-              fontSize: 12.5, color: 'var(--c-rejected)', lineHeight: 1.6,
-            }}>
-              <AlertCircle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
-              {formError}
-            </div>
-          )}
-          <div style={{ padding: '16px 24px', display: 'flex', gap: 10 }}>
-            <Button variant="primary" style={{ flex: 1, height: 46 }} onClick={save} disabled={saving}>
-              {saving ? <Loader2 size={15} className="animate-spin" /> : isEdit ? 'حفظ التعديلات' : 'إنشاء النوع'}
-            </Button>
-            <Button variant="ghost" style={{ flex: 1, height: 46 }} onClick={onClose} disabled={saving}>
-              إلغاء
-            </Button>
-          </div>
-        </div>
-      </div>
+      </Drawer>
 
       {confirmDeducts && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(14,22,19,0.5)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
-        }}>
-          <div style={{ width: 'min(440px, calc(100vw - 32px))', background: 'var(--c-card)', borderRadius: 8, boxShadow: 'var(--sh-card-lg)', overflow: 'hidden' }}>
-            <div style={{ padding: '26px 24px 18px', textAlign: 'center' }}>
-              <div style={{
-                width: 56, height: 56, borderRadius: 8, margin: '0 auto 14px',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'var(--c-accent-tint)', color: 'var(--c-accent)',
-              }}>
-                <AlertTriangle size={25} />
-              </div>
-              <h3 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 800, color: 'var(--c-text)' }}>
-                تغيير سياسة الخصم؟
-              </h3>
-              <p style={{ margin: '0 auto 14px', maxWidth: 350, fontSize: 13, color: 'var(--c-text-2)', lineHeight: 1.8 }}>
-                سيصبح «{form.name_ar || type.name_ar}» {form.deducts_balance ? LEAVE_COPY.deducts : LEAVE_COPY.notDeducts}.
-                <br />{LEAVE_COPY.deductsChangeWarning}
-              </p>
-            </div>
-            <div style={{ display: 'flex', gap: 10, padding: '14px 20px', borderTop: '1px solid var(--c-border)', background: 'var(--c-surface)' }}>
-              <Button variant="primary" style={{ flex: 1, height: 44 }} onClick={save} disabled={saving}>
-                {saving ? <Loader2 size={15} className="animate-spin" /> : 'تأكيد التغيير'}
-              </Button>
-              <Button variant="ghost" style={{ flex: 1, height: 44 }} onClick={() => setConfirmDeducts(false)} disabled={saving}>
-                إلغاء
-              </Button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          tone="primary" title="تغيير سياسة الخصم؟" confirmLabel="تأكيد التغيير"
+          onConfirm={save} onClose={() => setConfirmDeducts(false)}
+        >
+          سيصبح «{form.name_ar || type.name_ar}» {form.deducts_balance ? LEAVE_COPY.deducts : LEAVE_COPY.notDeducts}.
+          <br />{LEAVE_COPY.deductsChangeWarning}
+        </ConfirmDialog>
       )}
     </>
   )
@@ -481,77 +323,30 @@ function TypeDrawer({ mode, type, onClose, onSaved }) {
 // ── Delete / retire modal ────────────────────────────────────────────────────
 
 function DeleteTypeModal({ type, onClose, onDone }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    const onKey = e => { if (e.key === 'Escape' && !busy) onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [busy, onClose])
-
+  // ConfirmDialog keeps itself open and shows the thrown message on failure.
   const run = async () => {
-    setBusy(true)
-    setError('')
+    let result
     try {
-      onDone(await deleteLeaveType(type.id))
+      result = await deleteLeaveType(type.id)
     } catch (err) {
-      setError(leaveApiMessage(err, 'تعذّر حذف نوع الإجازة، حاول مرة أخرى.'))
-      setBusy(false)
+      throw new Error(leaveApiMessage(err, 'تعذّر حذف نوع الإجازة، حاول مرة أخرى.'), { cause: err })
     }
+    onDone(result)
   }
 
   return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(14,22,19,0.48)',
-      backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
-    }}>
-      <div style={{ width: 'min(460px, calc(100vw - 32px))', background: 'var(--c-card)', borderRadius: 8, boxShadow: 'var(--sh-card-lg)', overflow: 'hidden' }}>
-        <div style={{ padding: '28px 24px 20px', textAlign: 'center' }}>
-          <div style={{
-            width: 60, height: 60, borderRadius: 8, margin: '0 auto 16px',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'var(--c-rejected-bg)', color: 'var(--c-rejected)',
-          }}>
-            <Trash2 size={26} />
-          </div>
-          <h3 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 800, color: 'var(--c-text)' }}>
-            حذف نوع الإجازة؟
-          </h3>
-          <p style={{ margin: '0 auto 14px', maxWidth: 370, fontSize: 13, color: 'var(--c-text-2)', lineHeight: 1.8 }}>
-            {LEAVE_COPY.retireInsteadOfDelete}
-          </p>
-          <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: 8, padding: '5px 12px', borderRadius: 2,
-            background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-            fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)',
-          }}>
-            <Tags size={12} />
-            {type.name_ar}
-          </div>
-          {error && (
-            <div style={{ marginTop: 14, padding: '9px 12px', borderRadius: 4, background: 'var(--c-rejected-bg)', color: 'var(--c-rejected)', fontSize: 12.5, fontWeight: 600 }}>
-              {error}
-            </div>
-          )}
-        </div>
-        <div style={{ display: 'flex', gap: 10, padding: '14px 20px', borderTop: '1px solid var(--c-border)', background: 'var(--c-surface)' }}>
-          <Button variant="danger" style={{ flex: 1, height: 44 }} onClick={run} disabled={busy}>
-            {busy ? <Loader2 size={15} className="animate-spin" /> : <><Trash2 size={14} /> متابعة</>}
-          </Button>
-          <Button variant="ghost" style={{ flex: 1, height: 44 }} onClick={onClose} disabled={busy}>
-            إلغاء
-          </Button>
-        </div>
+    <ConfirmDialog icon={Trash2} title="حذف نوع الإجازة؟" confirmLabel="متابعة" onConfirm={run} onClose={onClose}>
+      {LEAVE_COPY.retireInsteadOfDelete}
+      <div style={{ marginTop: 12 }}>
+        <span className="sn-pill sn-pill-icon sn-tone-muted"><Tags size={12} aria-hidden="true" />{type.name_ar}</span>
       </div>
-    </div>
+    </ConfirmDialog>
   )
 }
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 
-const COLS = ['النوع', 'الرمز', 'الخصم من الرصيد', 'يظهر في', LEAVE_COPY.requiresReason, 'الحالة', 'إجراءات']
+const COLS = ['النوع', 'الرمز', 'أثر الرصيد', 'يظهر في', 'السبب', 'الحالة', '']
 
 export default function LeaveTypesPage() {
   const toast = useToast()
@@ -659,168 +454,69 @@ export default function LeaveTypesPage() {
   }, [rows, justRetired, tab])
   const hasFilters = Boolean(forFilter || deductsFilter)
 
+  const tabs = [
+    { value: 'active', label: 'الأنواع المُفعّلة', icon: Check },
+    { value: 'retired', label: 'المتقاعدة', icon: Trash2 },
+  ]
+
   return (
-    <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 1180, margin: '0 auto' }}>
-      <div style={{
-        marginBottom: 22, display: 'flex', alignItems: 'flex-start',
-        justifyContent: 'space-between', gap: 16, flexWrap: 'wrap',
-      }}>
-        <div>
-          <h1 style={{ margin: '0 0 5px', fontSize: 26, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.5 }}>
-            {LEAVE_COPY.typesTitle}
-          </h1>
-          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.6, maxWidth: 640 }}>
-            {LEAVE_COPY.typesSubtitle}
-          </p>
-        </div>
-        <button
-          onClick={() => setDrawer({ mode: 'create' })}
-          style={{
-            height: 42, padding: '0 18px', borderRadius: 4, border: 'none', flexShrink: 0,
-            background: 'var(--c-primary)', color: 'var(--c-on-primary)',
-            fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
-            display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer',
-          }}
-        >
-          <Plus size={15} />
-          نوع إجازة جديد
-        </button>
-      </div>
+    <Page>
+      <PageHeader
+        title={LEAVE_COPY.typesTitle}
+        subtitle={LEAVE_COPY.typesSubtitle}
+        actions={<Button onClick={() => setDrawer({ mode: 'create' })}><Plus size={15} /> نوع إجازة جديد</Button>}
+      />
 
-      <div style={{
-        background: 'var(--c-card)', border: '1px solid var(--c-border)',
-        borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
-      }}>
-        {/* Tabs */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '8px 12px', borderBottom: '1px solid var(--c-border)' }}>
-          {[
-            { key: 'active', label: 'الأنواع المُفعّلة', icon: Check },
-            { key: 'retired', label: 'المتقاعدة', icon: Trash2 },
-          ].map(t => {
-            const Icon = t.icon
-            const isActive = tab === t.key
-            return (
-              <button
-                key={t.key} onClick={() => changeView(() => setTab(t.key))}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 7,
-                  height: 36, padding: '0 14px', borderRadius: 4, border: 'none',
-                  background: isActive ? 'var(--c-primary)' : 'transparent',
-                  color: isActive ? 'var(--c-on-primary)' : 'var(--c-text-2)',
-                  fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
-                  cursor: 'pointer', transition: 'background .12s',
-                }}
-              >
-                <Icon size={14} />
-                {t.label}
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Filters */}
-        <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', background: 'var(--c-surface-2)', borderRadius: 2, padding: '2px 9px' }}>
-            {visible.length} نوعاً
-          </span>
-          {tab === 'active' && !hasFilters && (
-            <span style={{ fontSize: 12, color: 'var(--c-text-3)' }}>
-              تظهر الأنواع في القوائم بترتيب إضافتها — يُضاف كل نوع جديد في نهاية القائمة
-            </span>
-          )}
-          <div style={{ flex: 1 }} />
-
-          <select
-            value={forFilter} onChange={e => changeView(() => setForFilter(e.target.value))}
-            style={{ ...filterSelectStyle, color: forFilter ? 'var(--c-text)' : 'var(--c-text-2)' }}
-          >
-            <option value="">يظهر في: الكل</option>
-            <option value="requests">{LEAVE_COPY.forRequests}</option>
-            <option value="excuses">{LEAVE_COPY.forExcuses}</option>
-          </select>
-
-          <select
-            value={deductsFilter} onChange={e => changeView(() => setDeductsFilter(e.target.value))}
-            style={{ ...filterSelectStyle, color: deductsFilter ? 'var(--c-text)' : 'var(--c-text-2)' }}
-          >
-            <option value="">الخصم من الرصيد: الكل</option>
-            <option value="1">{LEAVE_COPY.deducts}</option>
-            <option value="0">{LEAVE_COPY.notDeducts}</option>
-          </select>
-
-          {hasFilters && (
-            <button
-              onClick={() => changeView(() => { setForFilter(''); setDeductsFilter('') })}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6, height: 38, padding: '0 12px', borderRadius: 4,
-                background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-                fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', cursor: 'pointer',
-              }}
-            >
-              <X size={13} />
-              مسح الفلاتر
-            </button>
-          )}
-        </div>
-
-        {error && (
-          <div style={{ margin: 14, padding: '10px 12px', borderRadius: 4, background: 'var(--c-rejected-bg)', color: 'var(--c-rejected)', fontSize: 12.5, fontWeight: 700 }}>
-            {error}
-          </div>
+      <Toolbar>
+        <FilterSelect label="يظهر في" value={forFilter} onChange={v => changeView(() => setForFilter(v))}>
+          <option value="">كل النماذج</option>
+          <option value="requests">{LEAVE_COPY.forRequests}</option>
+          <option value="excuses">{LEAVE_COPY.forExcuses}</option>
+        </FilterSelect>
+        <FilterSelect label="أثر الرصيد" value={deductsFilter} onChange={v => changeView(() => setDeductsFilter(v))} minWidth={170}>
+          <option value="">كل السياسات</option>
+          <option value="1">{LEAVE_COPY.deducts}</option>
+          <option value="0">{LEAVE_COPY.notDeducts}</option>
+        </FilterSelect>
+        {hasFilters && (
+          <Button variant="ghost" onClick={() => changeView(() => { setForFilter(''); setDeductsFilter('') })}>
+            <X size={14} /> مسح الفلاتر
+          </Button>
         )}
+      </Toolbar>
 
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <TableCard
+        title="أنواع الإجازات"
+        subtitle={loading ? ' ' : `${visible.length.toLocaleString('ar-EG')} نوعاً${tab === 'active' && !hasFilters ? ' · تظهر في القوائم بترتيب إضافتها، ويُضاف كل نوع جديد في نهايتها' : ''}`}
+        action={<Tabs label="حالة الأنواع" value={tab} onChange={v => changeView(() => setTab(v))} items={tabs} />}
+        banner={error && <div className="sn-banner is-error" role="alert"><AlertTriangle size={15} /><span>{error}</span></div>}
+      >
+        {!loading && visible.length === 0 ? (
+          <EmptyState
+            icon={Inbox}
+            title={hasFilters
+              ? 'لا توجد أنواع مطابقة لهذه الفلاتر'
+              : tab === 'retired' ? 'لا توجد أنواع متقاعدة' : 'لم يتم تعريف أي نوع إجازة بعد'}
+          />
+        ) : (
+          <table className="sn-table">
             <thead>
-              <tr style={{ background: 'var(--c-surface)' }}>
-                {COLS.map(col => (
-                  <th key={col} style={{
-                    padding: '11px 16px', textAlign: 'right', fontSize: 12, fontWeight: 700,
-                    color: 'var(--c-text-2)', borderBottom: '1px solid var(--c-border)', whiteSpace: 'nowrap',
-                  }}>
-                    {col}
-                  </th>
-                ))}
-              </tr>
+              <tr>{COLS.map((col, i) => <th key={col || i}>{col}</th>)}</tr>
             </thead>
             <tbody>
               {loading
-                ? [0, 1, 2, 3].map(i => (
-                    <tr key={i}>
-                      {COLS.map((col, cell) => (
-                        <td key={col} style={{ padding: '12px 16px' }}>
-                          <div style={{
-                            height: 16, width: cell === 0 ? 140 : 80, borderRadius: 3,
-                            background: 'var(--c-surface-2)', animation: 'pulse 1.5s ease-in-out infinite',
-                            animationDelay: `${cell * 0.08}s`,
-                          }} />
-                        </td>
-                      ))}
-                    </tr>
-                  ))
+                ? <SkeletonRows cols={COLS.length} rows={4} />
                 : visible.map((type, idx) => (
                     <TypeRow
-                      key={type.id} type={type} last={idx === visible.length - 1}
+                      key={type.id} type={type}
                       onEdit={() => setDrawer({ mode: 'edit', type })}
                       onDelete={() => setDeleting({ type, index: idx })}
                     />
-                  ))
-              }
+                  ))}
             </tbody>
           </table>
-        </div>
-
-        {!loading && visible.length === 0 && (
-          <div className="site-grid-light" style={{ padding: '56px 20px', textAlign: 'center' }}>
-            <Inbox size={32} style={{ color: 'var(--c-text-3)', marginBottom: 12 }} />
-            <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 14, fontWeight: 600 }}>
-              {hasFilters
-                ? 'لا توجد أنواع مطابقة لهذه الفلاتر'
-                : tab === 'retired' ? 'لا توجد أنواع متقاعدة' : 'لم يتم تعريف أي نوع إجازة بعد'}
-            </p>
-          </div>
         )}
-      </div>
+      </TableCard>
 
       {drawer && (
         <TypeDrawer
@@ -831,6 +527,6 @@ export default function LeaveTypesPage() {
       {deleting && (
         <DeleteTypeModal type={deleting.type} onClose={() => setDeleting(null)} onDone={onDeleted} />
       )}
-    </div>
+    </Page>
   )
 }
