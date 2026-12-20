@@ -4,7 +4,9 @@
 // Only components are exported from this module (react-refresh).
 
 import { useState, useEffect } from 'react'
-import { CalendarPlus, Loader2, Check, AlertTriangle, Lock } from 'lucide-react'
+import { CalendarPlus, CalendarDays, Loader2, Check, AlertTriangle, Lock } from 'lucide-react'
+import Button from '../ui/Button'
+import FormDialog, { DialogField } from '../ui/FormDialog'
 import api from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
 import {
@@ -23,26 +25,7 @@ const MAX_REASON = 2000
 // offered, on any step of the chain.
 const SELF_APPROVAL_MESSAGE = 'لا يمكنك اعتماد إجازتك بنفسك. اختر مديراً أو رئيساً آخر.'
 
-const inputStyle = {
-  width: '100%', boxSizing: 'border-box', height: 42,
-  background: 'var(--c-surface)', border: '1.5px solid var(--c-border)',
-  borderRadius: 4, padding: '0 12px', outline: 'none',
-  fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--c-text)',
-}
-
-function Field({ label, required, error, hint, children }) {
-  return (
-    <div style={{ marginBottom: 16 }}>
-      <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: 'var(--c-text)', marginBottom: 7 }}>
-        {label}
-        {required && <span style={{ color: 'var(--c-rejected)', marginInlineStart: 3 }}>*</span>}
-      </label>
-      {children}
-      {hint && !error && <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 5, lineHeight: 1.6 }}>{hint}</div>}
-      {error && <div style={{ fontSize: 12, color: 'var(--c-rejected)', marginTop: 5 }}>{error}</div>}
-    </div>
-  )
-}
+const Field = DialogField
 
 // ── Submit modal ──────────────────────────────────────────────────────────────
 
@@ -69,22 +52,11 @@ function LockedApprover({ manager, step }) {
   const title = MANAGER_TITLES[manager.unit?.type] ?? 'المدير المباشر'
   const unitName = manager.unit?.type === 'general_management' ? null : manager.unit?.name
   return (
-    <div
-      data-testid="locked-leave-approver"
-      style={{
-        display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
-        border: '1px solid var(--c-border)', borderRadius: 6, background: 'var(--c-surface)',
-      }}
-    >
-      <span style={{
-        width: 24, height: 24, borderRadius: '50%', background: 'var(--c-primary)', color: 'var(--c-on-primary)',
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700,
-      }}>{step}</span>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 700 }}>{manager.name}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--c-text-3)' }}>
-          {unitName ? `${title} · ${unitName}` : title}
-        </div>
+    <div data-testid="locked-leave-approver" className="sn-lockedstep">
+      <i className="num">{step}</i>
+      <div className="sn-titlecell" style={{ flex: 1 }}>
+        <b>{manager.name}</b>
+        <small>{unitName ? `${title} · ${unitName}` : title}</small>
       </div>
       <Lock size={15} color="var(--c-text-3)" aria-label="لا يمكن تغيير المعتمد" />
     </div>
@@ -222,41 +194,24 @@ export default function SubmitLeaveModal({ onClose, onSubmitted }) {
   }
 
   return (
-    <div
-      onClick={() => !submitting && onClose()}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(14,22,19,0.5)',
-        backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
-      }}
+    <FormDialog
+      icon={CalendarPlus} title="طلب إجازة جديد"
+      subtitle="يُرسل الطلب إلى المعتمد الأول، وينتقل للتالي بعد كل موافقة."
+      onClose={onClose} busy={submitting}
+      footer={(
+        <>
+          <Button onClick={submit} disabled={submitting}>
+            {submitting ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+            {submitting ? 'جارٍ الإرسال…' : 'إرسال الطلب'}
+          </Button>
+          <Button variant="ghost" onClick={onClose} disabled={submitting}>إلغاء</Button>
+        </>
+      )}
     >
-      <div
-        role="dialog" aria-modal="true" aria-label="طلب إجازة جديد"
-        onClick={e => e.stopPropagation()}
-        style={{
-          width: 'min(520px, 100%)', maxHeight: 'calc(100vh - 40px)', background: 'var(--c-card)',
-          borderRadius: 8, boxShadow: 'var(--sh-card-lg)', display: 'flex', flexDirection: 'column',
-        }}
-      >
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', gap: 9 }}>
-          <CalendarPlus size={16} style={{ color: 'var(--c-text-3)' }} />
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--c-text)' }}>طلب إجازة جديد</div>
-            <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 3 }}>
-              يُرسل الطلب إلى المعتمد الأول، وينتقل للتالي بعد كل موافقة.
-            </div>
-          </div>
-        </div>
-
-        <div style={{ padding: '16px 20px', overflowY: 'auto' }}>
-
           {formError && (
-            <div style={{
-              display: 'flex', gap: 9, padding: '11px 13px', borderRadius: 4, marginBottom: 16,
-              background: 'var(--c-rejected-bg)', color: 'var(--c-rejected)',
-            }}>
-              <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
-              <div style={{ fontSize: 12.5, lineHeight: 1.6 }}>
+            <div className="sn-note is-error" role="alert" style={{ marginBottom: 15 }}>
+              <AlertTriangle size={14} />
+              <div>
                 {formError}
                 {errorBalance?.remaining != null && (
                   <div style={{ marginTop: 4, fontWeight: 700 }}>
@@ -267,22 +222,22 @@ export default function SubmitLeaveModal({ onClose, onSubmitted }) {
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: 12 }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="sn-fieldpair">
+            <div>
               <Field label="من تاريخ" required error={errors.startDate}>
                 <input
                   type="date" value={startDate}
                   onChange={e => { setStartDate(e.target.value); setErrors(x => ({ ...x, startDate: undefined })) }}
-                  style={{ ...inputStyle, borderColor: errors.startDate ? 'var(--c-rejected)' : 'var(--c-border)' }}
+                  className={`sn-input ${errors.startDate ? 'is-error' : ''}`}
                 />
               </Field>
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
+            <div>
               <Field label="إلى تاريخ" required error={errors.endDate}>
                 <input
                   type="date" value={endDate} min={startDate || undefined}
                   onChange={e => { setEndDate(e.target.value); setErrors(x => ({ ...x, endDate: undefined })) }}
-                  style={{ ...inputStyle, borderColor: errors.endDate ? 'var(--c-rejected)' : 'var(--c-border)' }}
+                  className={`sn-input ${errors.endDate ? 'is-error' : ''}`}
                 />
               </Field>
             </div>
@@ -291,15 +246,9 @@ export default function SubmitLeaveModal({ onClose, onSubmitted }) {
           {span != null && (
             /* Calendar span only — the deducted total counts working days and is
                computed server-side, so it isn't derivable here. */
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 7, padding: '9px 12px',
-              borderRadius: 4, marginBottom: 16,
-              background: 'var(--c-primary-light)', color: 'var(--c-primary)',
-            }}>
-              <span style={{ fontSize: 12.5, fontWeight: 700 }}>مدة الإجازة: {span} يوم تقويمي</span>
-              <span style={{ fontSize: 12, color: 'var(--c-text-3)' }}>
-                — تُحتسب أيام العمل فقط من رصيدك
-              </span>
+            <div className="sn-note is-info" style={{ marginBottom: 15 }}>
+              <CalendarDays size={14} />
+              <span><b>مدة الإجازة: {span} يوم تقويمي</b> — تُحتسب أيام العمل فقط من رصيدك</span>
             </div>
           )}
 
@@ -363,45 +312,9 @@ export default function SubmitLeaveModal({ onClose, onSubmitted }) {
               value={reason} rows={3} maxLength={MAX_REASON}
               onChange={e => { setReason(e.target.value); setErrors(x => ({ ...x, reason: undefined })) }}
               placeholder="سبب طلب الإجازة…"
-              style={{
-                ...inputStyle, height: 'auto', padding: '10px 12px', resize: 'vertical', lineHeight: 1.6,
-                borderColor: errors.reason ? 'var(--c-rejected)' : 'var(--c-border)',
-              }}
+              className={`sn-input ${errors.reason ? 'is-error' : ''}`}
             />
           </Field>
-
-        </div>
-
-        <div style={{
-          padding: '12px 20px', borderTop: '1px solid var(--c-border)',
-          display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8,
-        }}>
-          <button
-            onClick={onClose} disabled={submitting}
-            style={{
-              height: 40, padding: '0 16px', borderRadius: 4,
-              background: 'transparent', border: '1px solid var(--c-border)',
-              fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
-              color: 'var(--c-text-2)', cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.6 : 1,
-            }}
-          >
-            إلغاء
-          </button>
-          <button
-            onClick={submit} disabled={submitting}
-            style={{
-              height: 40, padding: '0 18px', borderRadius: 4, border: 'none',
-              background: 'var(--c-primary)', color: 'var(--c-on-primary)',
-              fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
-              display: 'inline-flex', alignItems: 'center', gap: 7,
-              cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.7 : 1,
-            }}
-          >
-            {submitting ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-            {submitting ? 'جارٍ الإرسال…' : 'إرسال الطلب'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </FormDialog>
   )
 }

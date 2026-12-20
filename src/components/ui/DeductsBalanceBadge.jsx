@@ -19,17 +19,9 @@ export default function DeductsBalanceBadge({ deducts, compact = false, short = 
   return (
     <span
       title={deducts ? LEAVE_COPY.deducts : LEAVE_COPY.nonDeductingDaysHint}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 5,
-        padding: compact ? '2px 8px' : '4px 10px', borderRadius: 2,
-        fontSize: 12, fontWeight: 800, lineHeight: 1.5,
-        whiteSpace: 'nowrap',
-        color: deducts ? 'var(--c-text-2)' : 'var(--c-approved)',
-        background: deducts ? 'var(--c-surface-2)' : 'var(--c-approved-bg)',
-        border: `1px solid ${deducts ? 'var(--c-border)' : 'color-mix(in srgb, var(--c-approved) 13%, transparent)'}`,
-      }}
+      className={`sn-pill sn-pill-icon ${deducts ? 'sn-tone-muted' : 'sn-tone-sage'}`}
     >
-      <Icon size={compact ? 11 : 12} />
+      <Icon size={compact ? 11 : 12} aria-hidden="true" />
       {label}
     </span>
   )

@@ -2,215 +2,17 @@ import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
 import { useToast } from '../components/ui/Toast'
-import {
-  Layers, Building2, Users, Search, Pencil, Trash2,
-  X, AlertTriangle, AlertCircle, LayoutGrid,
-} from 'lucide-react'
+import { Layers, Building2, Users, Pencil, Trash2, AlertTriangle, Plus, UserRound } from 'lucide-react'
 import Button from '../components/ui/Button'
+import ConfirmDialog from '../components/ui/ConfirmDialog'
+import { Drawer, ErrorBar, Field } from '../components/ui/SideDrawer'
+import { MetricCard } from '../components/ui/sunaa'
+import { useDebounced } from '../components/ui/usePagedList'
+import {
+  Page, PageHeader, Toolbar, SearchField, TableCard, TableFoot, EmptyState, PersonCell, SkeletonRows, IconButton,
+} from '../components/ui/page'
 
-// ── Primitive components ──────────────────────────────────────────────────────
-
-function RowBtn({ children, danger, onClick, title }) {
-  const [hov, setHov] = useState(false)
-  return (
-    <button
-      onClick={onClick} title={title}
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        width: 32, height: 32, borderRadius: 4,
-        border: `1px solid ${danger && hov ? 'var(--c-rejected-border)' : 'var(--c-border)'}`,
-        background: danger && hov ? 'var(--c-rejected-bg)' : 'var(--c-card)',
-        color: danger && hov ? 'var(--c-rejected)' : 'var(--c-text-2)',
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        cursor: 'pointer', transition: 'all .14s',
-      }}
-    >
-      {children}
-    </button>
-  )
-}
-
-function DrawerSection({ icon: Icon, label }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, marginTop: 22 }}>
-      {Icon && <Icon size={15} style={{ color: 'var(--c-primary)', flexShrink: 0 }} />}
-      <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--c-text)' }}>{label}</span>
-      <span style={{ flex: 1, height: 1, background: 'var(--c-border)' }} />
-    </div>
-  )
-}
-
-function FieldWrap({ label, required, hint, children }) {
-  return (
-    <div style={{ marginBottom: 14 }}>
-      <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--c-text)', marginBottom: 7 }}>
-        {label}
-        {required && <span style={{ color: 'var(--c-rejected)', marginRight: 3 }}>*</span>}
-      </label>
-      {children}
-      {hint && (
-        <div style={{ marginTop: 5, fontSize: 12, color: 'var(--c-text-3)', lineHeight: 1.5 }}>
-          {hint}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function TextInput({ placeholder, value, onChange, mono }) {
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', height: 42,
-      background: 'var(--c-surface)', border: '1.5px solid var(--c-border)',
-      borderRadius: 4, padding: '0 12px',
-    }}>
-      <input
-        placeholder={placeholder} value={value} onChange={onChange}
-        style={{
-          flex: 1, border: 0, outline: 0, background: 'transparent',
-          fontFamily: mono ? 'var(--font-mono)' : 'var(--font-sans)',
-          fontSize: 13, color: 'var(--c-text)',
-          textAlign: 'right', direction: 'rtl',
-          letterSpacing: mono ? 0.5 : 'normal',
-        }}
-      />
-    </div>
-  )
-}
-
-// ── Skeleton card ─────────────────────────────────────────────────────────────
-
-function SkeletonCard() {
-  const pulse = { animation: 'pulse 1.5s ease-in-out infinite', background: 'var(--c-surface-2)' }
-  return (
-    <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden' }}>
-      <div style={{ padding: '18px 16px 14px' }}>
-        <div style={{ ...pulse, width: 52, height: 12, borderRadius: 3, marginBottom: 18 }} />
-        <div style={{ ...pulse, width: 46, height: 46, borderRadius: 8, marginBottom: 12 }} />
-        <div style={{ ...pulse, width: '65%', height: 14, borderRadius: 3 }} />
-      </div>
-      <div style={{ padding: '10px 16px', borderTop: '1px dashed var(--c-border)' }}>
-        <div style={{ ...pulse, width: '55%', height: 12, borderRadius: 3 }} />
-      </div>
-      <div style={{ padding: '10px 16px', borderTop: '1px solid var(--c-border)', display: 'flex', gap: 6 }}>
-        <div style={{ ...pulse, flex: 1, height: 34, borderRadius: 4 }} />
-        <div style={{ ...pulse, flex: 1, height: 34, borderRadius: 4 }} />
-        <div style={{ ...pulse, width: 32, height: 34, borderRadius: 4 }} />
-      </div>
-    </div>
-  )
-}
-
-// ── Dept Card ────────────────────────────────────────────────────────────────
-
-function DeptCard({ dept, onEdit, onDelete, onSections }) {
-  const [hov, setHov] = useState(false)
-
-  return (
-    <div
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8,
-        overflow: 'hidden', position: 'relative',
-        boxShadow: hov ? 'var(--sh-card-lg)' : 'var(--sh-card)',
-        transform: hov ? 'translateY(-2px)' : 'none',
-        transition: 'box-shadow .18s, transform .18s',
-      }}
-    >
-      {/* Top content area */}
-      <div style={{ padding: '18px 16px 14px', position: 'relative', overflow: 'hidden' }}>
-        {/* Radial gradient decoration — top-right corner (physical) */}
-        <div style={{
-          position: 'absolute', top: -36, right: -36, width: 110, height: 110,
-          borderRadius: '50%', pointerEvents: 'none',
-          background: 'radial-gradient(circle, rgba(133,114,69,0.22) 0%, transparent 68%)',
-        }} />
-
-        {/* Code badge — top-left (physical) */}
-        <div style={{
-          position: 'absolute', top: 12, left: 12,
-          fontFamily: 'var(--font-mono)',
-          fontSize: 12, fontWeight: 700, letterSpacing: 0.3,
-          background: 'rgba(133,114,69,0.13)',
-          color: 'var(--c-accent-text)',
-          border: '1px solid rgba(133,114,69,0.3)',
-          borderRadius: 3, padding: '2px 8px',
-        }}>
-          {dept.code}
-        </div>
-
-        {/* Icon box */}
-        <div style={{
-          width: 46, height: 46, borderRadius: 8, marginBottom: 12, flexShrink: 0,
-          background: 'linear-gradient(135deg, var(--c-primary) 0%, var(--c-primary-grad) 100%)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <LayoutGrid size={20} style={{ color: 'var(--c-accent)' }} />
-        </div>
-
-        {/* Department name */}
-        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--c-text)', lineHeight: 1.3 }}>
-          {dept.name}
-        </div>
-      </div>
-
-      {/* Stats row */}
-      <div style={{
-        padding: '10px 16px', display: 'flex', gap: 18,
-        borderTop: '1px dashed var(--c-border)',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <Users size={12} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-          <span style={{ fontSize: 12, color: 'var(--c-text-2)', fontWeight: 600 }}>
-            <strong style={{ color: 'var(--c-text)', fontWeight: 800 }}>{dept.users_count ?? 0}</strong>
-            {' '}موظف
-          </span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <Layers size={12} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-          <span style={{ fontSize: 12, color: 'var(--c-text-2)', fontWeight: 600 }}>
-            <strong style={{ color: 'var(--c-text)', fontWeight: 800 }}>{dept.sections_count ?? 0}</strong>
-            {' '}أقسام
-          </span>
-        </div>
-      </div>
-
-      {/* Action buttons row */}
-      <div style={{
-        padding: '10px 16px', borderTop: '1px solid var(--c-border)',
-        display: 'flex', gap: 6,
-      }}>
-        <CardBtn icon={<Layers size={13} />} label="الأقسام" onClick={onSections} primary />
-        <CardBtn icon={<Pencil size={13} />} label="تعديل" onClick={onEdit} />
-        <RowBtn danger onClick={onDelete} title="حذف الإدارة">
-          <Trash2 size={14} />
-        </RowBtn>
-      </div>
-    </div>
-  )
-}
-
-function CardBtn({ icon, label, onClick, primary }) {
-  const [hov, setHov] = useState(false)
-  return (
-    <button
-      onClick={onClick}
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        flex: 1, height: 34, borderRadius: 4,
-        border: `1px solid ${hov && primary ? 'var(--c-primary)' : 'var(--c-border)'}`,
-        background: hov && primary ? 'var(--c-primary-light)' : hov ? 'var(--c-surface)' : 'var(--c-card)',
-        color: primary ? 'var(--c-primary)' : 'var(--c-text-2)',
-        fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700,
-        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5,
-        cursor: 'pointer', transition: 'all .14s',
-      }}
-    >
-      {icon}
-      {label}
-    </button>
-  )
-}
+const TONES = ['sage', 'sand', 'sky', 'lav', 'rose']
 
 // ── Dept Drawer (create + edit) ───────────────────────────────────────────────
 
@@ -243,247 +45,132 @@ function DeptDrawer({ mode, dept, onClose, onSave }) {
   }
 
   return (
-    <>
-      <div
-        onClick={onClose}
-        style={{
-          position: 'fixed', inset: 0, zIndex: 39,
-          background: 'rgba(14,22,19,0.42)',
-          backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
-        }}
-      />
-      <div style={{
-        position: 'fixed', top: 0, bottom: 0, insetInlineStart: 0,
-        width: 'min(520px, 100vw)', background: 'var(--c-card)', zIndex: 40,
-        boxShadow: '-14px 0 40px rgba(14,22,19,0.22)',
-        display: 'flex', flexDirection: 'column',
-        borderInlineEnd: '1px solid var(--c-border)',
-      }}>
-        {/* Head */}
-        <div style={{ padding: '22px 24px 18px', borderBottom: '1px solid var(--c-border)', flexShrink: 0, position: 'relative' }}>
-          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.4, color: 'var(--c-accent)', textTransform: 'uppercase', marginBottom: 6 }}>
-            {isEdit ? 'تعديل إدارة' : 'إضافة إدارة'}
-          </div>
-          <h2 style={{ margin: '0 0 4px', fontSize: 21, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.4 }}>
-            {isEdit ? 'تعديل الإدارة' : 'إضافة إدارة'}
-          </h2>
-          <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c-text-2)' }}>
-            {isEdit
-              ? 'عدّل اسم الإدارة أو رمزها المرجعي.'
-              : 'أدخل اسم الإدارة ورمزها المرجعي الفريد.'}
-          </p>
-          <button
-            onClick={onClose}
-            style={{
-              position: 'absolute', insetInlineStart: 18, top: 18,
-              width: 34, height: 34, borderRadius: 4,
-              background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-              color: 'var(--c-text-2)', cursor: 'pointer',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '24px' }}>
-          <DrawerSection icon={Building2} label="بيانات الإدارة" />
-
-          <FieldWrap label="اسم الإدارة" required>
-            <TextInput
-              placeholder="مثال: الموارد البشرية"
-              value={form.name}
-              onChange={e => set('name', e.target.value)}
-            />
-          </FieldWrap>
-
-          <FieldWrap
-            label="رمز الإدارة"
-            required
-            hint="سيظهر الرمز على بطاقة الإدارة وكرمز مرجعي."
-          >
-            <TextInput
-              placeholder="مثال: HR-03"
-              value={form.code}
-              onChange={e => set('code', e.target.value.toUpperCase())}
-              mono
-            />
-          </FieldWrap>
-        </div>
-
-        {/* Footer */}
-        <div style={{ flexShrink: 0, borderTop: '1px solid var(--c-border)', background: 'var(--c-card)' }}>
-          {error && (
-            <div style={{
-              display: 'flex', gap: 9, alignItems: 'flex-start',
-              padding: '10px 24px', background: 'var(--c-rejected-bg)',
-              borderBottom: '1px solid var(--c-rejected-border)',
-              fontSize: 12.5, color: 'var(--c-rejected)', lineHeight: 1.6,
-            }}>
-              <AlertCircle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
-              {error}
-            </div>
-          )}
-          <div style={{ padding: '16px 24px', display: 'flex', gap: 10 }}>
-            <Button variant="primary" style={{ flex: 1, height: 46 }} onClick={handleSubmit}>
-              {saving ? '...' : isEdit ? 'حفظ التعديلات' : '+ إنشاء الإدارة'}
+    <Drawer
+      busy={saving}
+      eyebrow={isEdit ? 'تعديل إدارة' : 'إضافة إدارة'}
+      title={isEdit ? 'تعديل الإدارة' : 'إضافة إدارة'}
+      subtitle={isEdit ? 'عدّل اسم الإدارة أو رمزها المرجعي.' : 'أدخل اسم الإدارة ورمزها المرجعي الفريد.'}
+      onClose={onClose}
+      footer={(
+        <>
+          <ErrorBar error={error} />
+          <div className="sn-drawer-actions">
+            <Button onClick={handleSubmit} disabled={saving}>
+              {saving ? '...' : isEdit ? 'حفظ التعديلات' : <><Plus size={15} /> إنشاء الإدارة</>}
             </Button>
-            <Button variant="ghost" style={{ flex: 1, height: 46 }} onClick={onClose}>
-              إلغاء
-            </Button>
+            <Button variant="ghost" onClick={onClose} disabled={saving}>إلغاء</Button>
           </div>
-        </div>
-      </div>
-    </>
+        </>
+      )}
+    >
+      <div className="sn-formsection" style={{ marginTop: 0 }}><Building2 size={15} aria-hidden="true" /> بيانات الإدارة</div>
+      <Field label="اسم الإدارة *">
+        <input
+          className="sn-input" placeholder="مثال: الموارد البشرية"
+          value={form.name} onChange={e => set('name', e.target.value)}
+        />
+      </Field>
+      <Field label="رمز الإدارة *" hint="يظهر الرمز في قائمة الإدارات وكرمز مرجعي.">
+        <input
+          className="sn-input" placeholder="مثال: HR-03" dir="ltr"
+          style={{ fontFamily: 'var(--font-mono)', letterSpacing: 0.5, textAlign: 'right' }}
+          value={form.code} onChange={e => set('code', e.target.value.toUpperCase())}
+        />
+      </Field>
+    </Drawer>
   )
 }
 
-// ── Delete Modal — confirm → blocked on 422 ───────────────────────────────────
+// ── Delete — confirm, then blocked on 422 ─────────────────────────────────────
 
 function DeleteDeptModal({ dept, onClose, onDeleted }) {
   const navigate = useNavigate()
-  const [phase, setPhase] = useState('confirm') // 'confirm' | 'blocked'
-  const [deleting, setDeleting] = useState(false)
-  const [blockedCounts, setBlockedCounts] = useState({ sections: 0, users: 0 })
+  const [blocked, setBlocked] = useState(null) // { sections, users } once the API refuses
 
   const handleDelete = async () => {
-    setDeleting(true)
     try {
       await api.delete(`/admin/departments/${dept.id}`)
       onDeleted()
     } catch (e) {
       if (e.response?.status === 422) {
-        setBlockedCounts({ sections: dept.sections_count ?? 0, users: dept.users_count ?? 0 })
-        setPhase('blocked')
+        setBlocked({ sections: dept.sections_count ?? 0, users: dept.users_count ?? 0 })
+        return
       }
-    } finally {
-      setDeleting(false)
+      throw new Error(e.response?.data?.message ?? 'تعذّر حذف الإدارة، حاول مرة أخرى.', { cause: e })
     }
   }
 
-  return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 50,
-      background: 'rgba(14,22,19,0.48)',
-      backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      padding: 16,
-    }}>
-      <div style={{
-        width: 'min(460px, calc(100vw - 32px))', background: 'var(--c-card)', borderRadius: 8,
-        boxShadow: 'var(--sh-card-lg)', overflow: 'hidden',
-      }}>
-
-        {phase === 'blocked' ? (
-          <>
-            <div style={{ padding: '30px 26px 22px', textAlign: 'center' }}>
-              {/* Warning icon */}
-              <div style={{
-                width: 62, height: 62, borderRadius: 8, margin: '0 auto 18px',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'var(--c-accent-tint)', color: 'var(--c-accent)',
-              }}>
-                <AlertTriangle size={28} />
-              </div>
-              <h3 style={{ margin: '0 0 10px', fontSize: 19, fontWeight: 800, color: 'var(--c-text)' }}>
-                لا يمكن حذف الإدارة
-              </h3>
-              <p style={{ margin: '0 auto 18px', maxWidth: 360, fontSize: 13, color: 'var(--c-text-2)', lineHeight: 1.75 }}>
-                يجب أولاً نقل أو حذف الأقسام والموظفين المرتبطين بهذه الإدارة قبل أن تتمكن من حذفها.
-              </p>
-
-              {/* Dept ref chip */}
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 12,
-                padding: '5px 13px', borderRadius: 2,
-                background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-                fontSize: 12.5, fontWeight: 700, color: 'var(--c-text-2)',
-              }}>
-                <Building2 size={13} style={{ color: 'var(--c-text-3)' }} />
-                {dept.name} · {dept.code}
-              </div>
-
-              {/* Stats chips */}
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5,
-                  padding: '4px 12px', borderRadius: 2,
-                  background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-                  fontSize: 12, fontWeight: 600, color: 'var(--c-text-2)',
-                }}>
-                  <Users size={11} style={{ color: 'var(--c-text-3)' }} />
-                  {blockedCounts.users} موظفاً
-                </div>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5,
-                  padding: '4px 12px', borderRadius: 2,
-                  background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-                  fontSize: 12, fontWeight: 600, color: 'var(--c-text-2)',
-                }}>
-                  <Layers size={11} style={{ color: 'var(--c-text-3)' }} />
-                  {blockedCounts.sections} أقساماً مرتبطة
-                </div>
-              </div>
-            </div>
-            <div style={{
-              display: 'flex', gap: 10, padding: '16px 22px',
-              borderTop: '1px solid var(--c-border)', background: 'var(--c-surface)',
-            }}>
-              <Button
-                variant="primary" style={{ flex: 1, height: 46, gap: 7 }}
-                onClick={() => { onClose(); navigate('/admin/sections') }}
-              >
-                <Layers size={15} style={{ marginLeft: 6 }} />
-                إدارة الأقسام
-              </Button>
-              <Button variant="ghost" style={{ flex: 1, height: 46 }} onClick={onClose}>
-                إغلاق
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <div style={{ padding: '30px 26px 22px', textAlign: 'center' }}>
-              {/* Trash icon */}
-              <div style={{
-                width: 62, height: 62, borderRadius: 8, margin: '0 auto 18px',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'var(--c-rejected-bg)', color: 'var(--c-rejected)',
-              }}>
-                <Trash2 size={28} />
-              </div>
-              <h3 style={{ margin: '0 0 10px', fontSize: 19, fontWeight: 800, color: 'var(--c-text)' }}>
-                حذف الإدارة؟
-              </h3>
-              <p style={{ margin: '0 auto 18px', maxWidth: 360, fontSize: 13, color: 'var(--c-text-2)', lineHeight: 1.75 }}>
-                سيتم حذف هذه الإدارة نهائياً. لا يمكن التراجع عن هذا الإجراء.
-              </p>
-
-              {/* Dept ref chip */}
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6,
-                padding: '5px 13px', borderRadius: 2,
-                background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-                fontSize: 12.5, fontWeight: 700, color: 'var(--c-text-2)',
-              }}>
-                <Building2 size={13} style={{ color: 'var(--c-text-3)' }} />
-                {dept.name} · {dept.code}
-              </div>
-            </div>
-            <div style={{
-              display: 'flex', gap: 10, padding: '16px 22px',
-              borderTop: '1px solid var(--c-border)', background: 'var(--c-surface)',
-            }}>
-              <Button variant="danger" style={{ flex: 1, height: 46, gap: 7 }} onClick={handleDelete}>
-                {deleting ? '...' : <><Trash2 size={15} style={{ marginLeft: 6 }} /> حذف نهائي</>}
-              </Button>
-              <Button variant="ghost" style={{ flex: 1, height: 46 }} onClick={onClose}>
-                إلغاء
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
+  const chip = (
+    <div style={{ marginTop: 12 }}>
+      <span className="sn-pill sn-pill-icon sn-tone-muted">
+        <Building2 size={12} aria-hidden="true" /> {dept.name} · <span className="mono">{dept.code}</span>
+      </span>
     </div>
   )
+
+  if (blocked) {
+    return (
+      <ConfirmDialog
+        key="blocked" tone="primary" icon={AlertTriangle} title="لا يمكن حذف الإدارة"
+        confirmLabel={<><Layers size={15} /> إدارة الأقسام</>} cancelLabel="إغلاق"
+        onConfirm={() => { onClose(); navigate(`/admin/sections?department_id=${dept.id}`) }}
+        onClose={onClose}
+      >
+        يجب أولاً نقل أو حذف الأقسام والموظفين المرتبطين بهذه الإدارة قبل أن تتمكن من حذفها.
+        {chip}
+        <div className="sn-pillrow" style={{ justifyContent: 'center', marginTop: 8, marginBottom: 0 }}>
+          <span className="sn-pill sn-pill-icon sn-tone-sand"><Users size={11} aria-hidden="true" /> {blocked.users} موظفاً</span>
+          <span className="sn-pill sn-pill-icon sn-tone-sand"><Layers size={11} aria-hidden="true" /> {blocked.sections} أقساماً مرتبطة</span>
+        </div>
+      </ConfirmDialog>
+    )
+  }
+
+  return (
+    <ConfirmDialog
+      key="confirm" icon={Trash2} title="حذف الإدارة؟" confirmLabel="حذف نهائي"
+      onConfirm={handleDelete} onClose={onClose}
+    >
+      سيتم حذف هذه الإدارة نهائياً. لا يمكن التراجع عن هذا الإجراء.
+      {chip}
+    </ConfirmDialog>
+  )
 }
+
+// ── Row ───────────────────────────────────────────────────────────────────────
+
+function DeptRow({ dept, index, onEdit, onDelete, onSections }) {
+  return (
+    <tr>
+      <td>
+        <div className="sn-person">
+          <span className={`sn-tile sn-tone-${TONES[index % TONES.length]}`} aria-hidden="true"><Building2 size={16} /></span>
+          <b className="sn-cellname">{dept.name}</b>
+        </div>
+      </td>
+      <td><span className="sn-code">{dept.code}</span></td>
+      <td>
+        {dept.manager
+          ? <PersonCell name={dept.manager.name} sub={dept.manager.email} />
+          : <span className="sn-muted">لم يُحدَّد</span>}
+      </td>
+      <td className="is-center"><span className="sn-num">{dept.sections_count ?? 0}</span></td>
+      <td className="is-center"><span className="sn-num">{dept.users_count ?? 0}</span></td>
+      <td>
+        <div className="sn-rowactions">
+          <Button size="sm" variant="ghost" onClick={onSections}><Layers size={13} /> الأقسام</Button>
+          <IconButton label="تعديل الإدارة" onClick={onEdit}><Pencil size={15} /></IconButton>
+          <IconButton label="حذف الإدارة" tone="danger" onClick={onDelete}><Trash2 size={15} /></IconButton>
+        </div>
+      </td>
+    </tr>
+  )
+}
+
+const COLS = [
+  { label: 'الإدارة' }, { label: 'رمز الإدارة' }, { label: 'المدير المعتمد' },
+  { label: 'الأقسام', center: true }, { label: 'الموظفون', center: true }, { label: '' },
+]
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
@@ -493,6 +180,9 @@ export default function DepartmentsPage() {
   const [depts, setDepts]       = useState([])
   const [loading, setLoading]   = useState(true)
   const [search, setSearch]     = useState('')
+  const debouncedSearch         = useDebounced(search)
+  const [page, setPage]         = useState(1)
+  const [lastPage, setLastPage] = useState(1)
   const [total, setTotal]       = useState(0)
   const [drawer, setDrawer]     = useState(null) // { mode: 'create'|'edit', dept? }
   const [deleteTarget, setDel]  = useState(null)
@@ -500,29 +190,24 @@ export default function DepartmentsPage() {
   const fetchDepts = useCallback(async () => {
     setLoading(true)
     try {
-      const params = {}
-      if (search) params.search = search
+      const params = { page }
+      if (debouncedSearch) params.search = debouncedSearch
       const res = await api.get('/admin/departments', { params })
       const raw = res.data.departments
       const list = raw?.data ?? (Array.isArray(raw) ? raw : [])
       setDepts(list)
       setTotal(raw?.total ?? list.length)
+      setLastPage(raw?.last_page ?? 1)
     } catch {
       setDepts([])
       setTotal(0)
+      setLastPage(1)
     } finally {
       setLoading(false)
     }
-  }, [search])
+  }, [debouncedSearch, page])
 
   useEffect(() => { fetchDepts() }, [fetchDepts])
-
-  // Topbar "+ إدارة جديدة" button
-  useEffect(() => {
-    const handler = () => setDrawer({ mode: 'create' })
-    window.addEventListener('topbar:action', handler)
-    return () => window.removeEventListener('topbar:action', handler)
-  }, [])
 
   // Topbar refresh button
   useEffect(() => {
@@ -530,128 +215,75 @@ export default function DepartmentsPage() {
     return () => window.removeEventListener('topbar:refresh', fetchDepts)
   }, [fetchDepts])
 
-  // Derived metrics — summed from local list
+  const changeSearch = v => { setSearch(v); setPage(1) }
+
+  // Summed over the page on screen; the API returns no company-wide totals.
+  // With fewer departments than a page (20) they are the whole company's.
   const totalSections = depts.reduce((s, d) => s + (d.sections_count ?? 0), 0)
   const totalUsers    = depts.reduce((s, d) => s + (d.users_count    ?? 0), 0)
-
-  const metrics = [
-    { Icon: Layers,   label: 'أقساماً', value: totalSections },
-    { Icon: Building2, label: 'إدارات',  value: total },
-    { Icon: Users,    label: 'موظفاً',   value: totalUsers },
-  ]
+  const managed       = depts.filter(d => d.manager).length
+  const partial       = lastPage > 1
 
   const handleSave    = () => { toast.success(drawer?.mode === 'edit' ? 'تم تعديل الإدارة بنجاح' : 'تم إنشاء الإدارة بنجاح'); setDrawer(null); fetchDepts() }
   const handleDeleted = () => { toast.success('تم حذف الإدارة بنجاح'); setDel(null); fetchDepts() }
 
   return (
-    <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 1180, margin: '0 auto' }}>
+    <Page>
+      <PageHeader
+        title="الإدارات"
+        subtitle="تنظيم إدارات الشركة وتحديد المسؤول عن كل إدارة — كل إدارة تضم أقساماً وموظفين."
+        actions={<Button onClick={() => setDrawer({ mode: 'create' })}><Plus size={15} /> إضافة إدارة</Button>}
+      />
 
-      {/* ── Page header ──────────────────────────────────────────────────────── */}
-      <div style={{ marginBottom: 26 }}>
-        <h1 style={{ margin: '0 0 5px', fontSize: 26, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.5 }}>
-          الإدارات
-        </h1>
-        <p style={{ margin: '0 0 20px', fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
-          الهيكل التنظيمي للشركة — كل إدارة تضم أقساماً وموظفين.
-        </p>
-
-        {/* Metric strip */}
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          {metrics.map(({ Icon, label, value }) => (
-            <div key={label} style={{
-              display: 'inline-flex', alignItems: 'center', gap: 9,
-              background: 'var(--c-card)', border: '1px solid var(--c-border)',
-              borderRadius: 8, padding: '9px 14px',
-            }}>
-              <div style={{
-                width: 30, height: 30, borderRadius: 4, flexShrink: 0,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'var(--c-surface)', color: 'var(--c-primary)',
-              }}>
-                <Icon size={15} />
-              </div>
-              <div>
-                <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.3, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
-                  {value}
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--c-text-2)', fontWeight: 600, marginTop: 2 }}>{label}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Toolbar ──────────────────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Building2 size={17} style={{ color: 'var(--c-primary)' }} />
-          <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--c-text)' }}>
-            {total} إدارات
-          </span>
-        </div>
-        <div style={{ flex: 1 }} />
-        {/* Search */}
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 9,
-          background: 'var(--c-card)', border: '1px solid var(--c-border)',
-          borderRadius: 4, padding: '0 12px', height: 38, minWidth: 220,
-        }}>
-          <Search size={14} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-          <input
-            value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="ابحث بالاسم أو الرمز..."
-            style={{
-              flex: 1, border: 0, outline: 0, background: 'transparent',
-              fontFamily: 'var(--font-sans)', fontSize: 12.5, color: 'var(--c-text)', textAlign: 'right',
-            }}
-          />
-        </div>
-      </div>
-
-      {/* ── Grid ─────────────────────────────────────────────────────────────── */}
-      {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[0, 1, 2, 3, 4, 5].map(i => <SkeletonCard key={i} />)}
-        </div>
-      ) : depts.length === 0 ? (
-        <div className="site-grid-light" style={{ padding: '72px 20px', textAlign: 'center' }}>
-          <Building2 size={36} style={{ color: 'var(--c-text-3)', marginBottom: 12 }} />
-          <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 14, fontWeight: 600 }}>
-            {search ? 'لا توجد نتائج مطابقة' : 'لا توجد إدارات بعد'}
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {depts.map(dept => (
-            <DeptCard
-              key={dept.id}
-              dept={dept}
-              onEdit={() => setDrawer({ mode: 'edit', dept })}
-              onDelete={() => setDel(dept)}
-              onSections={() => navigate(`/admin/sections?department_id=${dept.id}`)}
-            />
-          ))}
+      {!debouncedSearch && (
+        <div className="sn-metricgrid">
+          <MetricCard icon={Building2} tone="sage" label="الإدارات" loading={loading} value={String(total).padStart(2, '0')} />
+          <MetricCard icon={Layers} tone="sky" label="الأقسام" loading={loading} value={String(totalSections).padStart(2, '0')} sub={partial ? 'في هذه الصفحة' : undefined} />
+          <MetricCard icon={Users} tone="sand" label="الموظفون" loading={loading} value={String(totalUsers).padStart(2, '0')} sub={partial ? 'في هذه الصفحة' : undefined} />
+          <MetricCard icon={UserRound} tone="lav" label="إدارات لها مدير" loading={loading} value={String(managed).padStart(2, '0')} sub={partial ? 'في هذه الصفحة' : undefined} />
         </div>
       )}
 
-      {/* Drawer */}
+      <Toolbar>
+        <SearchField value={search} onChange={changeSearch} placeholder="ابحث باسم الإدارة أو رمزها" />
+      </Toolbar>
+
+      <TableCard
+        title="الإدارات التنظيمية"
+        subtitle={loading ? ' ' : `${total.toLocaleString('ar-EG')} إدارة`}
+        footer={depts.length > 0 && (
+          <TableFoot shown={depts.length} total={total} page={page} lastPage={lastPage} onPage={setPage} />
+        )}
+      >
+        {!loading && depts.length === 0 ? (
+          <EmptyState icon={Building2} title={debouncedSearch ? 'لا توجد نتائج مطابقة' : 'لا توجد إدارات بعد'} />
+        ) : (
+          <table className="sn-table">
+            <thead>
+              <tr>{COLS.map((c, i) => <th key={i} className={c.center ? 'is-center' : undefined}>{c.label}</th>)}</tr>
+            </thead>
+            <tbody>
+              {loading
+                ? <SkeletonRows cols={COLS.length} />
+                : depts.map((dept, i) => (
+                    <DeptRow
+                      key={dept.id} dept={dept} index={i}
+                      onEdit={() => setDrawer({ mode: 'edit', dept })}
+                      onDelete={() => setDel(dept)}
+                      onSections={() => navigate(`/admin/sections?department_id=${dept.id}`)}
+                    />
+                  ))}
+            </tbody>
+          </table>
+        )}
+      </TableCard>
+
       {drawer && (
-        <DeptDrawer
-          mode={drawer.mode}
-          dept={drawer.dept}
-          onClose={() => setDrawer(null)}
-          onSave={handleSave}
-        />
+        <DeptDrawer mode={drawer.mode} dept={drawer.dept} onClose={() => setDrawer(null)} onSave={handleSave} />
       )}
-
-      {/* Delete modal */}
       {deleteTarget && (
-        <DeleteDeptModal
-          dept={deleteTarget}
-          onClose={() => setDel(null)}
-          onDeleted={handleDeleted}
-        />
+        <DeleteDeptModal dept={deleteTarget} onClose={() => setDel(null)} onDeleted={handleDeleted} />
       )}
-    </div>
+    </Page>
   )
 }

@@ -5,7 +5,6 @@ import {
   LayoutGrid, ChevronLeft, CalendarDays, Sun, Moon,
 } from 'lucide-react'
 import api from '../../services/api'
-import Button from '../ui/Button'
 import { useToast } from '../ui/Toast'
 import { REJECTION_REASONS } from '../../utils/attendanceRejection'
 import { ATT_TZ } from '../../utils/attendanceCapture'
@@ -15,13 +14,6 @@ import { breadcrumbFor } from './nav'
 
 // Pages not yet redesigned keep their primary action in the topbar; a
 // redesigned page puts it in its own header and leaves this list.
-const ACTION_LABELS = {
-  '/admin/users':       '+ مستخدم جديد',
-  '/admin/departments': '+ إدارة جديدة',
-  '/admin/sections':    '+ قسم جديد',
-  '/admin/org-structure': '+ إدارة جديدة',
-}
-
 const IconBtn = ({ children, ...props }) => (
   <button
     type="button"
@@ -381,7 +373,6 @@ export default function Topbar({ onMenuToggle }) {
 
   const crumb = breadcrumbFor(pathname)
   const pageName = isBuilder ? (builderName || crumb.name) : isDetail ? (detailTitle || crumb.name) : crumb.name
-  const actionLabel = (isBuilder || isDetail) ? null : ACTION_LABELS[pathname]
   const initials = (user?.name ?? 'م').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join(' ')
 
   return (
@@ -416,17 +407,6 @@ export default function Topbar({ onMenuToggle }) {
 
       {/* Actions — last in DOM = leftmost in RTL */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-        {actionLabel && (
-          <span className="hidden sm:inline-flex">
-            <Button
-              variant="primary" style={{ height: 34, fontSize: 12.5 }}
-              onClick={() => window.dispatchEvent(new CustomEvent('topbar:action'))}
-            >
-              {actionLabel}
-            </Button>
-          </span>
-        )}
-
         {!isBuilder && (
           <IconBtn onClick={handleRefresh} aria-label="تحديث" title="تحديث">
             <RefreshCw

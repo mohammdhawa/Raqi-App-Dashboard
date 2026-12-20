@@ -204,13 +204,6 @@ export default function LeaveTypeSelect({
   )
 }
 
-const filterSelectStyle = {
-  height: 38, padding: '0 10px', borderRadius: 4, minWidth: 160,
-  background: 'var(--c-card)', border: '1px solid var(--c-border)',
-  fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
-  cursor: 'pointer', direction: 'rtl', outline: 'none',
-}
-
 /**
  * The `leave_type` listing filter, fed from the same vocabulary.
  *
@@ -257,19 +250,16 @@ export function LeaveTypeFilter({ forForm = 'requests', value, onChange, label =
   }, [loading, value, options, onChange])
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-      <Tags size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-      <select
-        value={value} onChange={e => onChange(e.target.value)}
-        style={{ ...filterSelectStyle, color: value ? 'var(--c-text)' : 'var(--c-text-2)' }}
-      >
-        <option value="">{label}: الكل</option>
+    <span className={`sn-filter ${value ? 'is-set' : ''}`} style={{ minWidth: 150 }}>
+      <select value={value} onChange={e => onChange(e.target.value)} aria-label={label}>
+        <option value="">كل أنواع الإجازات</option>
         {options.map(type => (
           <option key={type.id} value={type.code}>
             {type.name_ar}{type.deducts_balance ? '' : ` — ${LEAVE_COPY.notDeducts}`}
           </option>
         ))}
       </select>
-    </div>
+      <ChevronDown size={15} aria-hidden="true" />
+    </span>
   )
 }

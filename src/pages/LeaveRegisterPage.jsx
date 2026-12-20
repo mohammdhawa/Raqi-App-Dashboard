@@ -21,9 +21,13 @@ import { useSearchParams } from 'react-router-dom'
 import api from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import {
-  CalendarRange, Users, CalendarDays, Wallet, Building2, Layers,
-  ClipboardList, Tags, ShieldCheck, X,
+  CalendarRange, Users, CalendarDays, Wallet, Tags, ShieldCheck, X, AlertTriangle,
 } from 'lucide-react'
+import Button from '../components/ui/Button'
+import { MetricCard } from '../components/ui/sunaa'
+import {
+  Page, PageHeader, Toolbar, FilterSelect, TableCard, TableFoot, EmptyState, PersonCell, SkeletonRows,
+} from '../components/ui/page'
 import LeaveStatusBadge from '../components/ui/LeaveStatusBadge'
 import LeaveExcuseBadge from '../components/ui/LeaveExcuseBadge'
 import DeductsBalanceBadge from '../components/ui/DeductsBalanceBadge'
@@ -83,82 +87,14 @@ const STATUS_CHOICES = [
   { value: 'cancelled', label: 'ملغاة' },
 ]
 
-const selectStyle = {
-  height: 38, padding: '0 10px', borderRadius: 4, minWidth: 150,
-  background: 'var(--c-card)', border: '1px solid var(--c-border)',
-  fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
-  cursor: 'pointer', direction: 'rtl', outline: 'none',
-}
-
-const dateInputStyle = {
-  height: 38, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
-  padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)',
-  color: 'var(--c-text-2)', outline: 'none', cursor: 'pointer',
-}
-
-const presetBtnStyle = (active) => ({
-  height: 38, padding: '0 12px', borderRadius: 4, whiteSpace: 'nowrap',
-  border: active ? 'none' : '1px solid var(--c-border)',
-  background: active ? 'var(--c-primary)' : 'var(--c-card)',
-  color: active ? 'var(--c-on-primary)' : 'var(--c-text-2)',
-  fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
-})
-
 // ── Atoms ────────────────────────────────────────────────────────────────────
 
-function InitialsTag({ name, size = 34 }) {
-  const initials = (name ?? '؟').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('')
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: 'var(--c-primary)',
-      color: 'var(--c-on-primary)', fontWeight: 800, fontSize: size * 0.34,
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-    }}>
-      {initials}
-    </div>
-  )
-}
-
 function DeptSectionCell({ department, section }) {
-  if (!department && !section) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
+  if (!department && !section) return <span className="sn-muted">—</span>
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {department && (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--c-text-2)' }}>
-          <Building2 size={12} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-          {department}
-        </span>
-      )}
-      {section && (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--c-text-3)' }}>
-          <Layers size={11} style={{ flexShrink: 0 }} />
-          {section}
-        </span>
-      )}
-    </div>
-  )
-}
-
-function SummaryTile({ icon: Icon, label, value, accent, hint }) {
-  return (
-    <div style={{
-      flex: 1, minWidth: 160, display: 'flex', alignItems: 'center', gap: 12,
-      padding: '13px 15px', borderRadius: 8, background: 'var(--c-card)', border: '1px solid var(--c-border)',
-    }}>
-      <div style={{
-        width: 40, height: 40, borderRadius: 4, flexShrink: 0,
-        display: 'flex', alignItems: 'center', justifyContent: 'center', background: accent.bg, color: accent.color,
-      }}>
-        <Icon size={19} />
-      </div>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>{label}</div>
-        <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--c-text)', lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>
-          {value}
-        </div>
-        {hint && <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2, whiteSpace: 'nowrap' }}>{hint}</div>}
-      </div>
+    <div className="sn-titlecell" style={{ whiteSpace: 'nowrap' }}>
+      <b style={{ fontWeight: 600 }}>{department ?? '—'}</b>
+      {section && <small>{section}</small>}
     </div>
   )
 }
@@ -172,35 +108,23 @@ function SummaryTile({ icon: Icon, label, value, accent, hint }) {
 function TypeBreakdown({ types, totalDays }) {
   if (!types?.length) return null
   return (
-    <div style={{
-      display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18,
-      padding: '12px 14px', background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8,
-    }}>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)' }}>
-        <Tags size={13} style={{ color: 'var(--c-text-3)' }} />
-        حسب النوع
-      </span>
+    <section className="sn-card is-pad sn-typebreak">
+      <span className="sn-typebreak-label"><Tags size={14} aria-hidden="true" /> حسب النوع</span>
       {types.map((type, i) => {
         const share = totalDays > 0 ? Math.round((type.days / totalDays) * 100) : 0
         return (
           <span
             key={type.leave_type_id ?? `label-${i}`}
+            className="sn-typechip"
             title={`${type.requests} طلباً · ${type.employees} موظفاً · ${share}% من أيام الفترة`}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 7, padding: '5px 11px',
-              borderRadius: 2, background: 'var(--c-surface-2)', cursor: 'help',
-              fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', whiteSpace: 'nowrap',
-            }}
           >
             {type.name ?? '—'}
-            <span style={{ fontWeight: 800, color: 'var(--c-text)', fontVariantNumeric: 'tabular-nums' }}>
-              {type.days}
-            </span>
+            <b className="num">{type.days}</b>
             {type.deducts_balance === false && <DeductsBalanceBadge deducts={false} compact short />}
           </span>
         )
       })}
-    </div>
+    </section>
   )
 }
 
@@ -212,113 +136,41 @@ function TypeBreakdown({ types, totalDays }) {
 function DaysCell({ row }) {
   const inRange = row?.days_in_range
   const total = row?.requested_days
-  if (inRange == null) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
+  if (inRange == null) return <span className="sn-muted">—</span>
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--c-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-        {inRange} يوم
-      </span>
-      {total != null && Number(total) !== Number(inRange) && (
-        <span style={{ fontSize: 12, color: 'var(--c-text-3)', whiteSpace: 'nowrap' }}>
-          من أصل {total}
-        </span>
-      )}
+    <div className="sn-titlecell" style={{ whiteSpace: 'nowrap', alignItems: 'center' }}>
+      <b style={{ fontWeight: 600 }}>{inRange} يوم</b>
+      {total != null && Number(total) !== Number(inRange) && <small>من أصل {total}</small>}
     </div>
   )
 }
 
-function PagBtn({ children, active, disabled, onClick }) {
-  return (
-    <button
-      onClick={onClick} disabled={disabled}
-      style={{
-        width: 32, height: 32, borderRadius: 4,
-        cursor: disabled ? 'default' : 'pointer',
-        border: active ? 'none' : '1px solid var(--c-border)',
-        background: active ? 'var(--c-primary)' : 'var(--c-card)',
-        color: active ? 'var(--c-on-primary)' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
-        fontFamily: 'var(--font-sans)', fontWeight: active ? 700 : 400,
-        fontSize: active ? 12.5 : 14,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        opacity: disabled ? 0.5 : 1,
-      }}
-    >
-      {children}
-    </button>
-  )
-}
-
-function SkeletonRow({ count }) {
-  return (
-    <tr style={{ borderBottom: '1px solid var(--c-border)' }}>
-      {Array.from({ length: count }, (_, i) => (
-        <td key={i} style={{ padding: '14px 16px' }}>
-          <div style={{ height: 12, borderRadius: 3, background: 'var(--c-surface-2)' }} />
-        </td>
-      ))}
-    </tr>
-  )
-}
-
-function LeaveRow({ row, last }) {
-  const [hov, setHov] = useState(false)
+function LeaveRow({ row }) {
   const employee = getLeaveUser(row)
   const reason = getLeaveReason(row)
   const deducts = deductsBalance(row)
   return (
-    <tr
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        borderBottom: last ? 'none' : '1px solid var(--c-border)',
-        background: hov ? 'rgba(29,84,70,0.025)' : 'transparent', transition: 'background .1s',
-      }}
-    >
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <InitialsTag name={employee?.name} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--c-text)' }}>{employee?.name ?? '—'}</div>
-            <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>{employee?.email ?? '—'}</div>
-          </div>
-        </div>
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <DeptSectionCell department={employee?.department?.name} section={employee?.section?.name} />
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
-          <span style={{
-            display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 2,
-            fontSize: 12, fontWeight: 700, lineHeight: 1.5, whiteSpace: 'nowrap',
-            background: 'var(--c-surface-2)', color: 'var(--c-text-2)',
-          }}>
-            {leaveTypeName(row)}
-          </span>
+    <tr>
+      <td><PersonCell name={employee?.name} sub={employee?.email} /></td>
+      <td><DeptSectionCell department={employee?.department?.name} section={employee?.section?.name} /></td>
+      <td>
+        <div className="sn-cellstack">
+          <span className="sn-pill sn-pill-icon sn-tone-sky">{leaveTypeName(row)}</span>
           {deducts === false && <DeductsBalanceBadge deducts={false} compact short />}
         </div>
       </td>
-      <td style={{ padding: '12px 16px', fontSize: 12.5, color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>
-        {fmtDate(getLeaveStart(row))}
-        <span style={{ color: 'var(--c-text-3)', margin: '0 5px' }}>←</span>
-        {fmtDate(getLeaveEnd(row))}
-      </td>
-      <td style={{ padding: '12px 16px', textAlign: 'center' }}><DaysCell row={row} /></td>
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 5 }}>
+      <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(getLeaveStart(row))} — {fmtDate(getLeaveEnd(row))}</td>
+      <td className="is-center"><DaysCell row={row} /></td>
+      <td>
+        <div className="sn-cellstack">
           <LeaveStatusBadge status={row?.status} />
           {row?.is_excuse && <LeaveExcuseBadge compact />}
         </div>
       </td>
-      <td style={{ padding: '12px 16px', maxWidth: 260 }}>
-        <span
-          title={reason || undefined}
-          style={{
-            display: 'block', fontSize: 12, color: reason ? 'var(--c-text-2)' : 'var(--c-text-3)',
-            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          }}
-        >
-          {reason || '—'}
-        </span>
+      <td>
+        {reason
+          ? <div className="sn-clamp2" style={{ fontSize: 12.5, maxWidth: 240 }} title={reason}>{reason}</div>
+          : <span className="sn-muted">—</span>}
       </td>
     </tr>
   )
@@ -483,34 +335,31 @@ export default function LeaveRegisterPage() {
   })
 
   return (
-    <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 1240, margin: '0 auto' }}>
+    <Page>
+      <PageHeader
+        title="سجل الإجازات"
+        subtitle="كل إجازة في الفترة المحددة عبر الموظفين والأقسام. تُحتسب الأيام داخل النطاق فقط، فالإجازة الممتدة بين شهرين تظهر في كليهما بأيامها الخاصة بكل منهما."
+        actions={(
+          <ExportButton
+            url="/attendance/leave-register" params={buildParams()}
+            filename="leave-register.xlsx" disabled={Boolean(rangeError)}
+          />
+        )}
+      />
 
-      {/* Header */}
-      <div style={{ marginBottom: 22 }}>
-        <h1 style={{ margin: '0 0 5px', fontSize: 26, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.5 }}>
-          سجل الإجازات
-        </h1>
-        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
-          كل إجازة في الفترة المحددة عبر الموظفين والأقسام: النوع، الفترة، وعدد الأيام الواقعة داخل النطاق.
-          تُحتسب الأيام داخل النطاق فقط، فالإجازة الممتدة بين شهرين تظهر في كليهما بأيامها الخاصة بكل منهما.
-        </p>
-      </div>
-
-      {/* Toolbar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }} title="أي إجازة تتقاطع فترتها مع هذا النطاق">
-          <CalendarRange size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-          <input type="date" value={from} onChange={e => setRange({ from: e.target.value, to })} style={dateInputStyle} />
-          <span style={{ fontSize: 12, color: 'var(--c-text-3)' }}>—</span>
+      <Toolbar>
+        <SearchInput value={search} onChange={setSearch} placeholder="ابحث باسم الموظف أو بريده" />
+        <div className="sn-range" title="أي إجازة تتقاطع فترتها مع هذا النطاق">
+          <input type="date" className="sn-date" value={from} onChange={e => setRange({ from: e.target.value, to })} aria-label="من تاريخ" />
+          <span>—</span>
           <input
-            type="date" value={to} onChange={e => setRange({ from, to: e.target.value })}
-            style={{ ...dateInputStyle, ...(rangeError ? { border: '1px solid var(--c-rejected)', color: 'var(--c-rejected)' } : {}) }}
+            type="date" className={`sn-date ${rangeError ? 'is-invalid' : ''}`} value={to}
+            onChange={e => setRange({ from, to: e.target.value })} aria-label="إلى تاريخ"
           />
         </div>
-        <button onClick={() => setRange(thisMonth)} style={presetBtnStyle(isThisMonth)}>هذا الشهر</button>
-        <button onClick={() => setRange(lastMonth)} style={presetBtnStyle(isLastMonth)}>الشهر الماضي</button>
+        <button type="button" className="sn-chip" aria-pressed={isThisMonth} onClick={() => setRange(thisMonth)}>هذا الشهر</button>
+        <button type="button" className="sn-chip" aria-pressed={isLastMonth} onClick={() => setRange(lastMonth)}>الشهر الماضي</button>
 
-        <SearchInput value={search} onChange={setSearch} />
         <DepartmentSelect departments={departments} value={departmentId} onChange={setDepartmentId} />
         <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={!departmentId} />
 
@@ -523,152 +372,93 @@ export default function LeaveRegisterPage() {
           value={leaveType} onChange={setLeaveType}
         />
 
-        <select
-          value={excuseFilter} onChange={e => setExcuseFilter(e.target.value)}
-          style={{ ...selectStyle, color: excuseFilter !== '' ? 'var(--c-text)' : 'var(--c-text-2)' }}
-        >
-          <option value=''>المصدر: الكل</option>
-          <option value='0'>طلبات الموظفين</option>
-          <option value='1'>أعذار إدارية</option>
-        </select>
+        <FilterSelect label="المصدر" value={excuseFilter} onChange={setExcuseFilter}>
+          <option value="">كل المصادر</option>
+          <option value="0">طلبات الموظفين</option>
+          <option value="1">أعذار إدارية</option>
+        </FilterSelect>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }} title="السجل يعرض الإجازات الموافق عليها افتراضياً — وسّع الحالة لرؤية الطلبات قيد المراجعة أو المرفوضة">
-          <ClipboardList size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-          <select
-            value={statuses} onChange={e => setStatuses(e.target.value)}
-            style={{ ...selectStyle, color: statuses ? 'var(--c-text)' : 'var(--c-text-2)' }}
-          >
+        {/* The register shows approved leave by default — widening the status
+            reveals pending or rejected requests too. */}
+        <span title="السجل يعرض الإجازات الموافق عليها افتراضياً — وسّع الحالة لرؤية الطلبات قيد المراجعة أو المرفوضة" style={{ display: 'inline-flex' }}>
+          <FilterSelect label="الحالة" value={statuses} onChange={setStatuses} minWidth={170}>
             {STATUS_CHOICES.map(choice => (
               <option key={choice.value} value={choice.value}>{choice.label}</option>
             ))}
-          </select>
-        </div>
+          </FilterSelect>
+        </span>
 
         <PerPageSelect value={perPage} onChange={setPerPage} />
 
         {hasFilters && (
-          <button
-            onClick={clearFilters}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6,
-              height: 38, padding: '0 12px', borderRadius: 4,
-              background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-              fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700,
-              color: 'var(--c-text-2)', cursor: 'pointer',
-            }}
-          >
-            <X size={13} />
-            مسح الفلاتر
-          </button>
+          <Button variant="ghost" onClick={clearFilters}><X size={14} /> مسح الفلاتر</Button>
         )}
+      </Toolbar>
 
-        <ExportButton
-          url="/attendance/leave-register" params={buildParams()}
-          filename="leave-register.xlsx" disabled={Boolean(rangeError)}
-        />
-
-        {rangeError && (
-          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-rejected)', whiteSpace: 'nowrap' }}>
-            {rangeError}
-          </span>
-        )}
-
-        <div style={{ flex: 1 }} />
-
-        {report && !rangeError && (
-          <span style={{
-            fontSize: 12.5, fontWeight: 700, color: 'var(--c-text-2)',
-            background: 'var(--c-surface-2)', borderRadius: 2, padding: '6px 12px', whiteSpace: 'nowrap',
-          }}>
-            {fmtDate(report.from)} — {fmtDate(report.to)}
-          </span>
-        )}
-      </div>
+      {rangeError && (
+        <div className="sn-banner is-error" role="alert"><AlertTriangle size={15} /><span>{rangeError}</span></div>
+      )}
 
       {/* Summary — computed server-side over the whole filtered set, not this
           page, so turning the page never moves the numbers. */}
       {!rangeError && (
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-          <SummaryTile
-            icon={Users} label="موظفون في إجازة" value={summary.employees ?? 0}
-            accent={{ bg: 'var(--c-primary-light)', color: 'var(--c-primary)' }}
-            hint={`${summary.requests ?? 0} إجازة`}
+        <div className="sn-metricgrid">
+          <MetricCard
+            icon={Users} tone="sage" label="موظفون في إجازة" loading={loading && !report}
+            value={summary.employees ?? 0} sub={`${summary.requests ?? 0} إجازة`}
           />
-          <SummaryTile
-            icon={CalendarDays} label="أيام العمل ضمن الفترة" value={summary.days ?? 0}
-            accent={{ bg: 'var(--c-accent-tint)', color: 'var(--c-primary)' }}
-            hint={`${summary.calendar_days ?? 0} يوم تقويمي`}
+          <MetricCard
+            icon={CalendarDays} tone="sky" label="أيام العمل ضمن الفترة" loading={loading && !report}
+            value={summary.days ?? 0} sub={`${summary.calendar_days ?? 0} يوم تقويمي`}
           />
-          {/* Inside the figure on its left, never an addition to it. */}
-          <SummaryTile
-            icon={Wallet} label="منها مخصومة من الرصيد" value={summary.deducted_days ?? 0}
-            accent={{ bg: 'var(--c-pending-bg)', color: 'var(--c-pending)' }}
+          {/* Inside the figure beside it, never an addition to it. */}
+          <MetricCard
+            icon={Wallet} tone="sand" label="منها مخصومة من الرصيد" loading={loading && !report}
+            value={summary.deducted_days ?? 0} sub="يوم"
           />
-          <SummaryTile
-            icon={ShieldCheck} label="أعذار إدارية" value={summary.excuses ?? 0}
-            accent={{ bg: 'var(--c-pending-bg)', color: 'var(--c-pending)' }}
-            hint="سجّلتها الموارد البشرية"
+          <MetricCard
+            icon={ShieldCheck} tone="lav" label="أعذار إدارية" loading={loading && !report}
+            value={summary.excuses ?? 0} sub="سجّلتها الموارد البشرية"
           />
         </div>
       )}
 
       {!rangeError && <TypeBreakdown types={summary.by_type} totalDays={summary.days ?? 0} />}
 
-      {/* Table */}
-      <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
+      <TableCard
+        title="الإجازات"
+        subtitle={report && !rangeError ? `${fmtDate(report.from)} — ${fmtDate(report.to)}` : ' '}
+        footer={!rangeError && rows.length > 0 && (
+          <TableFoot shown={rows.length} total={pagination.total ?? rows.length} page={page} lastPage={lastPage} onPage={setPage} />
+        )}
+      >
         {rangeError ? (
-          <div style={{ padding: '56px 24px', textAlign: 'center' }}>
-            <CalendarRange size={36} style={{ color: 'var(--c-text-3)', marginBottom: 14 }} />
-            <p style={{ margin: '0 0 4px', color: 'var(--c-text)', fontSize: 16, fontWeight: 800 }}>نطاق غير صالح</p>
-            <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 13.5, lineHeight: 1.6 }}>{rangeError}</p>
-          </div>
+          <EmptyState icon={CalendarRange} title="نطاق غير صالح" hint={rangeError} />
+        ) : !loading && rows.length === 0 ? (
+          <EmptyState
+            icon={CalendarDays}
+            title={error || (hasFilters ? 'لا توجد إجازات مطابقة لهذه الفلاتر' : 'لا توجد إجازات في هذه الفترة')}
+          />
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ background: 'var(--c-surface)' }}>
-                  {COLS.map((col, i) => (
-                    <SortableTh
-                      key={i} label={col.label} field={col.field} sort={sort} onSort={setSort}
-                      align={col.center ? 'center' : 'right'} title={col.title}
-                    />
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {loading
-                  ? [0, 1, 2, 3, 4].map(i => <SkeletonRow key={i} count={COLS.length} />)
-                  : rows.map((row, idx) => (
-                      <LeaveRow key={row.id ?? idx} row={row} last={idx === rows.length - 1} />
-                    ))
-                }
-              </tbody>
-            </table>
-          </div>
+          <table className="sn-table">
+            <thead>
+              <tr>
+                {COLS.map((col, i) => (
+                  <SortableTh
+                    key={i} label={col.label} field={col.field} sort={sort} onSort={setSort}
+                    align={col.center ? 'center' : 'right'} title={col.title}
+                  />
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {loading
+                ? <SkeletonRows cols={COLS.length} />
+                : rows.map((row, idx) => <LeaveRow key={row.id ?? idx} row={row} />)}
+            </tbody>
+          </table>
         )}
-
-        {!loading && !rangeError && rows.length === 0 && (
-          <div className="site-grid-light" style={{ padding: '56px 20px', textAlign: 'center' }}>
-            <CalendarDays size={32} style={{ color: 'var(--c-text-3)', marginBottom: 12 }} />
-            <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 14, fontWeight: 600 }}>
-              {error || (hasFilters ? 'لا توجد إجازات مطابقة لهذه الفلاتر' : 'لا توجد إجازات في هذه الفترة')}
-            </p>
-          </div>
-        )}
-
-        {lastPage > 1 && (
-          <div style={{
-            padding: '12px 20px', borderTop: '1px solid var(--c-border)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-          }}>
-            <PagBtn disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</PagBtn>
-            {Array.from({ length: lastPage }, (_, i) => i + 1).map(p => (
-              <PagBtn key={p} active={p === page} onClick={() => setPage(p)}>{p}</PagBtn>
-            ))}
-            <PagBtn disabled={page >= lastPage} onClick={() => setPage(page + 1)}>›</PagBtn>
-          </div>
-        )}
-      </div>
-    </div>
+      </TableCard>
+    </Page>
   )
 }
