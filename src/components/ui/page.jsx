@@ -174,13 +174,13 @@ export function TitleCell({ title, sub, to, latinSub = true }) {
   )
 }
 
-export function PersonCell({ name, sub }) {
+export function PersonCell({ name, sub, badge }) {
   if (!name) return <span style={{ color: 'var(--c-text-3)' }}>—</span>
   return (
     <div className="sn-person">
       <Avatar name={name} tone={toneFor(name)} />
       <div className="sn-titlecell">
-        <b>{name}</b>
+        {badge ? <b className="sn-namebadge">{name}{badge}</b> : <b>{name}</b>}
         {sub && <small>{sub}</small>}
       </div>
     </div>

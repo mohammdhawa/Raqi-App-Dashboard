@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Calendar, Edit3, Inbox, Wallet } from 'lucide-react'
+import { AlertTriangle, Edit3, Inbox } from 'lucide-react'
+import Button from '../components/ui/Button'
+import {
+  Page, PageHeader, Toolbar, FilterSelect, TableCard, TableFoot, EmptyState, PersonCell, SkeletonRows,
+} from '../components/ui/page'
 import api from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { DepartmentSelect, SearchInput, SectionSelect } from '../components/attendance/filters'
@@ -7,7 +11,7 @@ import { PerPageSelect, SortableTh } from '../components/attendance/controls'
 import { sortParams } from '../utils/attendanceQuery'
 import { useDeptSections } from '../utils/useDeptSections'
 import { attendanceFilterScope } from '../utils/attendanceScope'
-import { EXCUSED_META, LEAVE_COPY } from '../utils/leave'
+import { LEAVE_COPY } from '../utils/leave'
 import EditLeaveBalanceModal from '../components/leave/EditLeaveBalanceModal'
 
 const currentYear = Number(new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: 'Asia/Damascus' }).format(new Date()))
@@ -20,49 +24,59 @@ const years = Array.from({ length: 101 }, (_, index) => 2000 + index)
 // not they deducted — the API keeps the two names apart deliberately.
 const columns = [
   { label: 'الموظف', field: 'name' }, { label: 'القسم / الشعبة' },
-  { label: 'الرصيد السنوي' }, { label: 'التسوية' }, { label: 'المستخدم' },
-  { label: LEAVE_COPY.nonDeductingDays, title: LEAVE_COPY.nonDeductingDaysHint },
-  { label: 'المتبقي' }, { label: 'ملاحظة' }, { label: '—' },
+  { label: 'الرصيد السنوي', center: true }, { label: 'التسوية', center: true }, { label: 'المستخدم', center: true },
+  { label: LEAVE_COPY.nonDeductingDays, title: LEAVE_COPY.nonDeductingDaysHint, center: true },
+  { label: 'المتبقي', center: true }, { label: 'ملاحظة' }, { label: '' },
 ]
 
-function PagBtn({ children, active, disabled, onClick }) {
-  return <button onClick={onClick} disabled={disabled} style={{
-    width: 32, height: 32, borderRadius: 4, border: active ? 'none' : '1px solid var(--c-border)',
-    background: active ? 'var(--c-primary)' : 'var(--c-card)', color: active ? 'var(--c-on-primary)' : 'var(--c-text-2)',
-    opacity: disabled ? 0.5 : 1, fontFamily: 'var(--font-sans)', cursor: disabled ? 'default' : 'pointer',
-  }}>{children}</button>
-}
-
-function Initials({ name }) {
-  const value = (name ?? '؟').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('')
-  return <div style={{ width: 34, height: 34, borderRadius: '50%', flexShrink: 0, background: 'var(--c-primary)', color: 'var(--c-on-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800 }}>{value}</div>
-}
-
-function BalanceRow({ row, defaultDays, last, onEdit }) {
+function BalanceRow({ row, defaultDays, onEdit }) {
   const remaining = Number(row.remaining_days ?? 0)
   const adjustment = Number(row.adjustment_days ?? 0)
-  const remainingColor = remaining === 0 ? 'var(--c-rejected)' : remaining <= 3 ? 'var(--c-pending)' : 'var(--c-approved)'
-  return <tr style={{ borderBottom: last ? 'none' : '1px solid var(--c-border)' }}>
-    <td style={{ padding: '12px 16px' }}><div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <Initials name={row.user?.name} />
-      <div><div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 13.5, fontWeight: 700 }}>{row.user?.name ?? '—'}</span>
-        {!row.is_custom && <span title={`يستخدم الرصيد الافتراضي للشركة (${defaultDays} يوم)`} style={{ padding: '2px 8px', borderRadius: 2, background: 'var(--c-surface-2)', color: 'var(--c-text-2)', fontSize: 12, fontWeight: 800 }}>الافتراضي</span>}
-      </div><div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>{row.user?.email ?? '—'}</div></div>
-    </div></td>
-    <td style={{ padding: '12px 16px', fontSize: 12.5, color: 'var(--c-text-2)' }}>
-      <div>{row.user?.department?.name ?? '—'}</div><div style={{ color: 'var(--c-text-3)', fontSize: 12, marginTop: 2 }}>{row.user?.section?.name ?? '—'}</div>
-    </td>
-    <td style={{ padding: '12px 16px', fontWeight: 800 }}>{row.allocated_days}</td>
-    <td style={{ padding: '12px 16px', color: adjustment < 0 ? 'var(--c-rejected)' : 'var(--c-approved)', fontWeight: 700 }}>{adjustment === 0 ? '—' : adjustment > 0 ? `+${adjustment}` : `−${Math.abs(adjustment)}`}</td>
-    <td style={{ padding: '12px 16px', fontWeight: 700 }}>{row.used_days}</td>
-    <td title={LEAVE_COPY.nonDeductingDaysHint} style={{ padding: '12px 16px', fontWeight: 700, cursor: 'help', color: Number(row.non_deducting_days ?? 0) > 0 ? EXCUSED_META.color : 'var(--c-text-3)' }}>
-      {row.non_deducting_days ?? 0}
-    </td>
-    <td style={{ padding: '12px 16px', fontWeight: 800, color: remainingColor }}>{row.remaining_days}</td>
-    <td style={{ padding: '12px 16px', maxWidth: 220 }}><div title={row.note ?? undefined} style={{ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', color: row.note ? 'var(--c-text-2)' : 'var(--c-text-3)', fontSize: 12 }}>{row.note || '—'}</div></td>
-    <td style={{ padding: '12px 16px' }}><button onClick={() => onEdit(row)} title='تعديل الرصيد' style={{ width: 34, height: 34, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-primary)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Edit3 size={14} /></button></td>
-  </tr>
+  const nonDeducting = Number(row.non_deducting_days ?? 0)
+  const remainingTone = remaining === 0 ? 'rose' : remaining <= 3 ? 'sand' : 'sage'
+  return (
+    <tr>
+      <td>
+        <PersonCell
+          name={row.user?.name} sub={row.user?.email}
+          badge={!row.is_custom && (
+            <span className="sn-pill sn-pill-icon sn-tone-muted" title={`يستخدم الرصيد الافتراضي للشركة (${defaultDays} يوم)`}>الافتراضي</span>
+          )}
+        />
+      </td>
+      <td>
+        <div className="sn-titlecell" style={{ whiteSpace: 'nowrap' }}>
+          <b style={{ fontWeight: 600 }}>{row.user?.department?.name ?? '—'}</b>
+          <small>{row.user?.section?.name ?? '—'}</small>
+        </div>
+      </td>
+      <td className="is-center"><span className="sn-num is-bold">{row.allocated_days}</span></td>
+      <td className="is-center">
+        <span className={`sn-num ${adjustment < 0 ? 'is-rose' : adjustment > 0 ? '' : 'is-quiet'}`}>
+          {adjustment === 0 ? '—' : adjustment > 0 ? `+${adjustment}` : `−${Math.abs(adjustment)}`}
+        </span>
+      </td>
+      <td className="is-center"><span className="sn-num">{row.used_days}</span></td>
+      <td className="is-center" title={LEAVE_COPY.nonDeductingDaysHint} style={{ cursor: 'help' }}>
+        <span className={`sn-num ${nonDeducting > 0 ? 'is-lav' : 'is-quiet'}`}>{row.non_deducting_days ?? 0}</span>
+      </td>
+      <td className="is-center">
+        <span className={`sn-pill sn-tone-${remainingTone}`}>{row.remaining_days} يوم</span>
+      </td>
+      <td>
+        {row.note
+          ? <div className="sn-clamp2" style={{ fontSize: 12.5, maxWidth: 220 }} title={row.note}>{row.note}</div>
+          : <span className="sn-muted">—</span>}
+      </td>
+      <td>
+        <div className="sn-rowactions">
+          <Button size="sm" variant="ghost" onClick={() => onEdit(row)} title="تعديل الرصيد">
+            <Edit3 size={13} /> تعديل
+          </Button>
+        </div>
+      </td>
+    </tr>
+  )
 }
 
 export default function LeaveBalancesPage() {
@@ -138,49 +152,57 @@ export default function LeaveBalancesPage() {
   }
 
   return (
-    <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 1240, margin: '0 auto' }}>
-      <div style={{ marginBottom: 22 }}>
-        <h1 style={{ margin: '0 0 5px', fontSize: 26, fontWeight: 800, color: 'var(--c-text)' }}>أرصدة الإجازات</h1>
-        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
-          إدارة الاستحقاق السنوي والتسويات ومتابعة الرصيد المستخدم والمتبقي لكل موظف.
-          عمود «{LEAVE_COPY.nonDeductingDays}» يعرض الإجازات المعتمدة التي لا تُخصم من الاستحقاق.
-        </p>
-      </div>
-      <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
-        <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 9px', borderRadius: 2, background: 'var(--c-surface-2)', color: 'var(--c-text-2)', fontSize: 12, fontWeight: 700 }}><Wallet size={12} />{total} موظفاً</span>
-          <div style={{ flex: 1 }} />
-          <SearchInput value={search} onChange={setSearch} />
-          {hasFullAccess && <DepartmentSelect departments={departments} value={departmentId} onChange={changeDepartment} />}
-          {showSections && <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={hasFullAccess && !departmentId} />}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Calendar size={13} style={{ color: 'var(--c-text-3)' }} />
-            <select value={year} onChange={event => setYear(Number(event.target.value))} style={{ height: 38, padding: '0 10px', borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)', fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700, color: 'var(--c-text-2)' }}>
-              {years.map(value => <option key={value} value={value}>{value}</option>)}
-            </select>
-          </div>
-          <PerPageSelect value={perPage} onChange={setPerPage} />
-        </div>
-        <div style={{ overflowX: 'auto' }}>
-          {error && <div style={{ margin: 14, padding: '10px 12px', borderRadius: 4, background: 'var(--c-rejected-bg)', color: 'var(--c-rejected)', fontSize: 12.5, fontWeight: 700 }}>{error}</div>}
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr style={{ background: 'var(--c-surface)' }}>
-              {columns.map(column => <SortableTh key={column.label} label={column.label} field={column.field} title={column.title} sort={sort} onSort={setSort} />)}
-            </tr></thead>
+    <Page>
+      <PageHeader
+        title="أرصدة الإجازات"
+        subtitle={`إدارة الاستحقاق السنوي والتسويات ومتابعة الرصيد المستخدم والمتبقي لكل موظف. عمود «${LEAVE_COPY.nonDeductingDays}» يعرض الإجازات المعتمدة التي لا تُخصم من الاستحقاق.`}
+      />
+
+      <Toolbar>
+        <SearchInput value={search} onChange={setSearch} placeholder="ابحث باسم الموظف أو بريده" />
+        <FilterSelect label="السنة" value={year} onChange={value => setYear(Number(value))} minWidth={110}>
+          {years.map(value => <option key={value} value={value}>{value}</option>)}
+        </FilterSelect>
+        {hasFullAccess && <DepartmentSelect departments={departments} value={departmentId} onChange={changeDepartment} />}
+        {showSections && <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={hasFullAccess && !departmentId} />}
+        <PerPageSelect value={perPage} onChange={setPerPage} />
+      </Toolbar>
+
+      <TableCard
+        title="أرصدة الموظفين"
+        subtitle={loading ? ' ' : `${total.toLocaleString('ar-EG')} موظفاً · سنة ${year}${defaultDays != null ? ` · الرصيد الافتراضي ${defaultDays} يوم` : ''}`}
+        banner={error && <div className="sn-banner is-error" role="alert"><AlertTriangle size={15} /><span>{error}</span></div>}
+        footer={rows.length > 0 && (
+          <TableFoot
+            shown={rows.length} total={total} page={page} lastPage={lastPage}
+            onPage={value => { setPage(value); fetchRows(value) }}
+          />
+        )}
+      >
+        {!loading && rows.length === 0 ? (
+          <EmptyState icon={Inbox} title="لا يوجد موظفون مطابقون للتصفية" />
+        ) : (
+          <table className="sn-table">
+            <thead>
+              <tr>
+                {columns.map((column, i) => (
+                  <SortableTh
+                    key={column.label || i} label={column.label} field={column.field} title={column.title}
+                    sort={sort} onSort={setSort} align={column.center ? 'center' : 'right'}
+                  />
+                ))}
+              </tr>
+            </thead>
             <tbody>
-              {loading ? [0, 1, 2, 3, 4].map(index => <tr key={index}>{columns.map((column, cell) => <td key={column.label} style={{ padding: '12px 16px' }}><div style={{ height: 16, width: cell === 0 ? 150 : 70, borderRadius: 3, background: 'var(--c-surface-2)', animation: 'pulse 1.5s ease-in-out infinite' }} /></td>)}</tr>)
-                : rows.map((row, index) => <BalanceRow key={row.user?.id ?? index} row={row} defaultDays={defaultDays} last={index === rows.length - 1} onEdit={setEditing} />)}
+              {loading
+                ? <SkeletonRows cols={columns.length} />
+                : rows.map((row, index) => <BalanceRow key={row.user?.id ?? index} row={row} defaultDays={defaultDays} onEdit={setEditing} />)}
             </tbody>
           </table>
-        </div>
-        {!loading && rows.length === 0 && <div className="site-grid-light" style={{ padding: '56px 20px', textAlign: 'center' }}><Inbox size={32} style={{ color: 'var(--c-text-3)', marginBottom: 12 }} /><p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 14, fontWeight: 600 }}>لا يوجد موظفون مطابقون للتصفية</p></div>}
-        {lastPage > 1 && <div style={{ padding: '12px 20px', borderTop: '1px solid var(--c-border)', display: 'flex', justifyContent: 'center', gap: 6 }}>
-          <PagBtn disabled={page <= 1} onClick={() => { setPage(page - 1); fetchRows(page - 1) }}>‹</PagBtn>
-          {Array.from({ length: lastPage }, (_, index) => index + 1).map(value => <PagBtn key={value} active={value === page} onClick={() => { setPage(value); fetchRows(value) }}>{value}</PagBtn>)}
-          <PagBtn disabled={page >= lastPage} onClick={() => { setPage(page + 1); fetchRows(page + 1) }}>›</PagBtn>
-        </div>}
-      </div>
+        )}
+      </TableCard>
+
       {editing && <EditLeaveBalanceModal row={editing} defaultDays={defaultDays} selectedYear={year} onClose={() => setEditing(null)} onSaved={saveRow} />}
-    </div>
+    </Page>
   )
 }

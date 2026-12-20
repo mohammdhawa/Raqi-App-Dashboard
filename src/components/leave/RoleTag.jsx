@@ -8,12 +8,7 @@ import { leaveRoleLabel } from '../../utils/leave'
 
 export default function RoleTag({ role }) {
   return (
-    <span style={{
-      fontSize: 12, fontWeight: 800, borderRadius: 2, padding: '2px 7px', flexShrink: 0,
-      whiteSpace: 'nowrap',
-      background: role === 'chief' ? 'var(--c-accent-tint)' : 'rgba(29,84,70,0.09)',
-      color: role === 'chief' ? 'var(--c-accent-text)' : 'var(--c-primary)',
-    }}>
+    <span className={`sn-pill sn-pill-icon ${role === 'chief' ? 'sn-tone-sand' : 'sn-tone-sage'}`} style={{ flexShrink: 0 }}>
       {leaveRoleLabel(role)}
     </span>
   )
