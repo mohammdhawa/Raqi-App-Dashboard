@@ -19,7 +19,9 @@
 // happened, not justifying a decision. It reaches the employee when given.
 
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarCheck, Loader2, ShieldCheck, TriangleAlert, X } from 'lucide-react'
+import { AlertTriangle, CalendarCheck, Loader2, ShieldCheck, TriangleAlert } from 'lucide-react'
+import Button from '../ui/Button'
+import FormDialog from '../ui/FormDialog'
 import { useToast } from '../ui/Toast'
 import DeductsBalanceBadge from '../ui/DeductsBalanceBadge'
 import {
@@ -56,18 +58,9 @@ function dayBefore(key) {
 }
 
 function Note({ icon: Icon, tone = 'info', children }) {
-  const tones = {
-    warn: { bg: 'var(--c-pending-bg)',    border: 'color-mix(in srgb, var(--c-pending) 13%, transparent)',   color: 'var(--c-pending)' },
-    info: { bg: 'var(--c-primary-light)', border: 'rgba(29,84,70,0.16)', color: 'var(--c-primary)' },
-  }
-  const t = tones[tone]
   return (
-    <div style={{
-      display: 'flex', gap: 9, padding: '10px 12px', borderRadius: 4,
-      background: t.bg, border: `1px solid ${t.border}`,
-    }}>
-      <Icon size={15} style={{ color: t.color, flexShrink: 0, marginTop: 1 }} />
-      <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: 'var(--c-text-2)' }}>{children}</p>
+    <div className={`sn-note ${tone === 'warn' ? 'is-warn' : 'is-info'}`}>
+      <Icon size={14} /><span>{children}</span>
     </div>
   )
 }
@@ -191,61 +184,25 @@ export default function ReturnToWorkModal({ target, onClose, onDone }) {
     : ''
 
   return (
-    <div
-      onClick={() => { if (!submitting) onClose() }}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(14,22,19,0.5)',
-        backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
-      }}
+    <FormDialog
+      icon={CalendarCheck} title={LEAVE_COPY.returnToWorkTitle}
+      subtitle={`${target?.name ?? '—'} · ${fmtDay(start)} — ${fmtDay(end)}`}
+      onClose={onClose} busy={submitting} width={460}
+      footer={(
+        <>
+          <Button onClick={submit} disabled={submitting || !canSubmit}>
+            {submitting ? <Loader2 size={15} className='animate-spin' /> : <CalendarCheck size={15} />}
+            {LEAVE_COPY.returnToWork}
+          </Button>
+          <Button variant='ghost' onClick={onClose} disabled={submitting}>إلغاء</Button>
+        </>
+      )}
     >
-      <div
-        role='dialog' aria-modal='true' aria-label={LEAVE_COPY.returnToWorkTitle}
-        onClick={e => e.stopPropagation()}
-        style={{
-          width: 'min(460px, 100%)', maxHeight: 'calc(100vh - 40px)', overflowY: 'auto',
-          background: 'var(--c-card)', borderRadius: 8, boxShadow: 'var(--sh-card-lg)',
-        }}
-      >
-        {/* Header */}
-        <div style={{
-          padding: '16px 20px', borderBottom: '1px solid var(--c-border)',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-        }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 800, color: 'var(--c-text)' }}>
-              <CalendarCheck size={17} style={{ color: 'var(--c-primary)', flexShrink: 0 }} />
-              {LEAVE_COPY.returnToWorkTitle}
-            </div>
-            <div style={{
-              fontSize: 12, color: 'var(--c-text-3)', marginTop: 4,
-              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-            }}>
-              {target?.name ?? '—'} · {fmtDay(start)} — {fmtDay(end)}
-            </div>
-          </div>
-          <button
-            type='button' onClick={onClose} disabled={submitting} title='إغلاق'
-            style={{
-              width: 34, height: 34, borderRadius: 4, flexShrink: 0,
-              border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)',
-              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-            }}
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 15 }}>
+      <div className='sn-stack'>
 
           {/* The leave being ended, and who granted it — the decision that is
               deliberately NOT being undone here. */}
-          <div style={{
-            padding: '11px 13px', borderRadius: 4,
-            background: 'var(--c-primary-light)', border: '1px solid rgba(29,84,70,0.16)',
-            display: 'flex', flexDirection: 'column', gap: 6,
-          }}>
+          <div className='sn-excusecard' style={{ '--tone': 'var(--c-primary)', background: 'var(--c-surface)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--c-primary)' }}>
                 {target?.leaveTypeName ?? 'إجازة معتمدة'}
@@ -262,25 +219,17 @@ export default function ReturnToWorkModal({ target, onClose, onDone }) {
           {/* Return date — bounded by the leave, so the form cannot offer a
               date the endpoint would refuse. */}
           <div>
-            <label style={{
-              display: 'block', fontSize: 12, fontWeight: 700,
-              color: 'var(--c-text-2)', marginBottom: 6,
-            }}>
+            <label className='sn-countlabel'>
               {LEAVE_COPY.returnToWorkDate}
             </label>
             <input
               type='date' value={returnedOn} min={start} max={end}
               onChange={e => { setReturnedOn(e.target.value); setError('') }}
-              style={{
-                width: '100%', height: 40, borderRadius: 4, background: 'var(--c-card)',
-                border: `1px solid ${inRange ? 'var(--c-border)' : 'var(--c-rejected)'}`,
-                padding: '0 12px', fontSize: 13, fontFamily: 'var(--font-sans)',
-                color: 'var(--c-text)', outline: 'none',
-              }}
+              className={`sn-input ${inRange ? '' : 'is-error'}`}
             />
-            <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--c-text-3)', lineHeight: 1.6 }}>
+            <div className='sn-field-hint'>
               {LEAVE_COPY.returnToWorkDateHint}
-            </p>
+              </div>
           </div>
 
           {/* Which of the two endings this date produces, and the refund only
@@ -301,73 +250,23 @@ export default function ReturnToWorkModal({ target, onClose, onDone }) {
 
           {/* Optional — see the header comment. */}
           <div>
-            <label style={{
-              display: 'flex', alignItems: 'center', gap: 6,
-              fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', marginBottom: 6,
-            }}>
+            <label className='sn-countlabel'>
               {LEAVE_COPY.returnToWorkReason}
-              <span style={{ marginInlineStart: 'auto', fontSize: 12, fontWeight: 600, color: 'var(--c-text-3)', fontVariantNumeric: 'tabular-nums' }}>
-                {reason.length}/{REASON_MAX}
-              </span>
+              <span className='num'>{reason.length}/{REASON_MAX}</span>
             </label>
             <textarea
               value={reason} maxLength={REASON_MAX} rows={3}
               onChange={e => { setReason(e.target.value); setReasonError('') }}
               placeholder={LEAVE_COPY.returnToWorkReasonPlaceholder}
-              style={{
-                width: '100%', borderRadius: 4, background: 'var(--c-card)',
-                border: `1px solid ${reasonError ? 'var(--c-rejected)' : 'var(--c-border)'}`,
-                padding: '10px 12px', fontSize: 13, fontFamily: 'var(--font-sans)',
-                color: 'var(--c-text)', outline: 'none', resize: 'vertical', lineHeight: 1.6,
-              }}
+              className={`sn-input ${reasonError ? 'is-error' : ''}`}
             />
             {reasonError
-              ? <p style={{ margin: '6px 0 0', fontSize: 12, fontWeight: 600, color: 'var(--c-rejected)' }}>{reasonError}</p>
-              : <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--c-text-3)', lineHeight: 1.6 }}>{LEAVE_COPY.returnToWorkReasonHint}</p>}
+              ? <div className='sn-field-error'>{reasonError}</div>
+              : <div className='sn-field-hint'>{LEAVE_COPY.returnToWorkReasonHint}</div>}
           </div>
 
-          {error && (
-            <div style={{
-              fontSize: 12, fontWeight: 600, color: 'var(--c-rejected)', lineHeight: 1.7,
-              background: 'var(--c-rejected-bg)', padding: '9px 12px', borderRadius: 4,
-            }}>
-              {error}
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div style={{
-          padding: '14px 20px', borderTop: '1px solid var(--c-border)',
-          display: 'flex', justifyContent: 'flex-start', gap: 10,
-        }}>
-          <button
-            type='button' onClick={submit} disabled={submitting || !canSubmit}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 7, height: 40, padding: '0 18px', borderRadius: 4,
-              background: 'var(--c-primary)', color: 'var(--c-on-primary)', border: 'none',
-              fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
-              cursor: (submitting || !canSubmit) ? 'default' : 'pointer',
-              opacity: (submitting || !canSubmit) ? 0.6 : 1,
-            }}
-            className='hover:opacity-90'
-          >
-            {submitting ? <Loader2 size={15} className='animate-spin' /> : <CalendarCheck size={15} />}
-            {LEAVE_COPY.returnToWork}
-          </button>
-          <button
-            type='button' onClick={onClose} disabled={submitting}
-            style={{
-              height: 40, padding: '0 18px', borderRadius: 4, background: 'var(--c-card)',
-              border: '1px solid var(--c-border)', fontFamily: 'var(--font-sans)',
-              fontSize: 13, fontWeight: 700, color: 'var(--c-text-2)',
-              cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.6 : 1,
-            }}
-          >
-            إلغاء
-          </button>
-        </div>
+          {error && <div className='sn-note is-error' role='alert'><AlertTriangle size={14} /><span>{error}</span></div>}
       </div>
-    </div>
+    </FormDialog>
   )
 }

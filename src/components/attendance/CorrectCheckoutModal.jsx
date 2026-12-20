@@ -7,7 +7,9 @@
 // later. Both open this.
 
 import { useState, useEffect } from 'react'
-import { X, AlertTriangle, ShieldCheck, Loader2 } from 'lucide-react'
+import { AlertTriangle, ShieldCheck, Loader2 } from 'lucide-react'
+import Button from '../ui/Button'
+import FormDialog, { DialogField } from '../ui/FormDialog'
 import api from '../../services/api'
 import { useToast } from '../ui/Toast'
 import { parseApiDate, formatTime } from '../../utils/attendanceCapture'
@@ -102,116 +104,44 @@ export default function CorrectCheckoutModal({ target, onClose, onDone }) {
   const disabled = submitting || timeInvalid || !recordId
 
   return (
-    <div
-      onClick={() => { if (!submitting) onClose() }}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(14,22,19,0.5)',
-        backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
-      }}
-    >
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{ width: 'min(440px, 100%)', background: 'var(--c-card)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card-lg)' }}
-      >
-        {/* Header */}
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--c-text)' }}>تصحيح الخروج المنسي</div>
-            <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {target?.name ?? '—'} — دخول {formatTime(target?.checkInTime) || '—'}
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            style={{ width: 34, height: 34, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div style={{
-            display: 'flex', gap: 9, padding: '10px 12px', borderRadius: 4,
-            background: 'var(--c-pending-bg)', border: '1px solid color-mix(in srgb, var(--c-pending) 13%, transparent)',
-          }}>
-            <AlertTriangle size={15} style={{ color: 'var(--c-pending)', flexShrink: 0, marginTop: 1 }} />
-            <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: 'var(--c-text-2)' }}>
-              لم يُسجِّل الموظف خروجه وأُغلق اليوم تلقائياً. حدّد وقت الخروج الفعلي ليُحتسب وقت العمل،
-              وسيُسجَّل اسمك ووقت التصحيح في سجل المراجعة.
-            </p>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', marginBottom: 6 }}>
-              وقت الخروج الفعلي
-            </label>
-            <input
-              type="datetime-local" value={datetime} min={minAttribute(target?.checkInTime)}
-              onChange={e => setDatetime(e.target.value)}
-              style={{
-                width: '100%', height: 40, borderRadius: 4, border: '1px solid var(--c-border)',
-                background: 'var(--c-card)', padding: '0 12px', fontSize: 13, fontFamily: 'var(--font-sans)',
-                color: 'var(--c-text)', outline: 'none',
-              }}
-            />
-            {liveError && (
-              <p style={{ margin: '6px 0 0', fontSize: 12, fontWeight: 600, color: 'var(--c-rejected)' }}>
-                {liveError}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', marginBottom: 6 }}>
-              ملاحظة (اختياري)
-            </label>
-            <textarea
-              value={note} onChange={e => setNote(e.target.value)} rows={2}
-              placeholder="سبب التصحيح أو مرجعه..."
-              style={{
-                width: '100%', borderRadius: 4, border: '1px solid var(--c-border)',
-                background: 'var(--c-card)', padding: '10px 12px', fontSize: 13, fontFamily: 'var(--font-sans)',
-                color: 'var(--c-text)', outline: 'none', resize: 'vertical', lineHeight: 1.6,
-              }}
-            />
-          </div>
-
-          {error && (
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-rejected)', background: 'var(--c-rejected-bg)', padding: '8px 12px', borderRadius: 4 }}>
-              {error}
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div style={{ padding: '14px 20px', borderTop: '1px solid var(--c-border)', display: 'flex', justifyContent: 'flex-start', gap: 10 }}>
-          <button
-            onClick={submit} disabled={disabled}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 7, height: 40, padding: '0 18px', borderRadius: 4,
-              background: 'var(--c-primary)', color: 'var(--c-on-primary)', border: 'none',
-              fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
-              cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.7 : 1,
-            }}
-            className="hover:opacity-90"
-          >
+    <FormDialog
+      icon={ShieldCheck} title="تصحيح الخروج المنسي"
+      subtitle={`${target?.name ?? '—'} — دخول ${formatTime(target?.checkInTime) || '—'}`}
+      onClose={onClose} busy={submitting} width={440}
+      footer={(
+        <>
+          <Button onClick={submit} disabled={disabled}>
             {submitting ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}
             تأكيد التصحيح
-          </button>
-          <button
-            onClick={onClose} disabled={submitting}
-            style={{
-              height: 40, padding: '0 18px', borderRadius: 4, background: 'var(--c-card)', border: '1px solid var(--c-border)',
-              fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, color: 'var(--c-text-2)',
-              cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.6 : 1,
-            }}
-          >
-            إلغاء
-          </button>
-        </div>
+          </Button>
+          <Button variant="ghost" onClick={onClose} disabled={submitting}>إلغاء</Button>
+        </>
+      )}
+    >
+      <div className="sn-note is-warn" style={{ marginBottom: 15 }}>
+        <AlertTriangle size={14} />
+        <span>
+          لم يُسجِّل الموظف خروجه وأُغلق اليوم تلقائياً. حدّد وقت الخروج الفعلي ليُحتسب وقت العمل،
+          وسيُسجَّل اسمك ووقت التصحيح في سجل المراجعة.
+        </span>
       </div>
-    </div>
+
+      <DialogField label="وقت الخروج الفعلي" error={liveError}>
+        <input
+          type="datetime-local" value={datetime} min={minAttribute(target?.checkInTime)}
+          onChange={e => setDatetime(e.target.value)}
+          className={`sn-input ${liveError ? 'is-error' : ''}`}
+        />
+      </DialogField>
+
+      <DialogField label="ملاحظة (اختياري)" style={{ marginBottom: error ? 15 : 0 }}>
+        <textarea
+          value={note} onChange={e => setNote(e.target.value)} rows={2}
+          placeholder="سبب التصحيح أو مرجعه..." className="sn-input"
+        />
+      </DialogField>
+
+      {error && <div className="sn-note is-error" role="alert"><AlertTriangle size={14} /><span>{error}</span></div>}
+    </FormDialog>
   )
 }
