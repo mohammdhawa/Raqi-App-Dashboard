@@ -29,6 +29,8 @@
   --c-accent-on-dark: #e2d5a9;   /* bronze as text on the brand-green blocks */
   --c-accent-tint: #f6edda;
   --c-accent-soft: rgba(129, 99, 45, 0.18);
+  --c-focus: color-mix(in srgb, var(--c-active) 18%, transparent);
+  --c-upload-edge: #85a28e;
 
   /* Surfaces: soft sage page, white panels, sunken wells */
   --c-bg: #f4f5ef;
@@ -114,6 +116,8 @@
   --c-accent-on-dark: #e2d5a9;
   --c-accent-tint: #403728;
   --c-accent-soft: rgba(237, 204, 141, 0.16);
+  --c-focus: color-mix(in srgb, var(--c-active) 22%, transparent);
+  --c-upload-edge: #55705d;
 
   --c-bg: #121917;
   --c-card: #1c2521;
