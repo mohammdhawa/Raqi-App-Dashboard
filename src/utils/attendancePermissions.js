@@ -1,14 +1,36 @@
 /**
  * Who reaches the attendance reports — the backend's `attendance.report.view`
  * gate, verbatim. Admins and can_view_attendance users always do; a manager or
- * chief only while their `team_attendance_access` switch is on. The switch
- * defaults to on, so a session cached before the field existed reads as on.
+ * chief only while their `team_attendance_access` switch is on; anyone an
+ * administrator granted attendance tracking over units. The switch defaults to
+ * on, so a session cached before the field existed reads as on.
  */
 export function canViewAttendanceReports(user) {
   if (!user) return false
   if (user.role === 'admin' || user.can_view_attendance) return true
+  if (hasAttendanceGrant(user)) return true
 
   return ['manager', 'chief'].includes(user.role) && user.team_attendance_access !== false
+}
+
+/**
+ * Whether an administrator granted this user attendance tracking beyond the
+ * people they supervise (/me `attendance_view_scope`): over the whole
+ * organization, or over particular departments, sections or offices.
+ */
+export function hasAttendanceGrant(user) {
+  const scope = user?.attendance_view_scope
+  return Boolean(scope && (scope.organization || scope.units?.length))
+}
+
+/**
+ * Whether the viewer may act on a listed person — excuse an absence, correct
+ * a checkout, record a return to work — or only watch them through a unit
+ * granted for tracking. The server marks each row `can_manage`; a row from a
+ * backend that predates the flag reads as manageable, as it was then.
+ */
+export function canManageRow(row) {
+  return row?.can_manage !== false
 }
 
 /**

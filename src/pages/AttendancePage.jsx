@@ -28,7 +28,8 @@ import { SearchInput, WorkLocationSelect } from '../components/attendance/filter
 import { ExportButton, SortableTh, PerPageSelect, ToggleChip, MultiSelect } from '../components/attendance/controls'
 import { sortParams } from '../utils/attendanceQuery'
 import { useDeptsSections } from '../utils/useDeptSections'
-import { attendanceFilterScope } from '../utils/attendanceScope'
+import { attendanceFilterScope, pickableDepartments } from '../utils/attendanceScope'
+import { canManageRow } from '../utils/attendancePermissions'
 
 // The system is single-timezone (Asia/Damascus). `recorded_at` is serialized
 // as UTC ISO by the backend, so pin formatting to Damascus — otherwise times
@@ -289,9 +290,13 @@ function AbsentRow({ user, onExcuse }) {
       <td><span className="sn-pill sn-tone-rose">غائب</span></td>
       <td>
         <div className="sn-rowactions">
-          <Button variant="ghost" size="sm" onClick={() => onExcuse(user)}>
-            <ShieldPlus size={13} /> تسجيل عذر / إجازة
-          </Button>
+          {/* Someone seen only through a unit granted for tracking is watched,
+              not managed: the server would refuse the excuse. */}
+          {canManageRow(user) ? (
+            <Button variant="ghost" size="sm" onClick={() => onExcuse(user)}>
+              <ShieldPlus size={13} /> تسجيل عذر / إجازة
+            </Button>
+          ) : <span className="sn-muted">—</span>}
         </div>
       </td>
     </tr>
@@ -352,7 +357,7 @@ function LeaveRow({ item, onUndoExcuse, onReturnToWork }) {
           leave at the days actually taken and frees the day for a check-in. */}
       <td>
         <div className="sn-rowactions">
-          {item.id == null ? (
+          {item.id == null || !canManageRow(item) ? (
             <span className="sn-muted">—</span>
           ) : item.is_excuse ? (
             <Button variant="ghost" size="sm" onClick={() => onUndoExcuse(item)} title={LEAVE_COPY.undoExcuseTitle}>
@@ -418,8 +423,9 @@ export default function AttendancePage() {
   const { user, canViewLocations, canViewAttempts } = useAuth()
   const toast = useToast()
   // Which unit pickers this viewer gets — the server scopes every listing to
-  // the people they supervise (D2); see utils/attendanceScope.
-  const filterScope = attendanceFilterScope(user)
+  // the people they supervise (D2) and the units they were granted tracking
+  // over; see utils/attendanceScope.
+  const filterScope = useMemo(() => attendanceFilterScope(user, { withGrants: true }), [user])
   const hasFullAccess = filterScope.pickDepartment
   const showSections = hasFullAccess || filterScope.departmentId != null
   // The daily report's «تسجيلات مرفوضة» tab links here with ?rejected=1 to show
@@ -813,7 +819,7 @@ export default function AttendancePage() {
 
   const cols = isAbsent ? TABLE_COLS_ABSENT : isLeave ? TABLE_COLS_LEAVE : TABLE_COLS
   const unitProps = {
-    hasFullAccess, showSections, departments, departmentIds, setDepartmentIds,
+    hasFullAccess, showSections, departments: pickableDepartments(departments, filterScope), departmentIds, setDepartmentIds,
     sections, sectionIds, setSectionIds, employees, userIds, setUserIds,
   }
   const resolvedDay = isAbsent ? resolvedDate : isLeave ? leaveResolvedDate : ''
@@ -830,9 +836,11 @@ export default function AttendancePage() {
     <Page>
       <PageHeader
         title="الحضور والانصراف"
-        subtitle={hasFullAccess
+        subtitle={filterScope.seesAll
           ? 'سجلات حضور وانصراف جميع الموظفين، مع موقع التسجيل والصورة الموثّقة لكل عملية.'
-          : 'سجلات حضور وانصراف الموظفين الذين تشرف عليهم، مع موقع التسجيل والصورة الموثّقة لكل عملية.'}
+          : hasFullAccess
+            ? 'سجلات حضور وانصراف الموظفين الذين تشرف عليهم والوحدات المخوّل بمتابعتها، مع موقع التسجيل والصورة الموثّقة لكل عملية.'
+            : 'سجلات حضور وانصراف الموظفين الذين تشرف عليهم، مع موقع التسجيل والصورة الموثّقة لكل عملية.'}
         actions={isAbsent ? (
           <ExportButton url="/attendance/absent-today" params={buildAbsentFilters()} filename="absent-today.xlsx" />
         ) : isLeave ? (

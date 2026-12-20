@@ -8,11 +8,15 @@ import { extractErrorMessage } from '../documents/shared'
 import {
   DOMAIN_LABELS, SCOPE_LABELS, permissionLabel, sourceLabel,
 } from '../../utils/permissionLabels'
+import { buildOverrides, overridesSignature, splitOverrides } from '../../utils/permissionOverrides'
+import UnitGrantsEditor from './UnitGrantsEditor'
 
 // A user's effective permissions, where each comes from (a role, a unit they
 // belong to, or an override), and the per-user overrides: «منح» adds a
 // permission the user would not otherwise have, «حجب» removes one they
 // inherit. Saving replaces the user's overrides with the ones chosen here.
+// A permission the catalog marks `unit_scopable` may instead be granted over
+// particular departments, sections or offices (UnitGrantsEditor).
 
 const EFFECTS = [
   { value: '', label: 'موروثة' },
@@ -40,13 +44,16 @@ export default function UserPermissionsDrawer({ user, onClose, onSaved }) {
   const [catalog, setCatalog] = useState(null)
   const [data, setData] = useState(null)
   const [overrides, setOverrides] = useState({}) // { [key]: 'grant' | 'deny' }
+  const [unitGrants, setUnitGrants] = useState({}) // { [key]: [{ scope, unit_id, unit }] }
   const [search, setSearch] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
   const apply = payload => {
     setData(payload)
-    setOverrides(Object.fromEntries((payload.overrides ?? []).map(o => [o.permission, o.effect])))
+    const { effects, unitGrants: grants } = splitOverrides(payload.overrides ?? [])
+    setOverrides(effects)
+    setUnitGrants(grants)
   }
 
   useEffect(() => {
@@ -82,11 +89,7 @@ export default function UserPermissionsDrawer({ user, onClose, onSaved }) {
     setSaving(true)
     setError('')
     try {
-      const body = {
-        overrides: Object.entries(overrides)
-          .filter(([, effect]) => effect)
-          .map(([permission, effect]) => ({ permission, effect })),
-      }
+      const body = { overrides: buildOverrides(overrides, unitGrants) }
       const res = await api.put(`/admin/users/${user.id}/permission-overrides`, body)
       apply(res.data)
       await onSaved?.()
@@ -98,8 +101,7 @@ export default function UserPermissionsDrawer({ user, onClose, onSaved }) {
   }
 
   const units = data?.user?.units ?? []
-  const changed = data && JSON.stringify(Object.fromEntries((data.overrides ?? []).map(o => [o.permission, o.effect])))
-    !== JSON.stringify(Object.fromEntries(Object.entries(overrides).filter(([, v]) => v)))
+  const changed = data && overridesSignature(data.overrides ?? []) !== overridesSignature(buildOverrides(overrides, unitGrants))
 
   return (
     <Drawer
@@ -157,6 +159,16 @@ export default function UserPermissionsDrawer({ user, onClose, onSaved }) {
                       ? inherited.map(sourceLabel).join(' · ')
                       : 'غير موروثة'}
                   </small>
+                  {/* Unit grants stand in for an organization-wide one: shown
+                      while the permission is inherited, not while it is
+                      granted to everyone or denied outright. */}
+                  {p.unit_scopable && !overrides[p.key] && (
+                    <UnitGrantsEditor
+                      label={p.label}
+                      value={unitGrants[p.key] ?? []}
+                      onChange={grants => setUnitGrants(g => ({ ...g, [p.key]: grants }))}
+                    />
+                  )}
                 </div>
                 <EffectSwitch
                   label={p.label}

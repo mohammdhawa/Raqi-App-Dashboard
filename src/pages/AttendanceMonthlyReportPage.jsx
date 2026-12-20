@@ -16,7 +16,7 @@ import GeoIndicators from '../components/attendance/GeoIndicators'
 import { ExportButton, SortableTh, ToggleChip } from '../components/attendance/controls'
 import { sortParams } from '../utils/attendanceQuery'
 import { useDeptSections } from '../utils/useDeptSections'
-import { attendanceFilterScope } from '../utils/attendanceScope'
+import { attendanceFilterScope, pickableDepartments } from '../utils/attendanceScope'
 
 // Business rules run in Asia/Damascus; the from/to we send are plain Y-m-d
 // strings, so build them from local calendar fields (never toISOString, which
@@ -185,7 +185,7 @@ export default function AttendanceMonthlyReportPage() {
   const navigate = useNavigate()
   // Which unit pickers this viewer gets — the server scopes every listing to
   // the people they supervise (D2); see utils/attendanceScope.
-  const filterScope = attendanceFilterScope(user)
+  const filterScope = attendanceFilterScope(user, { withGrants: true })
   const hasFullAccess = filterScope.pickDepartment
   const showSections = hasFullAccess || filterScope.departmentId != null
 
@@ -389,7 +389,7 @@ export default function AttendanceMonthlyReportPage() {
         </div>
         <ToggleChip label="الشهر الماضي" active={isLastMonth} onChange={() => setRange(lastMonthRange())} />
         <ToggleChip label="هذا الشهر" active={isThisMonth} onChange={() => setRange(thisMonthRange())} />
-        {hasFullAccess && <DepartmentSelect departments={departments} value={departmentId} onChange={setDepartmentId} />}
+        {hasFullAccess && <DepartmentSelect departments={pickableDepartments(departments, filterScope)} value={departmentId} onChange={setDepartmentId} />}
         {/* A department manager sees it too — fed from the department they run */}
         {showSections && <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={hasFullAccess && !departmentId} />}
         {canViewLocations && <WorkLocationSelect value={workLocationId} onChange={setWorkLocationId} />}

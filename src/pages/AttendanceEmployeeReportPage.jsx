@@ -129,7 +129,7 @@ function TimeCell({ time }) {
   return <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{t}</span>
 }
 
-function DayRow({ day, onExcuse, onUndoExcuse, onCorrect }) {
+function DayRow({ day, manageable = true, onExcuse, onUndoExcuse, onCorrect }) {
   const dim = day.status === 'off'
   // A day inside a leave/excuse span names the span in `leave_type` whatever
   // its status, so the whole range shades — including any non-working day in
@@ -226,7 +226,9 @@ function DayRow({ day, onExcuse, onUndoExcuse, onCorrect }) {
           compete for the cell. */}
       <td>
         <div className="sn-rowactions">
-          {canCorrect ? (
+          {/* None for an employee seen only through a unit granted for
+              tracking: watching is not managing, and the server says no. */}
+          {!manageable ? null : canCorrect ? (
             <Button size="sm" onClick={() => onCorrect(day)} title="تسجيل وقت الخروج الفعلي ليُحتسب وقت العمل">
               <Clock size={13} /> تصحيح الخروج
             </Button>
@@ -477,7 +479,7 @@ export default function AttendanceEmployeeReportPage() {
                 {loading
                   ? <SkeletonRows cols={COLS.length} rows={7} />
                   : days.map((d, idx) => (
-                      <DayRow key={d.date ?? idx} day={d} onExcuse={setExcuseDay} onUndoExcuse={setUndoDay} onCorrect={setCorrectDay} />
+                      <DayRow key={d.date ?? idx} day={d} manageable={report?.can_manage !== false} onExcuse={setExcuseDay} onUndoExcuse={setUndoDay} onCorrect={setCorrectDay} />
                     ))}
               </tbody>
             </table>
