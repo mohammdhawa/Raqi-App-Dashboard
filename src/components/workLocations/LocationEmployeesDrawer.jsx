@@ -102,7 +102,7 @@ function EmployeeRow({ person, locationId, targets, canAssign, onMoved }) {
 }
 
 const iconBtn = {
-  width: 30, height: 30, borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff',
+  width: 30, height: 30, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
   color: 'var(--c-text-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
 }
 

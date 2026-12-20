@@ -108,7 +108,7 @@ function Toggle({ checked, onChange }) {
         insetInlineEnd: checked ? 2 : 'auto',
         insetInlineStart: checked ? 'auto' : 2,
         width: 18, height: 18, borderRadius: '50%',
-        background: '#fff', transition: 'all .18s',
+        background: 'var(--c-card)', transition: 'all .18s',
         boxShadow: '0 1px 3px rgba(0,0,0,0.18)',
       }} />
     </div>
@@ -123,8 +123,8 @@ function RowBtn({ children, danger, onClick, title }) {
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{
         width: 32, height: 32, borderRadius: 4,
-        border: `1px solid ${danger && hov ? '#F4C9C6' : 'var(--c-border)'}`,
-        background: danger && hov ? 'var(--c-rejected-bg)' : '#fff',
+        border: `1px solid ${danger && hov ? 'var(--c-rejected-border)' : 'var(--c-border)'}`,
+        background: danger && hov ? 'var(--c-rejected-bg)' : 'var(--c-card)',
         color: danger && hov ? 'var(--c-rejected)' : 'var(--c-text-2)',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         cursor: 'pointer', transition: 'all .14s',
@@ -154,7 +154,7 @@ function SortableField({ field, onEdit, onDelete }) {
         transition,
         opacity: isDragging ? 0.45 : 1,
         display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px',
-        background: isDragging ? 'var(--c-surface)' : '#fff',
+        background: isDragging ? 'var(--c-surface)' : 'var(--c-card)',
         borderBottom: '1px solid var(--c-border)',
         borderRadius: isDragging ? 10 : 0,
         boxShadow: isDragging ? 'var(--sh-card-lg)' : 'none',
@@ -264,7 +264,7 @@ function FieldPanel({ initial, onSave, onCancel }) {
                 style={{
                   display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
                   padding: '12px 8px', borderRadius: 4,
-                  border: '1.5px solid var(--c-border)', background: '#fff',
+                  border: '1.5px solid var(--c-border)', background: 'var(--c-card)',
                   cursor: 'pointer', transition: 'all .14s', fontFamily: 'var(--font-sans)',
                 }}
                 onMouseEnter={e => {
@@ -273,7 +273,7 @@ function FieldPanel({ initial, onSave, onCancel }) {
                 }}
                 onMouseLeave={e => {
                   e.currentTarget.style.borderColor = 'var(--c-border)'
-                  e.currentTarget.style.background = '#fff'
+                  e.currentTarget.style.background = 'var(--c-card)'
                 }}
               >
                 <div style={{
@@ -384,7 +384,7 @@ function FieldPanel({ initial, onSave, onCancel }) {
                   onClick={() => setOptions(options.filter((_, j) => j !== i))}
                   style={{
                     width: 38, height: 38, borderRadius: 4, flexShrink: 0,
-                    border: '1px solid var(--c-border)', background: '#fff',
+                    border: '1px solid var(--c-border)', background: 'var(--c-card)',
                     color: 'var(--c-text-3)', cursor: 'pointer',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                   }}
@@ -439,7 +439,7 @@ function FieldPanel({ initial, onSave, onCancel }) {
                   onClick={() => setColumns(columns.filter((_, j) => j !== i))}
                   style={{
                     width: 38, height: 38, borderRadius: 4, flexShrink: 0,
-                    border: '1px solid var(--c-border)', background: '#fff',
+                    border: '1px solid var(--c-border)', background: 'var(--c-card)',
                     color: 'var(--c-text-3)', cursor: 'pointer',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                   }}
@@ -494,7 +494,7 @@ function EditFieldModal({ field, onSave, onClose }) {
       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
     }}>
       <div style={{
-        width: 'min(460px, calc(100vw - 32px))', background: '#fff', borderRadius: 8,
+        width: 'min(460px, calc(100vw - 32px))', background: 'var(--c-card)', borderRadius: 8,
         boxShadow: 'var(--sh-card-lg)', overflow: 'hidden',
       }}>
         <div style={{
@@ -529,7 +529,7 @@ function EditFieldModal({ field, onSave, onClose }) {
 function LivePreview({ name, fields }) {
   return (
     <div style={{
-      background: '#fff', border: '1px solid var(--c-border)',
+      background: 'var(--c-card)', border: '1px solid var(--c-border)',
       borderRadius: 8, overflow: 'hidden',
     }}>
       <div style={{
@@ -542,7 +542,7 @@ function LivePreview({ name, fields }) {
 
       <div style={{ padding: 20 }}>
         <div style={{
-          background: '#fff', border: '1px solid var(--c-border)',
+          background: 'var(--c-card)', border: '1px solid var(--c-border)',
           borderRadius: 4, padding: '18px 16px',
           boxShadow: '0 1px 4px rgba(14,22,19,0.05)',
         }}>
@@ -602,7 +602,7 @@ function LivePreview({ name, fields }) {
                             </div>
                           ))}
                         </div>
-                        <div style={{ height: 32, background: '#fff' }} />
+                        <div style={{ height: 32, background: 'var(--c-card)' }} />
                       </>
                     ) : (
                       <div style={{ padding: '10px', fontSize: 12, color: 'var(--c-text-3)', textAlign: 'center' }}>
@@ -665,13 +665,13 @@ function BuilderSkeleton() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px]" style={{ gap: 24, alignItems: 'start' }}>
       <div>
-        <div style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, padding: 24, marginBottom: 20 }}>
+        <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, padding: 24, marginBottom: 20 }}>
           <div style={{ ...p, height: 16, width: 140, marginBottom: 20 }} />
           {[1, 2, 3, 4].map(i => (
             <div key={i} style={{ ...p, height: 42, marginBottom: 14, animationDelay: `${i * 0.08}s` }} />
           ))}
         </div>
-        <div style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden' }}>
+        <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden' }}>
           <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--c-border)' }}>
             <div style={{ ...p, height: 16, width: 100 }} />
           </div>
@@ -690,7 +690,7 @@ function BuilderSkeleton() {
         </div>
       </div>
       <div style={{ position: 'sticky', top: 84 }}>
-        <div style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, padding: 24 }}>
+        <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, padding: 24 }}>
           <div style={{ ...p, height: 16, width: 120, marginBottom: 20 }} />
           {[1, 2, 3, 4].map(i => (
             <div key={i} style={{ ...p, height: 36, marginBottom: 12, animationDelay: `${i * 0.08}s` }} />
@@ -883,7 +883,7 @@ export default function TemplateBuilderPage() {
         <div style={{
           display: 'flex', gap: 9, alignItems: 'flex-start',
           padding: '10px 16px', marginBottom: 16,
-          background: 'var(--c-rejected-bg)', border: '1px solid #F4C9C6',
+          background: 'var(--c-rejected-bg)', border: '1px solid var(--c-rejected-border)',
           borderRadius: 4, fontSize: 12.5, color: 'var(--c-rejected)', lineHeight: 1.6,
         }}>
           <AlertCircle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -910,7 +910,7 @@ export default function TemplateBuilderPage() {
 
             {/* Settings card */}
             <div style={{
-              background: '#fff', border: '1px solid var(--c-border)',
+              background: 'var(--c-card)', border: '1px solid var(--c-border)',
               borderRadius: 8, overflow: 'hidden',
               boxShadow: 'var(--sh-card)', marginBottom: 20,
             }}>
@@ -999,7 +999,7 @@ export default function TemplateBuilderPage() {
 
             {/* Fields card */}
             <div style={{
-              background: '#fff', border: '1px solid var(--c-border)',
+              background: 'var(--c-card)', border: '1px solid var(--c-border)',
               borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
             }}>
               <div style={{

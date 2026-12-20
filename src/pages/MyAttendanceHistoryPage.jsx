@@ -34,7 +34,7 @@ const TYPE_META = {
 
 const dateInputStyle = {
   height: 38, borderRadius: 4, border: '1px solid var(--c-border)',
-  background: '#fff', padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)',
+  background: 'var(--c-card)', padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)',
   color: 'var(--c-text-2)', outline: 'none', cursor: 'pointer',
 }
 
@@ -307,7 +307,7 @@ export default function MyAttendanceHistoryPage() {
           to="/attendance"
           style={{
             height: 38, padding: '0 14px', borderRadius: 4, flexShrink: 0,
-            background: '#fff', border: '1px solid var(--c-border)', color: 'var(--c-text-2)',
+            background: 'var(--c-card)', border: '1px solid var(--c-border)', color: 'var(--c-text-2)',
             fontSize: 12.5, fontWeight: 700, textDecoration: 'none',
             display: 'inline-flex', alignItems: 'center', gap: 7,
           }}
@@ -319,7 +319,7 @@ export default function MyAttendanceHistoryPage() {
 
       {/* Card */}
       <div style={{
-        background: '#fff', border: '1px solid var(--c-border)',
+        background: 'var(--c-card)', border: '1px solid var(--c-border)',
         borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
       }}>
 
@@ -452,7 +452,7 @@ export default function MyAttendanceHistoryPage() {
               onClick={() => setPage(Math.max(1, page - 1))} disabled={page <= 1}
               style={{
                 height: 34, padding: '0 14px', borderRadius: 4,
-                border: '1px solid var(--c-border)', background: '#fff',
+                border: '1px solid var(--c-border)', background: 'var(--c-card)',
                 fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700,
                 color: page <= 1 ? 'var(--c-text-3)' : 'var(--c-text-2)',
                 cursor: page <= 1 ? 'default' : 'pointer', opacity: page <= 1 ? 0.5 : 1,
@@ -467,7 +467,7 @@ export default function MyAttendanceHistoryPage() {
               onClick={() => setPage(Math.min(lastPage, page + 1))} disabled={page >= lastPage}
               style={{
                 height: 34, padding: '0 14px', borderRadius: 4,
-                border: '1px solid var(--c-border)', background: '#fff',
+                border: '1px solid var(--c-border)', background: 'var(--c-card)',
                 fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700,
                 color: page >= lastPage ? 'var(--c-text-3)' : 'var(--c-text-2)',
                 cursor: page >= lastPage ? 'default' : 'pointer', opacity: page >= lastPage ? 0.5 : 1,

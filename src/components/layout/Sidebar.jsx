@@ -1,111 +1,128 @@
-import { useState, useEffect, useCallback } from 'react'
-import { NavLink } from 'react-router-dom'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
+import { ChevronDown, LogOut } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../services/api'
-import {
-  LayoutDashboard, Inbox, Send, Plus,
-  Users, Building2, Layers, LayoutTemplate, History,
-  Settings, LogOut, Files, Fingerprint, CalendarCheck, ClipboardList, CalendarRange, WalletCards,
-  Megaphone, Tags, Network, UsersRound, MapPin, Radar, FileCheck2,
-} from 'lucide-react'
+import { NAV, canSee, linkMatches, menuMatches } from './nav'
 
-// Grouped by what the person is doing rather than by who may do it: every
-// group hides itself when none of its items are visible to the current user.
-const NAV = [
-  {
-    label: 'الرئيسية',
-    items: [
-      { label: 'لوحة المعلومات', icon: LayoutDashboard, path: '/dashboard' },
-      { label: 'تسجيل الحضور', icon: Fingerprint, path: '/attendance', show: (auth) => auth.canCheckAttendance },
-      // Whoever is the designated manager of a unit: who reports to them.
-      { label: 'فريقي', icon: UsersRound, path: '/team', show: (auth) => Boolean(auth.user?.managed_unit) },
-    ],
-  },
-  {
-    label: 'المستندات',
-    items: [
-      { label: 'الوارد', icon: Inbox, path: '/documents/inbox', roles: ['admin', 'chief', 'manager'] },
-      { label: 'الصادر', icon: Send, path: '/documents/sent',   roles: ['admin', 'chief', 'manager'] },
-      { label: 'مستند جديد', icon: Plus, path: '/documents/new', roles: ['admin', 'chief', 'manager'] },
-      { label: 'كل المستندات',    icon: Files,          path: '/admin/documents', roles: ['admin'] },
-      { label: 'قوالب المستندات', icon: LayoutTemplate, path: '/admin/templates', roles: ['admin'] },
-    ],
-  },
-  {
-    label: 'الحضور',
-    items: [
-      { label: 'الحضور والانصراف', icon: Fingerprint,   path: '/admin/attendance',         show: (auth) => auth.canViewAttendance },
-      { label: 'التقرير اليومي',    icon: ClipboardList, path: '/admin/attendance/report',  show: (auth) => auth.canViewAttendance },
-      { label: 'التقرير الشهري',    icon: CalendarRange, path: '/admin/attendance/monthly', show: (auth) => auth.canViewAttendance },
-      { label: 'تبريرات الحضور',    icon: FileCheck2,    path: '/admin/attendance/justifications', show: (auth) => auth.canReviewJustification },
-      { label: 'محاولات الحضور',    icon: Radar,         path: '/admin/attendance/attempts', show: (auth) => auth.canViewAttempts },
-      { label: 'أماكن العمل',       icon: MapPin,        path: '/admin/work-locations',    show: (auth) => auth.canViewLocations },
-    ],
-  },
-  {
-    label: 'الإجازات',
-    items: [
-      { label: 'إدارة الإجازات', icon: CalendarCheck, path: '/admin/leave',          roles: ['admin', 'manager', 'chief', 'employee'] },
-      { label: 'سجل الإجازات',   icon: CalendarRange, path: '/admin/leave-register', show: (auth) => auth.canViewLeaveRegister },
-      { label: 'أرصدة الإجازات', icon: WalletCards,   path: '/admin/leave-balances', show: (auth) => auth.canViewAttendance },
-      { label: 'أنواع الإجازات', icon: Tags,          path: '/admin/leave-types',    roles: ['admin'] },
-    ],
-  },
-  {
-    label: 'المؤسسة',
-    items: [
-      { label: 'الأشخاص والصلاحيات', icon: Users,     path: '/admin/users',       roles: ['admin'] },
-      { label: 'الهيكل التنظيمي',    icon: Network,   path: '/admin/org-structure', roles: ['admin'] },
-      { label: 'الإدارات',           icon: Building2, path: '/admin/departments', roles: ['admin'] },
-      { label: 'الأقسام',            icon: Layers,    path: '/admin/sections',    roles: ['admin'] },
-    ],
-  },
-  {
-    label: 'النظام',
-    items: [
-      { label: 'إشعار عام',   icon: Megaphone, path: '/admin/broadcast', roles: ['admin'] },
-      { label: 'سجل التدقيق', icon: History,   path: '/admin/audit',     roles: ['admin', 'chief'] },
-      { label: 'الإعدادات',   icon: Settings,  path: '/admin/settings',  roles: ['admin'] },
-    ],
-  },
-]
+const ROLE_LABELS = { admin: 'مدير النظام', chief: 'الرئيس الأعلى', manager: 'مدير', employee: 'موظف' }
 
-function NavItem({ item, badge, onNavigate }) {
-  const Icon = item.icon
-  const badgeValue = badge ?? item.badge
+function Count({ value }) {
+  if (!value) return null
+  return <span className="sb-count">{value > 99 ? '99+' : value}</span>
+}
+
+function TopLink({ entry, pathname, onNavigate }) {
+  const Icon = entry.icon
+  const sel = linkMatches(entry, pathname)
   return (
-    <NavLink
-      to={item.path}
-      end
-      onClick={onNavigate}
-      className={({ isActive }) =>
-        [
-          'sb-item flex items-center gap-2.5 px-3 py-[9px] rounded-[4px] mx-2 my-px',
-          'text-[13px] no-underline transition-colors duration-150',
-          isActive
-            ? 'is-active bg-white/[0.10] text-white font-bold'
-            : 'text-white/75 font-medium hover:text-white hover:bg-white/[0.06]',
-        ].join(' ')
-      }
-    >
-      {/* Sunaa signature 01: an 8px bronze block marks the active item */}
-      <span className="sb-block" aria-hidden="true" />
-      <Icon size={16} strokeWidth={1.8} className="shrink-0 opacity-85" />
-      <span className="flex-1 min-w-0">{item.label}</span>
-      {badgeValue != null && (
-        <span className="text-[12px] font-semibold bg-[var(--c-accent-on-dark)] text-[var(--c-text)] rounded-[2px] px-1.5 leading-[17px] [font-family:var(--font-mono)]">
-          {badgeValue}
-        </span>
-      )}
+    <NavLink to={entry.path} end onClick={onNavigate} className={`sb-row ${sel ? 'is-sel' : ''}`} aria-current={sel ? 'page' : undefined}>
+      <Icon size={17} strokeWidth={1.7} />
+      <span>{entry.label}</span>
     </NavLink>
   )
 }
 
-const ROLE_LABELS = { admin: 'مدير النظام', chief: 'الرئيس الأعلى', manager: 'مدير', employee: 'موظف' }
+function Menu({ menu, items, pathname, open, onToggle, onNavigate, badges }) {
+  const Icon = menu.icon
+  const sel = menuMatches(menu, pathname)
+  const listId = `sb-menu-${menu.key}`
+  const total = items.reduce((n, i) => n + (badges[i.badge] ?? 0), 0)
+  return (
+    <div>
+      <button
+        type="button" onClick={onToggle}
+        className={`sb-row ${sel ? 'is-sel' : ''}`}
+        aria-expanded={open} aria-controls={listId}
+      >
+        <Icon size={17} strokeWidth={1.7} />
+        <span>{menu.label}</span>
+        <span className="sb-end">
+          {!open && <Count value={total} />}
+          <ChevronDown size={16} className="sb-chev" />
+        </span>
+      </button>
+      {open && (
+        <div className="sb-sub" id={listId}>
+          {items.map(item => {
+            const on = linkMatches(item, pathname)
+            return (
+              <NavLink
+                key={item.path} to={item.path} end onClick={onNavigate}
+                className={on ? 'is-on' : ''} aria-current={on ? 'page' : undefined}
+              >
+                <span style={{ flex: 1 }}>{item.label}</span>
+                <Count value={badges[item.badge]} />
+              </NavLink>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function UserFooter({ user, onLogout }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const close = e => { if (!ref.current?.contains(e.target)) setOpen(false) }
+    const esc = e => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
+  }, [open])
+
+  const initials = (user?.name ?? 'م').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join(' ')
+  return (
+    <div ref={ref} style={{ position: 'relative', marginTop: 'auto', paddingTop: 16, borderTop: '1px solid rgba(156,186,159,0.26)' }}>
+      {open && (
+        <div role="menu" style={{
+          position: 'absolute', bottom: 'calc(100% + 6px)', insetInline: 0,
+          background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 'var(--r-md)',
+          boxShadow: 'var(--sh-card-lg)', padding: 4,
+        }}>
+          <button
+            type="button" role="menuitem" onClick={onLogout}
+            style={{
+              width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '9px 10px',
+              border: 0, borderRadius: 6, background: 'transparent', cursor: 'pointer',
+              font: 'inherit', fontSize: 13, fontWeight: 700, color: 'var(--c-rejected)',
+            }}
+          >
+            <LogOut size={15} />
+            تسجيل الخروج
+          </button>
+        </div>
+      )}
+      <button
+        type="button" onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open}
+        style={{
+          width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px',
+          border: 0, background: 'transparent', cursor: 'pointer', font: 'inherit', textAlign: 'start',
+          color: 'var(--c-side-ink)',
+        }}
+      >
+        <span className="sn-avatar" style={{ background: '#d9ccab', color: '#4c442d' }}>{initials}</span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <b style={{ display: 'block', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {user?.name ?? '—'}
+          </b>
+          <small style={{ display: 'block', fontSize: 11, color: 'var(--c-side-muted)' }}>
+            {ROLE_LABELS[user?.role] ?? 'مستخدم'}
+          </small>
+        </span>
+        <ChevronDown size={16} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
+      </button>
+    </div>
+  )
+}
 
 export default function Sidebar({ isOpen, onNavigate }) {
   const auth = useAuth()
   const { user, logout, refreshUser } = auth
+  const { pathname } = useLocation()
 
   // A session saved before the API sent `managed_unit` has no such key, so
   // «فريقي» could not know to show: read /me once to fill it in.
@@ -130,106 +147,55 @@ export default function Sidebar({ isOpen, onNavigate }) {
     return () => window.removeEventListener('topbar:refresh', fetchInboxCount)
   }, [fetchInboxCount])
 
-  function canSee(item) {
-    if (item.show) return item.show(auth)
-    if (item.roles) return item.roles.includes(user?.role)
-    return true
+  // One menu open at a time; the one holding the current page opens itself.
+  const activeMenu = NAV.flatMap(s => s.entries).find(e => e.items && menuMatches(e, pathname))?.key ?? null
+  const [openMenu, setOpenMenu] = useState(activeMenu)
+  const [lastActive, setLastActive] = useState(activeMenu)
+  if (activeMenu !== lastActive) {
+    setLastActive(activeMenu)
+    if (activeMenu) setOpenMenu(activeMenu)
   }
 
-  const initials = (user?.name ?? 'م').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('')
+  const badges = { inbox: inboxPendingCount }
+
   return (
     /* direction:ltr on the outer element moves the scrollbar to the right edge */
-    <aside className={`adm-sidebar ${isOpen ? 'is-open' : ''}`}
-      style={{ background: 'var(--c-primary)' }}
-    >
-      {/* direction:rtl on inner wrapper keeps content right-to-left */}
-      <div style={{ direction: 'rtl', display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
+    <aside className={`adm-sidebar ${isOpen ? 'is-open' : ''}`} style={{ background: 'var(--c-sidebar)', color: 'var(--c-side-ink)' }}>
+      <div style={{ direction: 'rtl', display: 'flex', flexDirection: 'column', minHeight: '100%', padding: '24px 16px 18px' }}>
 
-        {/* Logo */}
-        <div style={{
-          padding: '16px 16px 14px',
-          borderBottom: '3px solid var(--c-accent)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          flexShrink: 0,
-        }}>
-          <img
-            src="/assets/sunaa-mark-on-dark.png"
-            alt="صنع للإنشاءات"
-            style={{ width: 38, height: 38, objectFit: 'contain', flexShrink: 0 }}
-          />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '2px 7px 22px', borderBottom: '1px solid rgba(177,198,177,0.17)' }}>
+          <img src="/assets/sunaa-mark-on-dark.png" alt="" style={{ width: 42, height: 42, objectFit: 'contain' }} />
           <div>
-            <div style={{ color: '#fff', fontWeight: 700, fontSize: 15, lineHeight: 1.2 }}>
-              صنع للإنشاءات
-            </div>
-            <div style={{ color: 'rgba(255,255,255,0.6)', fontFamily: 'var(--font-mono)', fontSize: 12, fontWeight: 500, letterSpacing: '0.4px', marginTop: 3 }}>
-              SUNAA CONSTRUCTION
-            </div>
+            <b style={{ display: 'block', font: '700 19px/1.2 var(--font-mono)', letterSpacing: 3.4 }}>SUNAA</b>
+            <small style={{ fontSize: 11.5, color: 'var(--c-side-muted)' }}>صُنع للإنشاءات</small>
           </div>
         </div>
 
-        {/* Nav */}
-        <nav style={{ flex: 1, padding: '10px 0' }}>
-          {NAV.map((section) => {
-            const visibleItems = section.items.filter(canSee)
-            if (visibleItems.length === 0) return null
+        <nav aria-label="القائمة الرئيسية" style={{ flex: 1, paddingBottom: 16 }}>
+          {NAV.map(section => {
+            const entries = section.entries
+              .map(e => (e.items ? { ...e, visible: e.items.filter(i => canSee(i, auth)) } : e))
+              .filter(e => (e.items ? e.visible.length > 0 : canSee(e, auth)))
+            if (entries.length === 0) return null
             return (
-              <div key={section.label} style={{ marginBottom: 4 }}>
-                <div style={{
-                  fontSize: 12, fontWeight: 600, letterSpacing: '0.4px',
-                  color: 'rgba(255,255,255,0.55)', textTransform: 'uppercase',
-                  padding: '10px 20px 5px',
-                }}>
-                  {section.label}
-                </div>
-                {visibleItems.map((item) => (
-                  <NavItem
-                    key={item.path} item={item} onNavigate={onNavigate}
-                    badge={item.path === '/documents/inbox' ? (inboxPendingCount > 0 ? inboxPendingCount : null) : undefined}
+              <div key={section.label}>
+                <div style={{ color: 'var(--c-side-group)', fontSize: 11, margin: '20px 11px 7px' }}>{section.label}</div>
+                {entries.map(e => (e.items ? (
+                  <Menu
+                    key={e.key} menu={e} items={e.visible} pathname={pathname} badges={badges}
+                    open={openMenu === e.key}
+                    onToggle={() => setOpenMenu(o => (o === e.key ? null : e.key))}
+                    onNavigate={onNavigate}
                   />
-                ))}
+                ) : (
+                  <TopLink key={e.path} entry={e} pathname={pathname} onNavigate={onNavigate} />
+                )))}
               </div>
             )
           })}
         </nav>
 
-        {/* User footer */}
-        <div style={{
-          borderTop: '1px solid rgba(255,255,255,0.1)',
-          padding: '14px 16px',
-          display: 'flex', alignItems: 'center', gap: 10,
-          flexShrink: 0,
-        }}>
-          <div style={{
-            width: 34, height: 34, borderRadius: 4,
-            background: 'var(--c-accent)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 13, fontWeight: 800, color: '#fff', flexShrink: 0,
-          }}>
-            {initials}
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ color: '#fff', fontWeight: 700, fontSize: 12.5, lineHeight: 1.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {user?.name ?? '—'}
-            </div>
-            <div style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12, marginTop: 2 }}>
-              {ROLE_LABELS[user?.role] ?? 'مستخدم'}
-            </div>
-          </div>
-          <button
-            onClick={logout}
-            style={{
-              background: 'none', border: 'none', color: 'rgba(255,255,255,0.45)',
-              cursor: 'pointer', padding: 4, borderRadius: 3,
-              display: 'flex', alignItems: 'center',
-            }}
-            title="تسجيل الخروج"
-          >
-            <LogOut size={15} strokeWidth={1.8} />
-          </button>
-        </div>
-
+        <UserFooter user={user} onLogout={logout} />
       </div>
     </aside>
   )

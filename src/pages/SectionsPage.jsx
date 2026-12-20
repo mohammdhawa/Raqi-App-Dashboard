@@ -21,8 +21,8 @@ function RowBtn({ children, danger, onClick, title }) {
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{
         width: 32, height: 32, borderRadius: 4,
-        border: `1px solid ${danger && hov ? '#F4C9C6' : 'var(--c-border)'}`,
-        background: danger && hov ? 'var(--c-rejected-bg)' : '#fff',
+        border: `1px solid ${danger && hov ? 'var(--c-rejected-border)' : 'var(--c-border)'}`,
+        background: danger && hov ? 'var(--c-rejected-bg)' : 'var(--c-card)',
         color: danger && hov ? 'var(--c-rejected)' : 'var(--c-text-2)',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         cursor: 'pointer', transition: 'all .14s',
@@ -174,7 +174,7 @@ function StampPreviewModal({ section, onClose, onReplace, onDeleted }) {
       <div
         onClick={e => e.stopPropagation()}
         style={{
-          width: 'min(380px, calc(100vw - 32px))', background: '#fff', borderRadius: 8,
+          width: 'min(380px, calc(100vw - 32px))', background: 'var(--c-card)', borderRadius: 8,
           boxShadow: 'var(--sh-card-lg)', overflow: 'hidden',
         }}
       >
@@ -196,7 +196,7 @@ function StampPreviewModal({ section, onClose, onReplace, onDeleted }) {
             onClick={onClose} title="إغلاق"
             style={{
               width: 32, height: 32, borderRadius: 4, flexShrink: 0,
-              border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)',
+              border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)',
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
             }}
           >
@@ -214,7 +214,7 @@ function StampPreviewModal({ section, onClose, onReplace, onDeleted }) {
               src={stamp.url} alt={`ختم ${section.name}`}
               style={{
                 width: 240, height: 240, objectFit: 'contain', padding: 12,
-                background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8,
+                background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8,
               }}
             />
           ) : stamp.loading ? (
@@ -438,7 +438,7 @@ function SectionDrawer({ mode, section, departments, onClose, onSave }) {
       />
       <div style={{
         position: 'fixed', top: 0, bottom: 0, insetInlineStart: 0,
-        width: 'min(520px, 100vw)', background: '#fff', zIndex: 40,
+        width: 'min(520px, 100vw)', background: 'var(--c-card)', zIndex: 40,
         boxShadow: '-14px 0 40px rgba(14,22,19,0.22)',
         display: 'flex', flexDirection: 'column',
         borderInlineEnd: '1px solid var(--c-border)',
@@ -487,7 +487,7 @@ function SectionDrawer({ mode, section, departments, onClose, onSave }) {
             <div style={{
               display: 'flex', gap: 10, alignItems: 'flex-start',
               padding: '12px 14px', borderRadius: 8, marginTop: -4, marginBottom: 14,
-              background: 'var(--c-accent-tint)', fontSize: 12, lineHeight: 1.7, color: '#6B5B35',
+              background: 'var(--c-accent-tint)', fontSize: 12, lineHeight: 1.7, color: 'var(--c-accent-text)',
             }}>
               <AlertTriangle size={15} style={{ color: 'var(--c-accent)', flexShrink: 0, marginTop: 1 }} />
               <span>
@@ -515,12 +515,12 @@ function SectionDrawer({ mode, section, departments, onClose, onSave }) {
         </div>
 
         {/* Footer */}
-        <div style={{ flexShrink: 0, borderTop: '1px solid var(--c-border)', background: '#fff' }}>
+        <div style={{ flexShrink: 0, borderTop: '1px solid var(--c-border)', background: 'var(--c-card)' }}>
           {error && (
             <div style={{
               display: 'flex', gap: 9, alignItems: 'flex-start',
               padding: '10px 24px', background: 'var(--c-rejected-bg)',
-              borderBottom: '1px solid #F4C9C6',
+              borderBottom: '1px solid var(--c-rejected-border)',
               fontSize: 12.5, color: 'var(--c-rejected)', lineHeight: 1.6,
             }}>
               <AlertCircle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -572,7 +572,7 @@ function DeleteSectionModal({ section, onClose, onDeleted }) {
       padding: 16,
     }}>
       <div style={{
-        width: 'min(440px, calc(100vw - 32px))', background: '#fff', borderRadius: 8,
+        width: 'min(440px, calc(100vw - 32px))', background: 'var(--c-card)', borderRadius: 8,
         boxShadow: 'var(--sh-card-lg)', overflow: 'hidden',
       }}>
         {phase === 'blocked' ? (
@@ -770,8 +770,8 @@ function PagBtn({ children, active, disabled, onClick }) {
         width: 32, height: 32, borderRadius: 4,
         cursor: disabled ? 'default' : 'pointer',
         border: active ? 'none' : '1px solid var(--c-border)',
-        background: active ? 'var(--c-primary)' : '#fff',
-        color: active ? '#fff' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
+        background: active ? 'var(--c-primary)' : 'var(--c-card)',
+        color: active ? 'var(--c-on-primary)' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
         fontFamily: 'var(--font-sans)', fontWeight: active ? 700 : 400,
         fontSize: active ? 12.5 : 14,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -914,7 +914,7 @@ export default function SectionsPage() {
           {metrics.map(({ Icon, label, value }) => (
             <div key={label} style={{
               display: 'inline-flex', alignItems: 'center', gap: 9,
-              background: '#fff', border: '1px solid var(--c-border)',
+              background: 'var(--c-card)', border: '1px solid var(--c-border)',
               borderRadius: 8, padding: '9px 14px',
             }}>
               <div style={{
@@ -937,7 +937,7 @@ export default function SectionsPage() {
 
       {/* ── Main card ────────────────────────────────────────────────────────── */}
       <div style={{
-        background: '#fff', border: '1px solid var(--c-border)',
+        background: 'var(--c-card)', border: '1px solid var(--c-border)',
         borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
       }}>
 
@@ -966,7 +966,7 @@ export default function SectionsPage() {
               onChange={e => setDeptFilter(e.target.value)}
               style={{
                 height: 38, paddingRight: 10, paddingLeft: 32, borderRadius: 4,
-                background: '#fff', border: '1px solid var(--c-border)',
+                background: 'var(--c-card)', border: '1px solid var(--c-border)',
                 fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
                 color: deptFilter ? 'var(--c-text)' : 'var(--c-text-2)',
                 cursor: 'pointer', direction: 'rtl', minWidth: 140, outline: 'none',

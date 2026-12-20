@@ -6,12 +6,13 @@
  * re-exports it so the existing document imports keep working.
  */
 export default function InitialsAvatar({ name, size = 30, gradient }) {
-  const initials = (name ?? '؟').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('')
+  const initials = (name ?? '؟').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join(' ')
   return (
     <div style={{
       width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: gradient ?? 'var(--c-primary)',
-      color: '#fff', fontWeight: 800, fontSize: size * 0.38,
+      background: gradient ?? 'var(--c-approved-bg)',
+      color: gradient ? 'var(--c-on-primary)' : 'var(--c-active)',
+      fontWeight: 700, fontSize: size * 0.36, lineHeight: 1,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       {initials}

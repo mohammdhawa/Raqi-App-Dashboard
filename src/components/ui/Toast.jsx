@@ -48,7 +48,7 @@ function ToastItem({ toast, onRemove }) {
       style={{
         display: 'flex', alignItems: 'flex-start', gap: 10,
         padding: '12px 14px', borderRadius: 8, width: 340, maxWidth: 'calc(100vw - 48px)',
-        background: '#fff',
+        background: 'var(--c-card)',
         border: `1px solid ${v.border}`,
         boxShadow: '0 4px 16px rgba(14,22,19,0.13)',
         transform: visible ? 'translateX(0)' : 'translateX(30px)',

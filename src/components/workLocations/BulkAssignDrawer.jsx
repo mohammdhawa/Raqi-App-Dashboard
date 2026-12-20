@@ -209,8 +209,8 @@ export default function BulkAssignDrawer({ locations, initialTargetId, onClose, 
           return (
             <button key={t.key} onClick={() => setMode(t.key)} style={{
               display: 'inline-flex', alignItems: 'center', gap: 6, height: 34, padding: '0 12px', borderRadius: 4,
-              border: on ? 'none' : '1px solid var(--c-border)', background: on ? 'var(--c-primary)' : '#fff',
-              color: on ? '#fff' : 'var(--c-text-2)', fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
+              border: on ? 'none' : '1px solid var(--c-border)', background: on ? 'var(--c-primary)' : 'var(--c-card)',
+              color: on ? 'var(--c-on-primary)' : 'var(--c-text-2)', fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
             }}>
               <Icon size={13} /> {t.label}
             </button>

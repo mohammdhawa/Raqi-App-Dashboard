@@ -34,7 +34,7 @@ const AUDIENCES = [
 const audienceOf = value => AUDIENCES.find(a => a.value === value) ?? AUDIENCES[0]
 
 const cardStyle = {
-  background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8,
+  background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8,
   boxShadow: 'var(--sh-card)', overflow: 'hidden', marginBottom: 20,
 }
 const cardHeaderStyle = {
@@ -98,7 +98,7 @@ function AudiencePicker({ value, onChange, error }) {
                 display: 'flex', gap: 10, alignItems: 'flex-start',
                 padding: '11px 12px', borderRadius: 8, cursor: 'pointer',
                 fontFamily: 'var(--font-sans)',
-                background: selected ? 'var(--c-primary-light)' : '#fff',
+                background: selected ? 'var(--c-primary-light)' : 'var(--c-card)',
                 border: `1.5px solid ${selected ? 'var(--c-primary)' : 'var(--c-border)'}`,
               }}
             >
@@ -106,7 +106,7 @@ function AudiencePicker({ value, onChange, error }) {
                 width: 30, height: 30, borderRadius: 4, flexShrink: 0,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 background: selected ? 'var(--c-primary)' : 'var(--c-surface)',
-                color: selected ? '#fff' : 'var(--c-text-3)',
+                color: selected ? 'var(--c-on-primary)' : 'var(--c-text-3)',
               }}>
                 <Icon size={15} />
               </span>
@@ -140,7 +140,7 @@ function Preview({ title, body }) {
           <div style={{
             width: 32, height: 32, borderRadius: 4, flexShrink: 0,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'var(--c-accent-tint)', color: '#6B5B35',
+            background: 'var(--c-accent-tint)', color: 'var(--c-accent-text)',
           }}>
             <Megaphone size={15} />
           </div>
@@ -192,13 +192,13 @@ function ConfirmModal({ title, body, audience, sending, onClose, onConfirm }) {
       <div
         role="dialog" aria-modal="true" aria-label="تأكيد إرسال إشعار عام"
         onClick={e => e.stopPropagation()}
-        style={{ width: 'min(460px, 100%)', background: '#fff', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card-lg)' }}
+        style={{ width: 'min(460px, 100%)', background: 'var(--c-card)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card-lg)' }}
       >
         <div style={{ padding: '26px 26px 20px', textAlign: 'center' }}>
           <div style={{
             width: 60, height: 60, borderRadius: 8, margin: '0 auto 16px',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'var(--c-accent-tint)', color: '#6B5B35',
+            background: 'var(--c-accent-tint)', color: 'var(--c-accent-text)',
           }}>
             <Megaphone size={26} />
           </div>
@@ -227,7 +227,7 @@ function ConfirmModal({ title, body, audience, sending, onClose, onConfirm }) {
             onClick={onConfirm} disabled={sending}
             style={{
               flex: 1, height: 44, borderRadius: 8, border: 0,
-              background: 'var(--c-primary)', color: '#fff',
+              background: 'var(--c-primary)', color: 'var(--c-on-primary)',
               fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: 700,
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7,
               cursor: sending ? 'default' : 'pointer', opacity: sending ? 0.7 : 1,
@@ -240,7 +240,7 @@ function ConfirmModal({ title, body, audience, sending, onClose, onConfirm }) {
             onClick={onClose} disabled={sending}
             style={{
               flex: 1, height: 44, borderRadius: 8,
-              border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)',
+              border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)',
               fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: 700,
               cursor: sending ? 'default' : 'pointer', opacity: sending ? 0.6 : 1,
             }}
@@ -302,7 +302,7 @@ function QueuedPanel({ result, onNew }) {
           onClick={onNew}
           style={{
             height: 42, padding: '0 20px', borderRadius: 4,
-            border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)',
+            border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)',
             fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, cursor: 'pointer',
           }}
         >
@@ -391,7 +391,7 @@ export default function BroadcastPage() {
 
                 <div style={{
                   display: 'flex', gap: 10, padding: '12px 14px', borderRadius: 8, marginBottom: 20,
-                  background: 'var(--c-accent-tint)', color: '#6B5B35',
+                  background: 'var(--c-accent-tint)', color: 'var(--c-accent-text)',
                 }}>
                   <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
                   <div style={{ fontSize: 12, lineHeight: 1.7 }}>
@@ -442,7 +442,7 @@ export default function BroadcastPage() {
                       onClick={() => { setTitle(''); setBody(''); setErrors({}) }}
                       style={{
                         height: 42, padding: '0 16px', borderRadius: 4,
-                        border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)',
+                        border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)',
                         fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
                         display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer',
                       }}
@@ -455,7 +455,7 @@ export default function BroadcastPage() {
                     onClick={openConfirm}
                     style={{
                       height: 42, padding: '0 20px', borderRadius: 4, border: 'none',
-                      background: 'var(--c-primary)', color: '#fff',
+                      background: 'var(--c-primary)', color: 'var(--c-on-primary)',
                       fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
                       display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer',
                     }}

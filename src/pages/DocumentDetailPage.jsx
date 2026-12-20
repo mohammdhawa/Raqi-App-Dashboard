@@ -18,7 +18,7 @@ import {
 // ── Layout primitives ────────────────────────────────────────────────────────
 
 const cardStyle = {
-  background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8,
+  background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8,
   boxShadow: 'var(--sh-card)', overflow: 'hidden', marginBottom: 20,
 }
 
@@ -152,7 +152,7 @@ function PdfCard({ document, fileMime, hasDecisions }) {
                 display: 'inline-flex', alignItems: 'center', gap: 6,
                 fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)',
                 border: '1px solid var(--c-border)', borderRadius: 4,
-                padding: '6px 11px', background: '#fff', cursor: 'pointer',
+                padding: '6px 11px', background: 'var(--c-card)', cursor: 'pointer',
               }}
             >
               <ExternalLink size={13} />
@@ -166,7 +166,7 @@ function PdfCard({ document, fileMime, hasDecisions }) {
                 display: 'inline-flex', alignItems: 'center', gap: 6,
                 fontSize: 12, fontWeight: 700, color: 'var(--c-primary)',
                 border: '1px solid var(--c-primary)', borderRadius: 4,
-                padding: '6px 11px', background: '#fff',
+                padding: '6px 11px', background: 'var(--c-card)',
                 cursor: downloading ? 'default' : 'pointer',
                 opacity: downloading ? 0.6 : 1,
               }}
@@ -215,7 +215,7 @@ function PdfCard({ document, fileMime, hasDecisions }) {
               onClick={openInNewTab}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 6,
-                fontSize: 12.5, fontWeight: 700, color: '#fff',
+                fontSize: 12.5, fontWeight: 700, color: 'var(--c-on-primary)',
                 background: 'var(--c-primary)', borderRadius: 4,
                 padding: '8px 16px', border: 0, cursor: 'pointer',
               }}
@@ -421,7 +421,7 @@ function PendingBanner({ users }) {
         {users.map(u => (
           <div key={u.id} style={{
             display: 'flex', alignItems: 'center', gap: 6,
-            background: '#fff', borderRadius: 2, padding: '4px 10px 4px 4px',
+            background: 'var(--c-card)', borderRadius: 2, padding: '4px 10px 4px 4px',
             border: '1px solid var(--c-border)',
           }}>
             <InitialsAvatar name={u.name} size={22} />
@@ -565,7 +565,7 @@ function StampRequestButton() {
       type="button" onClick={send} disabled={state !== 'idle'}
       style={{
         marginTop: 8, padding: '6px 12px', borderRadius: 4, fontSize: 12, fontWeight: 700,
-        border: '1px solid var(--c-rejected)', background: '#fff', color: 'var(--c-rejected)',
+        border: '1px solid var(--c-rejected)', background: 'var(--c-card)', color: 'var(--c-rejected)',
         cursor: state === 'idle' ? 'pointer' : 'default', fontFamily: 'var(--font-sans)',
       }}
     >

@@ -221,7 +221,7 @@ export const chevronStyle = {
 export function selectStyle(value) {
   return {
     height: 38, paddingRight: 10, paddingLeft: 32, borderRadius: 4,
-    background: '#fff', border: '1px solid var(--c-border)',
+    background: 'var(--c-card)', border: '1px solid var(--c-border)',
     fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
     color: value ? 'var(--c-text)' : 'var(--c-text-2)',
     cursor: 'pointer', direction: 'rtl', minWidth: 130, outline: 'none',
@@ -239,9 +239,9 @@ export function RowBtn({ children, onClick, title, danger, disabled }) {
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{
         width: 32, height: 32, borderRadius: 4,
-        border: `1px solid ${danger ? (hov ? '#F4C9C6' : 'var(--c-border)') : (hov ? 'var(--c-primary)' : 'var(--c-border)')}`,
-        background: danger ? (hov ? 'var(--c-rejected-bg)' : '#fff') : (hov ? 'var(--c-primary)' : '#fff'),
-        color: danger ? (hov ? 'var(--c-rejected)' : 'var(--c-text-2)') : (hov ? '#fff' : 'var(--c-text-2)'),
+        border: `1px solid ${danger ? (hov ? 'var(--c-rejected-border)' : 'var(--c-border)') : (hov ? 'var(--c-primary)' : 'var(--c-border)')}`,
+        background: danger ? (hov ? 'var(--c-rejected-bg)' : 'var(--c-card)') : (hov ? 'var(--c-primary)' : 'var(--c-card)'),
+        color: danger ? (hov ? 'var(--c-rejected)' : 'var(--c-text-2)') : (hov ? 'var(--c-on-primary)' : 'var(--c-text-2)'),
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         cursor: disabled ? 'default' : 'pointer', transition: 'all .14s',
         opacity: disabled ? 0.5 : 1,
@@ -262,8 +262,8 @@ export function PagBtn({ children, active, disabled, onClick }) {
         width: 32, height: 32, borderRadius: 4,
         cursor: disabled ? 'default' : 'pointer',
         border: active ? 'none' : '1px solid var(--c-border)',
-        background: active ? 'var(--c-primary)' : '#fff',
-        color: active ? '#fff' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
+        background: active ? 'var(--c-primary)' : 'var(--c-card)',
+        color: active ? 'var(--c-on-primary)' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
         fontFamily: 'var(--font-sans)', fontWeight: active ? 700 : 400,
         fontSize: active ? 12.5 : 14,
         display: 'flex', alignItems: 'center', justifyContent: 'center',

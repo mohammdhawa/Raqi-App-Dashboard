@@ -1,37 +1,20 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useLocation, useMatch, useNavigate } from 'react-router-dom'
-import { Bell, BellOff, CheckCheck, RefreshCw, Menu, Check, ShieldX } from 'lucide-react'
+import {
+  Bell, BellOff, CheckCheck, RefreshCw, Menu, Check, ShieldX,
+  LayoutGrid, ChevronLeft, CalendarDays, Sun, Moon,
+} from 'lucide-react'
 import api from '../../services/api'
 import Button from '../ui/Button'
 import { useToast } from '../ui/Toast'
 import { REJECTION_REASONS } from '../../utils/attendanceRejection'
+import { ATT_TZ } from '../../utils/attendanceCapture'
+import { useAuth } from '../../context/AuthContext'
+import { useTheme } from '../../utils/theme'
+import { breadcrumbFor } from './nav'
 
-const PAGE_META = {
-  '/dashboard':         { name: 'لوحة المعلومات',     section: 'الرئيسية' },
-  '/attendance':        { name: 'تسجيل الحضور والانصراف', section: 'الرئيسية' },
-  '/attendance/history': { name: 'سجل حضوري', section: 'الرئيسية' },
-  '/team':              { name: 'فريقي',              section: 'الرئيسية' },
-  '/documents/inbox':   { name: 'الوارد',             section: 'المستندات' },
-  '/documents/sent':    { name: 'الصادر',             section: 'المستندات' },
-  '/documents/new':     { name: 'مستند جديد',         section: 'المستندات' },
-  '/admin/documents':   { name: 'كل المستندات',       section: 'الإدارة' },
-  '/admin/users':       { name: 'الأشخاص والصلاحيات', section: 'الإدارة' },
-  '/admin/attendance':  { name: 'الحضور والانصراف',   section: 'الإدارة' },
-  '/admin/attendance/report': { name: 'التقرير اليومي للحضور', section: 'الإدارة' },
-  '/admin/attendance/monthly': { name: 'التقرير الشهري للحضور', section: 'الإدارة' },
-  '/admin/attendance/employee': { name: 'تقرير الموظف التفصيلي', section: 'الإدارة' },
-  '/admin/leave':       { name: 'إدارة الإجازات',     section: 'الإدارة' },
-  '/admin/leave-register': { name: 'سجل الإجازات', section: 'الإدارة' },
-  '/admin/leave-balances': { name: 'أرصدة الإجازات', section: 'الإدارة' },
-  '/admin/departments': { name: 'الإدارات',           section: 'الإدارة' },
-  '/admin/sections':    { name: 'الأقسام',            section: 'الإدارة' },
-  '/admin/org-structure': { name: 'الهيكل التنظيمي', section: 'الإدارة' },
-  '/admin/templates':   { name: 'قوالب المستندات',    section: 'الإدارة' },
-  '/admin/broadcast':   { name: 'إشعار عام',          section: 'الإدارة' },
-  '/admin/audit':       { name: 'سجل التدقيق',        section: 'الإدارة' },
-  '/admin/settings':    { name: 'الإعدادات',          section: 'الإدارة' },
-}
-
+// Pages not yet redesigned keep their primary action in the topbar; a
+// redesigned page puts it in its own header and leaves this list.
 const ACTION_LABELS = {
   '/admin/users':       '+ مستخدم جديد',
   '/admin/departments': '+ إدارة جديدة',
@@ -42,10 +25,11 @@ const ACTION_LABELS = {
 
 const IconBtn = ({ children, ...props }) => (
   <button
+    type="button"
     style={{
-      width: 34, height: 34, borderRadius: 4,
+      width: 34, height: 34, borderRadius: 'var(--r-md)',
       border: '1px solid var(--c-border)',
-      background: '#fff', color: 'var(--c-text-2)',
+      background: 'var(--c-card)', color: 'var(--c-text-2)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       cursor: 'pointer',
     }}
@@ -54,6 +38,10 @@ const IconBtn = ({ children, ...props }) => (
     {children}
   </button>
 )
+
+const todayLabel = () => new Date().toLocaleDateString('ar-EG', {
+  weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: ATT_TZ,
+})
 
 function pluralAr(n, singular, dual, plural) {
   if (n === 1) return singular
@@ -238,10 +226,10 @@ function NotificationsPanel() {
       {unreadCount > 0 && (
         <span style={{
           position: 'absolute', top: -6, insetInlineEnd: -6,
-          minWidth: 18, height: 18, padding: '0 4px', borderRadius: 4,
+          minWidth: 18, height: 18, padding: '0 4px', borderRadius: 9,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 12, fontWeight: 800, lineHeight: 1, color: '#fff',
-          background: 'var(--c-rejected)', border: '1.5px solid #fff',
+          fontSize: 12, fontWeight: 800, lineHeight: 1, color: 'var(--c-on-primary)',
+          background: 'var(--c-rejected)', border: '1.5px solid var(--c-card)',
         }}>
           {unreadCount > 99 ? '99+' : unreadCount}
         </span>
@@ -252,7 +240,7 @@ function NotificationsPanel() {
           position: 'absolute', top: 'calc(100% + 10px)', insetInlineEnd: 0, zIndex: 30,
           width: 360, maxWidth: '90vw', maxHeight: 440,
           display: 'flex', flexDirection: 'column',
-          background: '#fff', borderRadius: 8,
+          background: 'var(--c-card)', borderRadius: 'var(--r-lg)',
           border: '1px solid var(--c-border)', boxShadow: 'var(--sh-card-lg)', overflow: 'hidden',
         }}>
           <div style={{
@@ -345,18 +333,19 @@ function NotificationsPanel() {
 
 export default function Topbar({ onMenuToggle }) {
   const { pathname } = useLocation()
+  const { user } = useAuth()
+  const { theme, toggle } = useTheme()
   const builderMatch = useMatch('/admin/templates/:id/edit')
   const newTplMatch = useMatch('/admin/templates/new')
   const isBuilder = !!builderMatch || !!newTplMatch
   const detailMatch = useMatch('/documents/:id')
-  // useMatch('/documents/:id') also matches static pages like /documents/sent
-  // or /documents/new (treating "sent"/"new" as the :id param), so exclude
-  // any path that already has its own PAGE_META entry.
-  const isDetail = !!detailMatch && !PAGE_META[pathname]
+  // useMatch('/documents/:id') also matches the static pages under /documents.
+  const isDetail = !!detailMatch && !['inbox', 'sent', 'new'].includes(detailMatch.params.id)
 
   const [builderName, setBuilderName] = useState('')
   const [detailTitle, setDetailTitle] = useState('')
   const [refreshing, setRefreshing] = useState(false)
+  const [today, setToday] = useState(todayLabel)
 
   useEffect(() => {
     if (!isBuilder) setBuilderName('')
@@ -365,6 +354,12 @@ export default function Topbar({ onMenuToggle }) {
   useEffect(() => {
     if (!isDetail) setDetailTitle('')
   }, [isDetail])
+
+  // Roll the date over at midnight for a tab left open.
+  useEffect(() => {
+    const t = setInterval(() => setToday(todayLabel()), 60000)
+    return () => clearInterval(t)
+  }, [])
 
   const handleRefresh = () => {
     if (refreshing) return
@@ -385,118 +380,99 @@ export default function Topbar({ onMenuToggle }) {
     return () => window.removeEventListener('topbar:detail-title', h)
   }, [])
 
-  const meta = PAGE_META[pathname] ?? { name: '', section: 'الرئيسية' }
+  const crumb = breadcrumbFor(pathname)
+  const pageName = isBuilder ? (builderName || crumb.name) : isDetail ? (detailTitle || crumb.name) : crumb.name
   const actionLabel = (isBuilder || isDetail) ? null : ACTION_LABELS[pathname]
+  const initials = (user?.name ?? 'م').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join(' ')
 
   return (
     <header
       className="adm-topbar"
       style={{
-        background: '#fff',
+        background: 'var(--c-card)',
         borderBottom: '1px solid var(--c-border)',
         display: 'flex',
         alignItems: 'center',
-        padding: '0 16px',
-        gap: 10,
+        padding: '0 clamp(16px, 2.4vw, 32px)',
+        gap: 12,
       }}
     >
-      {/* Page info — first in DOM = rightmost in RTL */}
-      <div style={{ flexShrink: 0 }}>
-        {isBuilder ? (
-          <>
-            <div style={{ fontSize: 12, color: 'var(--c-text-3)', fontWeight: 600, lineHeight: 1 }}>
-              الرئيسية
-              <span style={{ margin: '0 3px' }}>·</span>
-              <span style={{ color: 'var(--c-text-2)' }}>القوالب</span>
-              {builderName && (
-                <>
-                  <span style={{ margin: '0 3px' }}>·</span>
-                  <span style={{ color: 'var(--c-text)' }}>{builderName}</span>
-                </>
-              )}
-            </div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--c-text)', marginTop: 3, lineHeight: 1 }}>
-              محرّر القالب
-            </div>
-          </>
-        ) : isDetail ? (
-          <>
-            <div style={{ fontSize: 12, color: 'var(--c-text-3)', fontWeight: 600, lineHeight: 1 }}>
-              الرئيسية
-              <span style={{ margin: '0 3px' }}>·</span>
-              <span style={{ color: 'var(--c-text-2)' }}>المستندات</span>
-            </div>
-            <div style={{
-              fontSize: 15, fontWeight: 800, color: 'var(--c-text)', marginTop: 3, lineHeight: 1,
-              maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-            }}>
-              {detailTitle || 'تفاصيل المستند'}
-            </div>
-          </>
-        ) : (
-          <>
-            <div style={{ fontSize: 12, color: 'var(--c-text-3)', fontWeight: 600, lineHeight: 1 }}>
-              الرئيسية
-              {meta.section !== 'الرئيسية' && (
-                <> · <span style={{ color: 'var(--c-text-2)' }}>{meta.section}</span></>
-              )}
-            </div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--c-text)', marginTop: 3, lineHeight: 1 }}>
-              {meta.name}
-            </div>
-          </>
-        )}
-      </div>
+      {/* Hamburger — mobile only, first in DOM = rightmost in RTL */}
+      <span className="lg:hidden">
+        <IconBtn onClick={onMenuToggle} aria-label="القائمة">
+          <Menu size={17} strokeWidth={1.8} />
+        </IconBtn>
+      </span>
 
-      {/* Spacer pushes actions to the start (left in RTL) */}
+      <nav aria-label="مسار الصفحة" style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0, fontSize: 12.5, color: 'var(--c-text-3)' }}>
+        <LayoutGrid size={16} strokeWidth={1.7} className="hidden sm:block" style={{ flexShrink: 0 }} />
+        <span className="hidden sm:inline" style={{ whiteSpace: 'nowrap' }}>{crumb.group}</span>
+        <ChevronLeft size={15} className="hidden sm:block" style={{ flexShrink: 0 }} />
+        <b aria-current="page" style={{ color: 'var(--c-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 360 }}>
+          {pageName}
+        </b>
+      </nav>
+
       <div style={{ flex: 1 }} />
 
       {/* Actions — last in DOM = leftmost in RTL */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
         {isBuilder ? (
-          <>
-            <span className="hidden sm:inline-flex">
-              <Button
-                variant="primary"
-                style={{ height: 34, fontSize: 12.5 }}
-                onClick={() => window.dispatchEvent(new CustomEvent('topbar:builder-save'))}
-              >
-                حفظ القالب
-                <Check size={14} />
-              </Button>
-            </span>
-          </>
-        ) : (
-          <>
-            <IconBtn onClick={handleRefresh} aria-label="تحديث">
-              <RefreshCw
-                size={15}
-                strokeWidth={1.8}
-                style={{ animation: refreshing ? 'spin 0.7s linear' : 'none' }}
-              />
-            </IconBtn>
-
-            <NotificationsPanel />
-
-            {actionLabel && (
-              <span className="hidden sm:inline-flex">
-                <Button
-                  variant="primary" style={{ height: 34, fontSize: 12.5 }}
-                  onClick={() => window.dispatchEvent(new CustomEvent('topbar:action'))}
-                >
-                  {actionLabel}
-                </Button>
-              </span>
-            )}
-          </>
+          <span className="hidden sm:inline-flex">
+            <Button
+              variant="primary"
+              style={{ height: 34, fontSize: 12.5 }}
+              onClick={() => window.dispatchEvent(new CustomEvent('topbar:builder-save'))}
+            >
+              حفظ القالب
+              <Check size={14} />
+            </Button>
+          </span>
+        ) : actionLabel && (
+          <span className="hidden sm:inline-flex">
+            <Button
+              variant="primary" style={{ height: 34, fontSize: 12.5 }}
+              onClick={() => window.dispatchEvent(new CustomEvent('topbar:action'))}
+            >
+              {actionLabel}
+            </Button>
+          </span>
         )}
 
-        {/* Hamburger — mobile only */}
-        <span className="lg:hidden">
-          <IconBtn onClick={onMenuToggle} aria-label="القائمة">
-            <Menu size={17} strokeWidth={1.8} />
+        {!isBuilder && (
+          <IconBtn onClick={handleRefresh} aria-label="تحديث" title="تحديث">
+            <RefreshCw
+              size={15}
+              strokeWidth={1.8}
+              style={{ animation: refreshing ? 'spin 0.7s linear' : 'none' }}
+            />
           </IconBtn>
+        )}
+
+        <NotificationsPanel />
+
+        <span aria-hidden="true" className="hidden md:block" style={{ width: 1, height: 19, background: 'var(--c-border)', margin: '0 6px' }} />
+
+        <span className="hidden md:flex" style={{ alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--c-text-3)', whiteSpace: 'nowrap' }}>
+          <CalendarDays size={16} strokeWidth={1.7} />
+          {today}
         </span>
+
+        <span aria-hidden="true" className="hidden md:block" style={{ width: 1, height: 19, background: 'var(--c-border)', margin: '0 6px' }} />
+
+        <button
+          type="button" onClick={toggle}
+          aria-label={theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن'}
+          title={theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن'}
+          style={{
+            width: 34, height: 34, borderRadius: 'var(--r-md)', border: 0, background: 'transparent',
+            color: 'var(--c-text-2)', display: 'grid', placeItems: 'center', cursor: 'pointer',
+          }}
+        >
+          {theme === 'dark' ? <Moon size={17} strokeWidth={1.7} /> : <Sun size={17} strokeWidth={1.7} />}
+        </button>
+
+        <span className="sn-avatar sn-tone-sage hidden sm:inline-grid" title={user?.name} aria-hidden="true">{initials}</span>
       </div>
     </header>
   )

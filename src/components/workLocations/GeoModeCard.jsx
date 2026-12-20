@@ -49,7 +49,7 @@ export default function GeoModeCard() {
   }
 
   return (
-    <div style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, padding: '16px 20px', marginBottom: 16, boxShadow: 'var(--sh-card)' }}>
+    <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, padding: '16px 20px', marginBottom: 16, boxShadow: 'var(--sh-card)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
         <Radar size={16} style={{ color: 'var(--c-primary)' }} />
         <h2 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>وضع التحقق الجغرافي للحضور</h2>
@@ -70,7 +70,7 @@ export default function GeoModeCard() {
             return (
               <div key={m.value} style={{
                 border: on ? '2px solid var(--c-primary)' : '1px solid var(--c-border)', borderRadius: 6,
-                padding: on ? 11 : 12, background: on ? 'var(--c-primary-light)' : '#fff', opacity: m.available ? 1 : 0.65,
+                padding: on ? 11 : 12, background: on ? 'var(--c-primary-light)' : 'var(--c-card)', opacity: m.available ? 1 : 0.65,
               }}>
                 <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--c-text)', marginBottom: 4 }}>{m.label}</div>
                 <div style={{ fontSize: 12, color: 'var(--c-text-2)', lineHeight: 1.6, minHeight: 58 }}>{DESCRIPTIONS[m.value]}</div>
@@ -91,7 +91,7 @@ export default function GeoModeCard() {
       )}
 
       {settings?.enforcement_blockers?.length > 0 && (
-        <div style={{ display: 'flex', gap: 8, marginTop: 12, fontSize: 12.5, color: '#7a5200', lineHeight: 1.7 }}>
+        <div style={{ display: 'flex', gap: 8, marginTop: 12, fontSize: 12.5, color: 'var(--c-pending)', lineHeight: 1.7 }}>
           <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 3 }} />
           <span>
             قبل الوضع الإلزامي يجب إكمال إعداد: {settings.enforcement_blockers.map(b => `${b.name} (${b.users_count} موظفاً)`).join('، ')}.

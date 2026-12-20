@@ -28,7 +28,7 @@ export function Drawer({ eyebrow, title, subtitle, onClose, footer, children }) 
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 39, background: 'rgba(14,22,19,0.42)' }} />
       <div style={{
         position: 'fixed', top: 0, bottom: 0, insetInlineStart: 0, width: 'min(520px, 100vw)',
-        background: '#fff', zIndex: 40, display: 'flex', flexDirection: 'column',
+        background: 'var(--c-card)', zIndex: 40, display: 'flex', flexDirection: 'column',
         boxShadow: '-14px 0 40px rgba(14,22,19,0.22)',
       }}>
         <div style={{ padding: '22px 24px 18px', borderBottom: '1px solid var(--c-border)', position: 'relative' }}>

@@ -27,12 +27,12 @@ const PERMISSION_KEYS = ['role', 'attendance_check', 'can_view_attendance', 'tea
 // ── Primitive components ──────────────────────────────────────────────────────
 
 const AVATAR_PALETTE = [
-  { bg: '#1D5446', fg: '#fff' },
-  { bg: '#857245', fg: '#fff' },
+  { bg: 'var(--c-primary)', fg: 'var(--c-on-primary)' },
+  { bg: 'var(--c-accent)', fg: 'var(--c-on-primary)' },
   { bg: '#9B59B6', fg: '#fff' },
   { bg: '#0077B6', fg: '#fff' },
   { bg: '#E67E22', fg: '#fff' },
-  { bg: '#B3261E', fg: '#fff' },
+  { bg: 'var(--c-rejected)', fg: 'var(--c-on-primary)' },
 ]
 
 function Avatar({ name, size = 40 }) {
@@ -50,8 +50,8 @@ function Avatar({ name, size = 40 }) {
 }
 
 const ROLE_META = {
-  admin:    { label: 'مدير النظام',   bg: 'var(--c-primary)',     color: '#fff',             border: 'none' },
-  chief:    { label: 'الرئيس الأعلى', bg: 'var(--c-accent-tint)', color: '#6B5B35',          border: '1px solid var(--c-accent-soft)' },
+  admin:    { label: 'مدير النظام',   bg: 'var(--c-primary)',     color: 'var(--c-on-primary)',             border: 'none' },
+  chief:    { label: 'الرئيس الأعلى', bg: 'var(--c-accent-tint)', color: 'var(--c-accent-text)',          border: '1px solid var(--c-accent-soft)' },
   manager:  { label: 'مدير',          bg: 'rgba(29,84,70,0.09)', color: 'var(--c-primary)', border: '1px solid rgba(29,84,70,0.18)' },
   employee: { label: 'موظف',          bg: 'var(--c-surface-2)',   color: 'var(--c-text-2)',  border: 'none' },
 }
@@ -97,8 +97,8 @@ function RowBtn({ children, danger, onClick, title, disabled }) {
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{
         width: 32, height: 32, borderRadius: 4,
-        border: `1px solid ${active ? '#F4C9C6' : 'var(--c-border)'}`,
-        background: active ? 'var(--c-rejected-bg)' : '#fff',
+        border: `1px solid ${active ? 'var(--c-rejected-border)' : 'var(--c-border)'}`,
+        background: active ? 'var(--c-rejected-bg)' : 'var(--c-card)',
         color: active ? 'var(--c-rejected)' : 'var(--c-text-2)',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         cursor: disabled ? 'not-allowed' : 'pointer', transition: 'all .14s',
@@ -127,7 +127,7 @@ function Toggle({ on, onChange, labelledBy }) {
       <span style={{
         position: 'absolute', top: 3,
         insetInlineEnd: on ? 21 : 3,
-        width: 18, height: 18, borderRadius: '50%', background: '#fff',
+        width: 18, height: 18, borderRadius: '50%', background: 'var(--c-card)',
         boxShadow: '0 1px 3px rgba(14,22,19,0.25)',
         transition: 'inset-inline-end .16s ease',
         display: 'block',
@@ -280,7 +280,7 @@ function RoleCard({ role, selected, onSelect }) {
       style={{
         display: 'flex', alignItems: 'flex-start', gap: 10, padding: 12, width: '100%',
         borderRadius: 8, cursor: 'pointer', textAlign: 'right', fontFamily: 'inherit',
-        background: accentChief ? 'rgba(133,114,69,0.03)' : active ? 'rgba(29,84,70,0.03)' : '#fff',
+        background: accentChief ? 'rgba(133,114,69,0.03)' : active ? 'rgba(29,84,70,0.03)' : 'var(--c-card)',
         border: `1.5px solid ${accentChief ? 'var(--c-accent)' : active ? 'var(--c-primary)' : 'var(--c-border)'}`,
         boxShadow: accentChief ? '0 0 0 3px var(--c-accent-tint)' : active ? '0 0 0 3px rgba(29,84,70,0.07)' : 'none',
         transition: 'all .14s',
@@ -289,7 +289,7 @@ function RoleCard({ role, selected, onSelect }) {
       <div style={{
         width: 32, height: 32, borderRadius: 4, flexShrink: 0,
         background: accentChief ? 'var(--c-accent)' : 'var(--c-surface)',
-        color: accentChief ? '#FFFFFF' : 'var(--c-primary)',
+        color: accentChief ? 'var(--c-on-primary)' : 'var(--c-primary)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
         <Icon size={15} />
@@ -303,7 +303,7 @@ function RoleCard({ role, selected, onSelect }) {
         border: `1.5px solid ${accentChief ? 'var(--c-accent)' : active ? 'var(--c-primary)' : 'var(--c-border-strong)'}`,
         background: accentChief ? 'var(--c-accent)' : active ? 'var(--c-primary)' : 'transparent',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        color: '#fff',
+        color: 'var(--c-on-primary)',
       }}>
         {active && (
           <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
@@ -551,7 +551,7 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
         role="dialog" aria-modal="true" aria-labelledby={titleId}
         style={{
           position: 'fixed', top: 0, bottom: 0, insetInlineStart: 0,
-          width: 'min(520px, 100vw)', background: '#fff', zIndex: 40,
+          width: 'min(520px, 100vw)', background: 'var(--c-card)', zIndex: 40,
           boxShadow: '-14px 0 40px rgba(14,22,19,0.22)',
           display: 'flex', flexDirection: 'column',
           borderInlineEnd: '1px solid var(--c-border)',
@@ -607,7 +607,7 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
               <div style={{
                 display: 'flex', alignItems: 'center', gap: 14, padding: 14,
                 borderRadius: 8, marginBottom: 22,
-                background: 'linear-gradient(120deg, var(--c-surface) 0%, #fff 80%)',
+                background: 'linear-gradient(120deg, var(--c-surface) 0%, var(--c-card) 80%)',
                 border: '1px solid var(--c-border)',
               }}>
                 <Avatar name={user.name} size={44} />
@@ -651,7 +651,7 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
                 <span style={{ flex: 1, fontSize: 12.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
                   كلمة المرور الحالية ستبقى كما هي.
                 </span>
-                <Button type="button" variant="ghost" style={{ height: 34, background: '#fff' }} onClick={() => setChangingPw(true)}>
+                <Button type="button" variant="ghost" style={{ height: 34, background: 'var(--c-card)' }} onClick={() => setChangingPw(true)}>
                   تغيير كلمة المرور
                 </Button>
               </div>
@@ -723,7 +723,7 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
               <div style={{
                 display: 'flex', gap: 10, alignItems: 'flex-start',
                 padding: '12px 14px', borderRadius: 8, marginTop: 10,
-                background: 'var(--c-accent-tint)', fontSize: 12, lineHeight: 1.6, color: '#6B5B35',
+                background: 'var(--c-accent-tint)', fontSize: 12, lineHeight: 1.6, color: 'var(--c-accent-text)',
               }}>
                 <AlertCircle size={15} style={{ color: 'var(--c-accent)', flexShrink: 0, marginTop: 1 }} />
                 <span>تم تعيين رئيس أعلى بالفعل. لا يمكن أن يكون هناك أكثر من رئيس أعلى واحد في النظام.</span>
@@ -835,13 +835,13 @@ function UserDrawer({ mode, user, users, departments, onClose, onSave }) {
 
           {/* Footer */}
           <div style={{
-            flexShrink: 0, borderTop: '1px solid var(--c-border)', background: '#fff',
+            flexShrink: 0, borderTop: '1px solid var(--c-border)', background: 'var(--c-card)',
           }}>
             {error && (
               <div role="alert" style={{
                 display: 'flex', gap: 9, alignItems: 'flex-start',
                 padding: '10px 24px', background: 'var(--c-rejected-bg)',
-                borderBottom: '1px solid #F4C9C6',
+                borderBottom: '1px solid var(--c-rejected-border)',
                 fontSize: 12.5, color: 'var(--c-rejected)', lineHeight: 1.6,
               }}>
                 <AlertCircle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -902,7 +902,7 @@ function DeleteModal({ user, onClose, onConfirm }) {
       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
     }}>
       <div style={{
-        width: 'min(440px, calc(100vw - 32px))', background: '#fff', borderRadius: 8,
+        width: 'min(440px, calc(100vw - 32px))', background: 'var(--c-card)', borderRadius: 8,
         boxShadow: 'var(--sh-card-lg)', overflow: 'hidden',
       }}>
         <div style={{ padding: '26px 26px 22px', textAlign: 'center' }}>
@@ -1133,7 +1133,7 @@ export default function UsersPage() {
           {metrics.map(({ Icon, label, value }) => (
             <div key={label} style={{
               display: 'inline-flex', alignItems: 'center', gap: 9,
-              background: '#fff', border: '1px solid var(--c-border)',
+              background: 'var(--c-card)', border: '1px solid var(--c-border)',
               borderRadius: 8, padding: '9px 14px',
             }}>
               <div style={{
@@ -1156,7 +1156,7 @@ export default function UsersPage() {
 
       {/* ── Main card ───────────────────────────────────────────────────────── */}
       <div style={{
-        background: '#fff', border: '1px solid var(--c-border)',
+        background: 'var(--c-card)', border: '1px solid var(--c-border)',
         borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
       }}>
 
@@ -1191,7 +1191,7 @@ export default function UsersPage() {
                   display: 'inline-flex', alignItems: 'center', gap: 6,
                   height: 30, padding: '0 12px', borderRadius: 4, border: 0,
                   background: tab === t.key ? 'var(--c-primary)' : 'transparent',
-                  color: tab === t.key ? '#fff' : 'var(--c-text-2)',
+                  color: tab === t.key ? 'var(--c-on-primary)' : 'var(--c-text-2)',
                   fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700,
                   cursor: 'pointer', transition: 'all .14s',
                 }}
@@ -1200,7 +1200,7 @@ export default function UsersPage() {
                 <span style={{
                   fontSize: 12, fontWeight: 800, borderRadius: 2, padding: '1px 7px',
                   background: tab === t.key ? 'rgba(255,255,255,0.2)' : 'var(--c-surface-2)',
-                  color: tab === t.key ? '#fff' : 'var(--c-text-2)',
+                  color: tab === t.key ? 'var(--c-on-primary)' : 'var(--c-text-2)',
                 }}>
                   {t.count}
                 </span>
@@ -1217,7 +1217,7 @@ export default function UsersPage() {
               display: 'inline-flex', alignItems: 'center', gap: 6,
               height: 38, padding: '0 12px', borderRadius: 4,
               border: showDeleted ? '1px solid var(--c-rejected)' : '1px solid var(--c-border)',
-              background: showDeleted ? 'var(--c-rejected-bg)' : '#fff',
+              background: showDeleted ? 'var(--c-rejected-bg)' : 'var(--c-card)',
               color: showDeleted ? 'var(--c-rejected)' : 'var(--c-text-2)',
               fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700,
               cursor: 'pointer', transition: 'all .14s',
@@ -1251,7 +1251,7 @@ export default function UsersPage() {
             value={roleFilter} onChange={e => { setTab('all'); setRoleFilter(e.target.value) }}
             style={{
               height: 38, padding: '0 10px', borderRadius: 4,
-              background: '#fff', border: '1px solid var(--c-border)',
+              background: 'var(--c-card)', border: '1px solid var(--c-border)',
               fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
               color: roleFilter ? 'var(--c-text)' : 'var(--c-text-2)',
               cursor: 'pointer', direction: 'rtl', minWidth: 110, outline: 'none',
@@ -1269,7 +1269,7 @@ export default function UsersPage() {
             value={deptFilter} onChange={e => setDeptFilter(e.target.value)}
             style={{
               height: 38, padding: '0 10px', borderRadius: 4,
-              background: '#fff', border: '1px solid var(--c-border)',
+              background: 'var(--c-card)', border: '1px solid var(--c-border)',
               fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
               color: deptFilter ? 'var(--c-text)' : 'var(--c-text-2)',
               cursor: 'pointer', direction: 'rtl', minWidth: 130, outline: 'none',
@@ -1284,7 +1284,7 @@ export default function UsersPage() {
             value={locationFilter} onChange={e => setLocationFilter(e.target.value)}
             style={{
               height: 38, padding: '0 10px', borderRadius: 4,
-              background: '#fff', border: '1px solid var(--c-border)',
+              background: 'var(--c-card)', border: '1px solid var(--c-border)',
               fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
               color: locationFilter ? 'var(--c-text)' : 'var(--c-text-2)',
               cursor: 'pointer', direction: 'rtl', minWidth: 130, outline: 'none',
@@ -1502,8 +1502,8 @@ function PagBtn({ children, active, disabled, onClick }) {
         width: 32, height: 32, borderRadius: 4,
         cursor: disabled ? 'default' : 'pointer',
         border: active ? 'none' : '1px solid var(--c-border)',
-        background: active ? 'var(--c-primary)' : '#fff',
-        color: active ? '#fff' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
+        background: active ? 'var(--c-primary)' : 'var(--c-card)',
+        color: active ? 'var(--c-on-primary)' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
         fontFamily: 'var(--font-sans)', fontWeight: active ? 700 : 400,
         fontSize: active ? 12.5 : 14,
         display: 'flex', alignItems: 'center', justifyContent: 'center',

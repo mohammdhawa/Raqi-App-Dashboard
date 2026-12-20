@@ -32,7 +32,7 @@ function metaLine(manager) {
 
 const orderBadgeStyle = {
   width: 22, height: 22, borderRadius: '50%', flexShrink: 0,
-  background: 'var(--c-primary)', color: '#fff',
+  background: 'var(--c-primary)', color: 'var(--c-on-primary)',
   fontSize: 12, fontWeight: 800,
   display: 'flex', alignItems: 'center', justifyContent: 'center',
   fontVariantNumeric: 'tabular-nums',
@@ -76,8 +76,8 @@ function ManagerRow({ manager, selected, disabled, badge, onToggle }) {
       <div style={{
         width: 20, height: 20, borderRadius: 3, flexShrink: 0,
         border: `1.5px solid ${selected ? 'var(--c-primary)' : 'var(--c-border)'}`,
-        background: selected ? 'var(--c-primary)' : '#fff',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff',
+        background: selected ? 'var(--c-primary)' : 'var(--c-card)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--c-on-primary)',
         transition: 'all .14s',
       }}>
         {selected && <Check size={13} />}
@@ -127,7 +127,7 @@ function ApproverChip({ manager, fallbackId, badge, error, onRemove }) {
   return (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px',
-      background: '#fff', borderRadius: 4, marginBottom: 8,
+      background: 'var(--c-card)', borderRadius: 4, marginBottom: 8,
       border: `1px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
     }}>
       <ChipBody manager={manager} fallbackId={fallbackId} badge={badge} error={error} onRemove={onRemove} />
@@ -151,7 +151,7 @@ function SortableApproverChip({ id, manager, index, badge, caption, error, onRem
         opacity: isDragging ? 0.5 : 1,
         zIndex: isDragging ? 999 : 'auto',
         display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px',
-        background: isDragging ? 'var(--c-surface)' : '#fff',
+        background: isDragging ? 'var(--c-surface)' : 'var(--c-card)',
         border: `1px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
         borderRadius: 4, marginBottom: 8,
         boxShadow: isDragging ? 'var(--sh-card-lg)' : 'none',

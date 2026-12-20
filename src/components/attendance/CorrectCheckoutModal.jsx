@@ -112,7 +112,7 @@ export default function CorrectCheckoutModal({ target, onClose, onDone }) {
     >
       <div
         onClick={e => e.stopPropagation()}
-        style={{ width: 'min(440px, 100%)', background: '#fff', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card-lg)' }}
+        style={{ width: 'min(440px, 100%)', background: 'var(--c-card)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card-lg)' }}
       >
         {/* Header */}
         <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -124,7 +124,7 @@ export default function CorrectCheckoutModal({ target, onClose, onDone }) {
           </div>
           <button
             onClick={onClose}
-            style={{ width: 34, height: 34, borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
+            style={{ width: 34, height: 34, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
           >
             <X size={16} />
           </button>
@@ -152,7 +152,7 @@ export default function CorrectCheckoutModal({ target, onClose, onDone }) {
               onChange={e => setDatetime(e.target.value)}
               style={{
                 width: '100%', height: 40, borderRadius: 4, border: '1px solid var(--c-border)',
-                background: '#fff', padding: '0 12px', fontSize: 13, fontFamily: 'var(--font-sans)',
+                background: 'var(--c-card)', padding: '0 12px', fontSize: 13, fontFamily: 'var(--font-sans)',
                 color: 'var(--c-text)', outline: 'none',
               }}
             />
@@ -172,7 +172,7 @@ export default function CorrectCheckoutModal({ target, onClose, onDone }) {
               placeholder="سبب التصحيح أو مرجعه..."
               style={{
                 width: '100%', borderRadius: 4, border: '1px solid var(--c-border)',
-                background: '#fff', padding: '10px 12px', fontSize: 13, fontFamily: 'var(--font-sans)',
+                background: 'var(--c-card)', padding: '10px 12px', fontSize: 13, fontFamily: 'var(--font-sans)',
                 color: 'var(--c-text)', outline: 'none', resize: 'vertical', lineHeight: 1.6,
               }}
             />
@@ -191,7 +191,7 @@ export default function CorrectCheckoutModal({ target, onClose, onDone }) {
             onClick={submit} disabled={disabled}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 7, height: 40, padding: '0 18px', borderRadius: 4,
-              background: 'var(--c-primary)', color: '#fff', border: 'none',
+              background: 'var(--c-primary)', color: 'var(--c-on-primary)', border: 'none',
               fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
               cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.7 : 1,
             }}
@@ -203,7 +203,7 @@ export default function CorrectCheckoutModal({ target, onClose, onDone }) {
           <button
             onClick={onClose} disabled={submitting}
             style={{
-              height: 40, padding: '0 18px', borderRadius: 4, background: '#fff', border: '1px solid var(--c-border)',
+              height: 40, padding: '0 18px', borderRadius: 4, background: 'var(--c-card)', border: '1px solid var(--c-border)',
               fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, color: 'var(--c-text-2)',
               cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.6 : 1,
             }}

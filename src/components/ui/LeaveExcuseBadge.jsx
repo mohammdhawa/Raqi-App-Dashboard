@@ -6,7 +6,7 @@ export default function LeaveExcuseBadge({ compact = false }) {
       display: 'inline-flex', alignItems: 'center', gap: 5,
       padding: compact ? '2px 8px' : '4px 10px', borderRadius: 2,
       fontSize: 12, fontWeight: 800, lineHeight: 1.5,
-      color: '#8A5A12', background: '#FFF5D9', border: '1px solid #E7C66A66',
+      color: 'var(--c-pending)', background: 'var(--c-pending-bg)', border: '1px solid #E7C66A66',
       whiteSpace: 'nowrap',
     }}>
       <ShieldCheck size={compact ? 11 : 12} />

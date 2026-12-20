@@ -18,8 +18,8 @@ function RowBtn({ children, danger, onClick, title }) {
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{
         width: 32, height: 32, borderRadius: 4,
-        border: `1px solid ${danger && hov ? '#F4C9C6' : 'var(--c-border)'}`,
-        background: danger && hov ? 'var(--c-rejected-bg)' : '#fff',
+        border: `1px solid ${danger && hov ? 'var(--c-rejected-border)' : 'var(--c-border)'}`,
+        background: danger && hov ? 'var(--c-rejected-bg)' : 'var(--c-card)',
         color: danger && hov ? 'var(--c-rejected)' : 'var(--c-text-2)',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         cursor: 'pointer', transition: 'all .14s',
@@ -83,7 +83,7 @@ function TextInput({ placeholder, value, onChange, mono }) {
 function SkeletonCard() {
   const pulse = { animation: 'pulse 1.5s ease-in-out infinite', background: 'var(--c-surface-2)' }
   return (
-    <div style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden' }}>
+    <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden' }}>
       <div style={{ padding: '18px 16px 14px' }}>
         <div style={{ ...pulse, width: 52, height: 12, borderRadius: 3, marginBottom: 18 }} />
         <div style={{ ...pulse, width: 46, height: 46, borderRadius: 8, marginBottom: 12 }} />
@@ -110,7 +110,7 @@ function DeptCard({ dept, onEdit, onDelete, onSections }) {
     <div
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{
-        background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8,
+        background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8,
         overflow: 'hidden', position: 'relative',
         boxShadow: hov ? 'var(--sh-card-lg)' : 'var(--sh-card)',
         transform: hov ? 'translateY(-2px)' : 'none',
@@ -132,7 +132,7 @@ function DeptCard({ dept, onEdit, onDelete, onSections }) {
           fontFamily: 'var(--font-mono)',
           fontSize: 12, fontWeight: 700, letterSpacing: 0.3,
           background: 'rgba(133,114,69,0.13)',
-          color: '#6B5B35',
+          color: 'var(--c-accent-text)',
           border: '1px solid rgba(133,114,69,0.3)',
           borderRadius: 3, padding: '2px 8px',
         }}>
@@ -199,7 +199,7 @@ function CardBtn({ icon, label, onClick, primary }) {
       style={{
         flex: 1, height: 34, borderRadius: 4,
         border: `1px solid ${hov && primary ? 'var(--c-primary)' : 'var(--c-border)'}`,
-        background: hov && primary ? 'var(--c-primary-light)' : hov ? 'var(--c-surface)' : '#fff',
+        background: hov && primary ? 'var(--c-primary-light)' : hov ? 'var(--c-surface)' : 'var(--c-card)',
         color: primary ? 'var(--c-primary)' : 'var(--c-text-2)',
         fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 700,
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5,
@@ -254,7 +254,7 @@ function DeptDrawer({ mode, dept, onClose, onSave }) {
       />
       <div style={{
         position: 'fixed', top: 0, bottom: 0, insetInlineStart: 0,
-        width: 'min(520px, 100vw)', background: '#fff', zIndex: 40,
+        width: 'min(520px, 100vw)', background: 'var(--c-card)', zIndex: 40,
         boxShadow: '-14px 0 40px rgba(14,22,19,0.22)',
         display: 'flex', flexDirection: 'column',
         borderInlineEnd: '1px solid var(--c-border)',
@@ -313,12 +313,12 @@ function DeptDrawer({ mode, dept, onClose, onSave }) {
         </div>
 
         {/* Footer */}
-        <div style={{ flexShrink: 0, borderTop: '1px solid var(--c-border)', background: '#fff' }}>
+        <div style={{ flexShrink: 0, borderTop: '1px solid var(--c-border)', background: 'var(--c-card)' }}>
           {error && (
             <div style={{
               display: 'flex', gap: 9, alignItems: 'flex-start',
               padding: '10px 24px', background: 'var(--c-rejected-bg)',
-              borderBottom: '1px solid #F4C9C6',
+              borderBottom: '1px solid var(--c-rejected-border)',
               fontSize: 12.5, color: 'var(--c-rejected)', lineHeight: 1.6,
             }}>
               <AlertCircle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -371,7 +371,7 @@ function DeleteDeptModal({ dept, onClose, onDeleted }) {
       padding: 16,
     }}>
       <div style={{
-        width: 'min(460px, calc(100vw - 32px))', background: '#fff', borderRadius: 8,
+        width: 'min(460px, calc(100vw - 32px))', background: 'var(--c-card)', borderRadius: 8,
         boxShadow: 'var(--sh-card-lg)', overflow: 'hidden',
       }}>
 
@@ -560,7 +560,7 @@ export default function DepartmentsPage() {
           {metrics.map(({ Icon, label, value }) => (
             <div key={label} style={{
               display: 'inline-flex', alignItems: 'center', gap: 9,
-              background: '#fff', border: '1px solid var(--c-border)',
+              background: 'var(--c-card)', border: '1px solid var(--c-border)',
               borderRadius: 8, padding: '9px 14px',
             }}>
               <div style={{
@@ -593,7 +593,7 @@ export default function DepartmentsPage() {
         {/* Search */}
         <div style={{
           display: 'flex', alignItems: 'center', gap: 9,
-          background: '#fff', border: '1px solid var(--c-border)',
+          background: 'var(--c-card)', border: '1px solid var(--c-border)',
           borderRadius: 4, padding: '0 12px', height: 38, minWidth: 220,
         }}>
           <Search size={14} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />

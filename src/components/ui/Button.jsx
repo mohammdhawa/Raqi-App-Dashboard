@@ -1,7 +1,7 @@
 const variants = {
   primary: {
     background: 'var(--c-primary)',
-    color: '#fff',
+    color: 'var(--c-on-primary)',
     border: 'none',
   },
   ghost: {
@@ -19,7 +19,7 @@ const variants = {
 const hoverClasses = {
   primary: 'hover:!bg-[var(--c-primary-hover)]',
   ghost: 'hover:border-[var(--c-border-strong)] hover:text-[var(--c-text)]',
-  danger: 'hover:border-[#F4C9C6]',
+  danger: 'hover:border-[var(--c-rejected-border)]',
 }
 
 export default function Button({
@@ -32,8 +32,8 @@ export default function Button({
   return (
     <button
       style={{
-        borderRadius: '4px',
-        fontWeight: 600,
+        borderRadius: 'var(--r-md)',
+        fontWeight: 700,
         fontFamily: 'var(--font-sans)',
         fontSize: 13,
         padding: '0 16px',

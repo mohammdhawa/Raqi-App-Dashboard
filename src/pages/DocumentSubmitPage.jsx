@@ -36,7 +36,7 @@ const WORKFLOW_MODES = [
 ]
 
 const cardStyle = {
-  background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8,
+  background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8,
   boxShadow: 'var(--sh-card)', overflow: 'hidden', marginBottom: 20,
 }
 const cardHeaderStyle = {
@@ -145,8 +145,8 @@ function TabButton({ active, icon: Icon, label, onClick, disabled, title }) {
       style={{
         display: 'flex', alignItems: 'center', gap: 8, padding: '10px 18px', borderRadius: 4,
         border: `1.5px solid ${active ? 'var(--c-primary)' : 'var(--c-border)'}`,
-        background: active ? 'var(--c-primary)' : '#fff',
-        color: active ? '#fff' : 'var(--c-text-2)',
+        background: active ? 'var(--c-primary)' : 'var(--c-card)',
+        color: active ? 'var(--c-on-primary)' : 'var(--c-text-2)',
         fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
         cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1,
         transition: 'all .14s',
@@ -166,7 +166,7 @@ function WorkflowModeCard({ mode, active, onSelect }) {
       onClick={onSelect}
       style={{
         flex: 1, padding: 14, borderRadius: 8, cursor: 'pointer',
-        background: active ? 'rgba(29,84,70,0.03)' : '#fff',
+        background: active ? 'rgba(29,84,70,0.03)' : 'var(--c-card)',
         border: `1.5px solid ${active ? 'var(--c-primary)' : 'var(--c-border)'}`,
         boxShadow: active ? '0 0 0 3px rgba(29,84,70,0.07)' : 'none',
         transition: 'all .14s',
@@ -178,7 +178,7 @@ function WorkflowModeCard({ mode, active, onSelect }) {
           width: 18, height: 18, borderRadius: '50%', flexShrink: 0,
           border: `1.5px solid ${active ? 'var(--c-primary)' : 'var(--c-border)'}`,
           background: active ? 'var(--c-primary)' : 'transparent',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--c-on-primary)',
         }}>
           {active && (
             <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
@@ -245,7 +245,7 @@ function FileDropzone({ file, onSelect, onRemove, accept, hint, error }) {
               type="button" onClick={e => { e.stopPropagation(); onRemove() }}
               style={{
                 width: 28, height: 28, borderRadius: 4, border: '1px solid var(--c-border)',
-                background: '#fff', color: 'var(--c-text-3)', cursor: 'pointer',
+                background: 'var(--c-card)', color: 'var(--c-text-3)', cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
               }}
             >
@@ -268,7 +268,7 @@ function TemplateCard({ tpl, active, onSelect }) {
       style={{
         display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 8, cursor: 'pointer',
         border: `1.5px solid ${active ? 'var(--c-primary)' : 'var(--c-border)'}`,
-        background: active ? 'rgba(29,84,70,0.03)' : '#fff',
+        background: active ? 'rgba(29,84,70,0.03)' : 'var(--c-card)',
         boxShadow: active ? '0 0 0 3px rgba(29,84,70,0.07)' : 'none',
         transition: 'all .14s',
       }}
@@ -699,7 +699,7 @@ export default function DocumentSubmitPage() {
                     type="button"
                     onClick={() => setSelectedTemplateId(null)}
                     style={{
-                      border: '1px solid var(--c-border)', background: '#fff', borderRadius: 4,
+                      border: '1px solid var(--c-border)', background: 'var(--c-card)', borderRadius: 4,
                       padding: '5px 12px', fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)',
                       cursor: 'pointer', fontFamily: 'var(--font-sans)',
                     }}
@@ -850,7 +850,7 @@ export default function DocumentSubmitPage() {
               {attachments.map((f, i) => (
                 <div key={i} style={{
                   display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px',
-                  border: '1px solid var(--c-border)', borderRadius: 4, background: '#fff',
+                  border: '1px solid var(--c-border)', borderRadius: 4, background: 'var(--c-card)',
                 }}>
                   <FileText size={16} style={{ color: 'var(--c-accent)', flexShrink: 0 }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -866,7 +866,7 @@ export default function DocumentSubmitPage() {
                     type="button" onClick={() => removeAttachment(i)}
                     style={{
                       width: 26, height: 26, borderRadius: 3, border: '1px solid var(--c-border)',
-                      background: '#fff', color: 'var(--c-text-3)', cursor: 'pointer',
+                      background: 'var(--c-card)', color: 'var(--c-text-3)', cursor: 'pointer',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
                     }}
                   >
@@ -915,7 +915,7 @@ export default function DocumentSubmitPage() {
                         type="button" onClick={() => setStaleApproverIds([])}
                         style={{
                           height: 30, padding: '0 12px', borderRadius: 4,
-                          border: '1px solid var(--c-border)', background: '#fff',
+                          border: '1px solid var(--c-border)', background: 'var(--c-card)',
                           fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700,
                           color: 'var(--c-text)', cursor: 'pointer',
                         }}

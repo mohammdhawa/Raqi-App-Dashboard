@@ -58,7 +58,7 @@ function getRecordId(row) {
 // ── Section / status meta (consistent colors across the report) ──────────────
 const SECTIONS = [
   { key: 'present',          label: 'الحاضرون',       icon: UserCheck,     color: 'var(--c-primary)',  bg: 'var(--c-primary-light)' },
-  { key: 'checked_in',       label: 'داخل الآن',       icon: LogIn,         color: '#2563EB',           bg: '#EAF1FE' },
+  { key: 'checked_in',       label: 'داخل الآن',       icon: LogIn,         color: 'var(--c-info)',           bg: 'var(--c-info-bg)' },
   { key: 'checked_out',      label: 'أكملوا الدوام',   icon: LogOut,        color: 'var(--c-approved)', bg: 'var(--c-approved-bg)' },
   { key: 'missing_checkout', label: 'خروج غير مسجّل', icon: AlertTriangle, color: 'var(--c-pending)',   bg: 'var(--c-pending-bg)' },
   { key: 'on_leave',         label: 'في إجازة',        icon: Plane,         color: 'var(--c-primary)',  bg: 'var(--c-accent-tint)' },
@@ -76,7 +76,7 @@ const SECTIONS = [
 
 const STATUS_META = {
   present:          { label: 'حاضر',          color: 'var(--c-primary)',  bg: 'var(--c-primary-light)', icon: UserCheck },
-  checked_in:       { label: 'داخل الآن',      color: '#2563EB',           bg: '#EAF1FE',                icon: LogIn },
+  checked_in:       { label: 'داخل الآن',      color: 'var(--c-info)',           bg: 'var(--c-info-bg)',                icon: LogIn },
   checked_out:      { label: 'أكمل الدوام',    color: 'var(--c-approved)', bg: 'var(--c-approved-bg)',   icon: LogOut },
   missing_checkout: { label: 'خروج غير مسجّل', color: 'var(--c-pending)',  bg: 'var(--c-pending-bg)',    icon: AlertTriangle },
   on_leave:         { label: 'في إجازة',       color: 'var(--c-primary)',  bg: 'var(--c-accent-tint)',   icon: Plane },
@@ -91,8 +91,8 @@ function InitialsTag({ name, size = 34 }) {
   return (
     <div style={{
       width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: 'linear-gradient(135deg, var(--c-primary), #1D5446)',
-      color: '#fff', fontWeight: 800, fontSize: size * 0.34,
+      background: 'var(--c-primary)',
+      color: 'var(--c-on-primary)', fontWeight: 800, fontSize: size * 0.34,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       {initials}
@@ -323,7 +323,7 @@ function AttendanceRow({
             {showCorrection && isMissing && !correction && (
               <button
                 onClick={() => onCorrect(row)}
-                style={rowActionStyle('var(--c-primary)', '#fff')}
+                style={rowActionStyle('var(--c-primary)', 'var(--c-on-primary)')}
                 className="hover:opacity-90"
               >
                 <Clock size={12} />
@@ -425,7 +425,7 @@ function LeaveReportRow({ row, last, showExcuse, onUndoExcuse, onReturnToWork })
                 onClick={() => onUndoExcuse(row)} title={LEAVE_COPY.undoExcuseTitle}
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px',
-                  borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff',
+                  borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
                   fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800,
                   color: 'var(--c-text-2)', whiteSpace: 'nowrap', cursor: 'pointer',
                 }}
@@ -447,7 +447,7 @@ function LeaveReportRow({ row, last, showExcuse, onUndoExcuse, onReturnToWork })
               onClick={() => onReturnToWork(row)} title={LEAVE_COPY.returnToWorkTitle}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px',
-                borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff',
+                borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
                 fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800,
                 color: 'var(--c-text-2)', whiteSpace: 'nowrap', cursor: 'pointer',
               }}
@@ -484,7 +484,7 @@ function SummaryTile({ meta, count, active, onClick }) {
       style={{
         flex: 1, minWidth: 150, display: 'flex', alignItems: 'center', gap: 12,
         padding: '13px 15px', borderRadius: 8, cursor: 'pointer', textAlign: 'right',
-        background: '#fff', fontFamily: 'var(--font-sans)',
+        background: 'var(--c-card)', fontFamily: 'var(--font-sans)',
         border: active ? `1.5px solid ${meta.color}` : '1px solid var(--c-border)',
         boxShadow: active ? `0 0 0 3px color-mix(in srgb, ${meta.color} 10%, transparent)` : 'none',
         transition: 'border-color .14s, box-shadow .14s',
@@ -525,7 +525,7 @@ function SelfiePreview({ data, onClose }) {
         display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
       }}
     >
-      <div onClick={e => e.stopPropagation()} style={{ width: 'min(420px, 100%)', background: '#fff', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card-lg)' }}>
+      <div onClick={e => e.stopPropagation()} style={{ width: 'min(420px, 100%)', background: 'var(--c-card)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card-lg)' }}>
         <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--c-text)' }}>{data.label ?? 'الصورة'}</div>
@@ -535,14 +535,14 @@ function SelfiePreview({ data, onClose }) {
             {status === 'loaded' && (
               <button
                 onClick={() => window.open(data.url, '_blank', 'noopener,noreferrer')} title="فتح في تبويب جديد"
-                style={{ width: 34, height: 34, borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                style={{ width: 34, height: 34, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
               >
                 <ExternalLink size={15} />
               </button>
             )}
             <button
               onClick={onClose}
-              style={{ width: 34, height: 34, borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff', color: 'var(--c-text-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              style={{ width: 34, height: 34, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
             >
               <X size={16} />
             </button>
@@ -574,7 +574,7 @@ function SelfiePreview({ data, onClose }) {
 
 // ── Main page ────────────────────────────────────────────────────────────────
 const dateInputStyle = {
-  height: 38, borderRadius: 4, border: '1px solid var(--c-border)', background: '#fff',
+  height: 38, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
   padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)', color: 'var(--c-text-2)', outline: 'none', cursor: 'pointer',
 }
 
@@ -795,7 +795,7 @@ export default function AttendanceReportPage() {
         /* Non-working day per the server's `working_day` (a configured
            holiday) — no attendance expected */
         <div style={{
-          background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8,
+          background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8,
           boxShadow: 'var(--sh-card)', padding: '56px 24px', textAlign: 'center',
         }}>
           <CalendarOff size={36} style={{ color: 'var(--c-text-3)', marginBottom: 14 }} />
@@ -821,7 +821,7 @@ export default function AttendanceReportPage() {
       </div>
 
       {/* Active section table */}
-      <div style={{ background: '#fff', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
+      <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
         {/* Section heading */}
         <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', gap: 10 }}>
           {activeMeta && (
