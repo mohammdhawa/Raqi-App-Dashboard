@@ -1,23 +1,16 @@
 // Shared controls for the attendance/leave listing pages: the Excel export
 // button, sortable table headers, page-size picker, multi-select filters and
-// boolean filter chips. Follows the same visual language as filters.jsx.
+// boolean filter chips, in the SUNAA filter-pill style (see filters.jsx).
 // Query-param helpers live in utils/attendanceQuery (this module only exports
 // components — react-refresh).
 
 import { useState, useEffect, useRef } from 'react'
 import {
-  Loader2, FileSpreadsheet, ArrowUp, ArrowDown, ArrowUpDown,
+  Loader2, Download, ArrowUp, ArrowDown, ArrowUpDown,
   ChevronDown, Search, X,
 } from 'lucide-react'
 import { useToast } from '../ui/Toast'
 import { downloadXlsx, readApiError } from '../../utils/attendanceQuery'
-
-const controlStyle = {
-  height: 38, padding: '0 10px', borderRadius: 4,
-  background: 'var(--c-card)', border: '1px solid var(--c-border)',
-  fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
-  cursor: 'pointer', direction: 'rtl', outline: 'none',
-}
 
 // "تصدير Excel" — re-issues the current view's exact request with format=xlsx.
 // Exports render the complete filtered set (not one page) so they can take a
@@ -41,20 +34,11 @@ export function ExportButton({ url, params, filename, disabled }) {
 
   return (
     <button
-      onClick={run} disabled={busy || disabled}
+      type="button" className="sn-outbtn" onClick={run} disabled={busy || disabled}
       title="تنزيل النتائج الحالية بنفس الفلاتر والترتيب كملف Excel"
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 7,
-        height: 38, padding: '0 14px', borderRadius: 4, whiteSpace: 'nowrap',
-        background: 'var(--c-card)', border: '1px solid var(--c-border)',
-        fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700,
-        color: 'var(--c-approved)',
-        cursor: (busy || disabled) ? 'default' : 'pointer',
-        opacity: disabled ? 0.55 : 1,
-      }}
     >
-      {busy ? <Loader2 size={14} className="animate-spin" /> : <FileSpreadsheet size={14} />}
-      {busy ? 'جارٍ التصدير...' : 'تصدير Excel'}
+      {busy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+      {busy ? 'جارٍ التصدير...' : 'تصدير التقرير'}
     </button>
   )
 }
@@ -65,10 +49,10 @@ export function ExportButton({ url, params, filename, disabled }) {
 // pass `field` for values in the endpoint's sort whitelist.
 export function SortableTh({ label, field, sort, onSort, align = 'right', title }) {
   const active = Boolean(field) && sort?.field === field
+  // Padding, size and colour come from `.sn-table th`.
   const baseStyle = {
-    padding: '11px 16px', textAlign: align, fontSize: 12, fontWeight: 700,
-    color: active ? 'var(--c-primary)' : 'var(--c-text-2)',
-    borderBottom: '1px solid var(--c-border)', whiteSpace: 'nowrap',
+    textAlign: align === 'right' ? 'start' : align === 'left' ? 'end' : align,
+    color: active ? 'var(--c-active)' : undefined,
   }
   // `title` explains what a column counts — needed where the label alone could
   // be misread (e.g. balance days that are NOT part of the allocation).
@@ -89,7 +73,7 @@ export function SortableTh({ label, field, sort, onSort, align = 'right', title 
     >
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
         {label}
-        <Icon size={12} style={{ color: active ? 'var(--c-primary)' : 'var(--c-text-3)', opacity: active ? 1 : 0.55, flexShrink: 0 }} />
+        <Icon size={12} style={{ color: active ? 'var(--c-active)' : 'var(--c-text-3)', opacity: active ? 1 : 0.55, flexShrink: 0 }} />
       </span>
     </th>
   )
@@ -98,13 +82,12 @@ export function SortableTh({ label, field, sort, onSort, align = 'right', title 
 // Page-size picker (the API caps per_page at 100).
 export function PerPageSelect({ value, onChange }) {
   return (
-    <select
-      value={value} onChange={e => onChange(Number(e.target.value))}
-      title="عدد الصفوف في الصفحة"
-      style={{ ...controlStyle, fontSize: 12, color: 'var(--c-text-2)' }}
-    >
-      {[25, 50, 100].map(n => <option key={n} value={n}>{n} / صفحة</option>)}
-    </select>
+    <span className="sn-filter is-compact" title="عدد الصفوف في الصفحة">
+      <select value={value} onChange={e => onChange(Number(e.target.value))} aria-label="عدد الصفوف في الصفحة">
+        {[25, 50, 100].map(n => <option key={n} value={n}>{n} / صفحة</option>)}
+      </select>
+      <ChevronDown size={14} aria-hidden="true" />
+    </span>
   )
 }
 
@@ -112,15 +95,8 @@ export function PerPageSelect({ value, onChange }) {
 export function ToggleChip({ label, active, onChange, icon: Icon, title }) {
   return (
     <button
-      type="button" onClick={() => onChange(!active)} title={title}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 6,
-        height: 38, padding: '0 12px', borderRadius: 4, whiteSpace: 'nowrap',
-        border: active ? 'none' : '1px solid var(--c-border)',
-        background: active ? 'var(--c-primary)' : 'var(--c-card)',
-        color: active ? 'var(--c-on-primary)' : 'var(--c-text-2)',
-        fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
-      }}
+      type="button" className="sn-chip" aria-pressed={active}
+      onClick={() => onChange(!active)} title={title}
     >
       {Icon && <Icon size={13} />}
       {label}
@@ -160,78 +136,41 @@ export function MultiSelect({ icon: Icon, label, options, values, onChange, disa
     : options
 
   return (
-    <div ref={ref} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 6 }}>
-      {Icon && <Icon size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />}
+    <div ref={ref} style={{ position: 'relative' }}>
       <button
-        type="button" disabled={disabled}
+        type="button" disabled={disabled} aria-expanded={open}
+        className={`sn-filter is-button ${values.length ? 'is-set' : ''} ${disabled ? 'is-disabled' : ''}`}
         onClick={() => { setOpen(o => !o); setQuery('') }}
         title={disabled ? disabledTitle : undefined}
-        style={{
-          ...controlStyle, minWidth: 150,
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-          color: values.length ? 'var(--c-text)' : 'var(--c-text-2)',
-          cursor: disabled ? 'not-allowed' : 'pointer',
-          opacity: disabled ? 0.55 : 1,
-          background: disabled ? 'var(--c-surface)' : 'var(--c-card)',
-        }}
       >
-        {values.length ? `${label} (${values.length})` : `${label}: الكل`}
-        <ChevronDown size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
+        {Icon && <Icon size={14} style={{ position: 'static', color: 'var(--c-text-3)', flexShrink: 0 }} />}
+        <span>{values.length ? `${label} (${values.length})` : `${label}: الكل`}</span>
+        <ChevronDown size={15} aria-hidden="true" />
       </button>
 
       {open && !disabled && (
-        <div style={{
-          position: 'absolute', top: 'calc(100% + 6px)', insetInlineStart: 0, zIndex: 40,
-          minWidth: 230, maxHeight: 300, overflowY: 'auto',
-          background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8,
-          boxShadow: 'var(--sh-card-lg)', padding: 6,
-        }}>
+        <div className="sn-menu">
           {options.length > 8 && (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 7, height: 34,
-              padding: '0 10px', margin: '2px 2px 6px', borderRadius: 4,
-              background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-            }}>
+            <div className="sn-search" style={{ height: 34, margin: '2px 2px 6px' }}>
               <Search size={12} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
               <input
                 value={query} onChange={e => setQuery(e.target.value)} placeholder="بحث..."
-                autoFocus
-                style={{
-                  flex: 1, minWidth: 0, border: 0, outline: 0, background: 'transparent',
-                  fontFamily: 'var(--font-sans)', fontSize: 12, color: 'var(--c-text)', textAlign: 'right',
-                }}
+                autoFocus aria-label="بحث في الخيارات"
               />
             </div>
           )}
 
           {values.length > 0 && (
-            <button
-              type="button" onClick={() => onChange([])}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 6, width: '100%',
-                padding: '7px 10px', borderRadius: 4, border: 'none', background: 'transparent',
-                fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700,
-                color: 'var(--c-rejected)', cursor: 'pointer',
-              }}
-            >
+            <button type="button" className="sn-menuclear" onClick={() => onChange([])}>
               <X size={12} />
               مسح التحديد
             </button>
           )}
 
           {shown.map(o => (
-            <label
-              key={o.id}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px',
-                borderRadius: 4, cursor: 'pointer', fontSize: 12.5, fontWeight: 600,
-                color: 'var(--c-text)',
-              }}
-              className="hover:bg-[var(--c-surface)]"
-            >
+            <label key={o.id} className="sn-menuopt">
               <input
                 type="checkbox" checked={values.includes(String(o.id))} onChange={() => toggle(o.id)}
-                style={{ accentColor: 'var(--c-primary)', cursor: 'pointer', flexShrink: 0 }}
               />
               <span style={{ minWidth: 0, flex: 1 }}>
                 {o.name}
