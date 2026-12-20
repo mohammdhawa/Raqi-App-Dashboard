@@ -6,45 +6,35 @@
 // the server answers 409 and HR may explicitly replace it (decision D7).
 
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { Search, X, FileCheck2, Paperclip, Check, Ban, Loader2, MapPin } from 'lucide-react'
+import { X, FileCheck2, Paperclip, Check, Ban, Loader2, MapPin, AlertTriangle } from 'lucide-react'
 import Button from '../components/ui/Button'
-import { Drawer, ErrorBar } from '../components/ui/SideDrawer'
 import { useToast } from '../components/ui/Toast'
-import { formError, inputStyle } from '../components/ui/sideDrawerForm'
+import { formError } from '../components/ui/sideDrawerForm'
+import { Avatar } from '../components/ui/sunaa'
+import { toneFor } from '../components/ui/sunaaMeta'
+import {
+  Page, PageHeader, Toolbar, SearchField, FilterSelect, Tabs, TableCard, TableFoot,
+  EmptyState, PersonCell, SkeletonRows, IconButton,
+} from '../components/ui/page'
 import api from '../services/api'
 import { liteWorkLocations } from '../components/workLocations/api'
 
 const LocationMap = lazy(() => import('../components/workLocations/LocationMap'))
 
-const STATUS_TONES = {
-  pending: ['var(--c-primary)', 'var(--c-primary-light)'],
-  approved: ['var(--c-approved)', 'var(--c-approved-bg)'],
-  rejected: ['var(--c-rejected)', 'var(--c-rejected-bg)'],
-  withdrawn: ['var(--c-text-3)', 'var(--c-surface-2)'],
-}
+const STATUS_TONES = { pending: 'sand', approved: 'sage', rejected: 'rose', withdrawn: 'muted' }
 
 const GEO_TONES = {
-  inside: ['var(--c-approved)', 'var(--c-approved-bg)'],
-  outside: ['var(--c-rejected)', 'var(--c-rejected-bg)'],
-  uncertain: ['var(--c-pending)', 'var(--c-pending-bg)'],
-  unavailable: ['var(--c-pending)', 'var(--c-pending-bg)'],
-  not_checked: ['var(--c-text-3)', 'var(--c-surface-2)'],
+  inside: 'sage', outside: 'rose', uncertain: 'sand', unavailable: 'sand', not_checked: 'muted',
 }
 
-const COLS = ['الموظف', 'وقت المحاولة', 'النوع', 'السبب', 'النتيجة الجغرافية', 'المسافة / النطاق', 'أُرسل', 'الحالة']
+const STATUS_TABS = [
+  ['pending', 'قيد المراجعة'], ['approved', 'مقبولة'], ['rejected', 'مرفوضة'], ['withdrawn', 'مسحوبة'], ['', 'الكل'],
+]
 
-const filterInput = {
-  height: 38, padding: '0 10px', borderRadius: 4, background: 'var(--c-card)', border: '1px solid var(--c-border)',
-  fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600, outline: 'none', direction: 'rtl',
-}
+const COLS = ['الموظف', 'وقت المحاولة', 'النوع', 'السبب', 'النتيجة الجغرافية', 'الحالة']
 
-function Chip({ tones, children }) {
-  const [color, bg] = tones ?? ['var(--c-text-2)', 'var(--c-surface-2)']
-  return (
-    <span style={{ display: 'inline-block', padding: '3px 9px', borderRadius: 2, fontSize: 12, fontWeight: 800, color, background: bg, whiteSpace: 'nowrap' }}>
-      {children}
-    </span>
-  )
+function Chip({ tone, children }) {
+  return <span className={`sn-pill sn-tone-${tone ?? 'muted'}`}>{children}</span>
 }
 
 function fmtTime(value) {
@@ -58,14 +48,10 @@ function fmtTime(value) {
 
 const metres = v => (v == null ? '—' : `${Math.round(v)} م`)
 const typeLabel = t => (t === 'check_in' ? 'حضور' : 'انصراف')
+const unitOf = user => [user?.department, user?.section, user?.office].filter(Boolean).join(' / ')
 
 function Row({ label, children }) {
-  return (
-    <div style={{ display: 'flex', gap: 12, padding: '7px 0', borderBottom: '1px dashed var(--c-border)', fontSize: 13 }}>
-      <span style={{ width: 132, flexShrink: 0, color: 'var(--c-text-3)', fontWeight: 700 }}>{label}</span>
-      <span style={{ color: 'var(--c-text)', fontWeight: 600, minWidth: 0 }}>{children}</span>
-    </div>
-  )
+  return <div><dt>{label}</dt><dd>{children}</dd></div>
 }
 
 async function openAttachment(id) {
@@ -75,7 +61,9 @@ async function openAttachment(id) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-function JustificationDrawer({ id, onClose, onDecided }) {
+// The review panel beside the list (the design's «مراجعة التبرير»). Keyed on
+// the justification id by the page, so picking another row starts it fresh.
+function JustificationPanel({ id, onClose, onDecided }) {
   const toast = useToast()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -118,128 +106,157 @@ function JustificationDrawer({ id, onClose, onDecided }) {
   const pending = j?.status === 'pending'
 
   return (
-    <Drawer
-      eyebrow="تبرير حضور"
-      title={a?.user?.name ?? '…'}
-      subtitle={a ? [a.user?.department, a.user?.section, a.user?.office].filter(Boolean).join(' / ') : null}
-      onClose={onClose}
-      footer={pending && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '14px 24px' }}>
-          <textarea
-            value={note} onChange={e => setNote(e.target.value)} rows={2} maxLength={1000}
-            placeholder="ملاحظة المراجعة (مطلوبة عند الرفض)"
-            style={{ ...inputStyle, height: 'auto', padding: 10, resize: 'vertical' }}
-          />
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Button onClick={() => decide('approve')} disabled={busy !== null} style={{ flex: 1 }}>
-              {busy === 'approve' ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} قبول واعتماد
-            </Button>
-            <Button variant="ghost" onClick={() => decide('reject')} disabled={busy !== null || note.trim().length < 3}
-              style={{ flex: 1, color: 'var(--c-rejected)' }}>
-              {busy === 'reject' ? <Loader2 size={14} className="animate-spin" /> : <Ban size={14} />} رفض
-            </Button>
-          </div>
+    <section className="sn-card is-pad sn-reviewpanel" aria-label="مراجعة التبرير">
+      <div className="sn-cardhead">
+        <div style={{ minWidth: 0 }}>
+          <h2>مراجعة التبرير</h2>
+          <p>{j?.category_label ?? 'جارٍ التحميل…'}</p>
+        </div>
+        <div className="sn-rowactions">
+          {j && <Chip tone={STATUS_TONES[j.status]}>{j.status_label}</Chip>}
+          <IconButton label="إغلاق" onClick={onClose}><X size={15} /></IconButton>
+        </div>
+      </div>
+
+      {error && <div className="sn-note is-error" role="alert"><AlertTriangle size={14} /><span>{error}</span></div>}
+      {!data && !error && (
+        <div className="sn-skelstack">
+          <span className="sn-skel" style={{ width: '55%', height: 18 }} />
+          <span className="sn-skel" style={{ width: '90%', height: 14 }} />
+          <span className="sn-skel" style={{ width: '75%', height: 14 }} />
         </div>
       )}
-    >
-      {error && <div style={{ margin: '-24px -24px 16px' }}><ErrorBar error={error} /></div>}
-      {!data && !error && <div style={{ fontSize: 13, color: 'var(--c-text-3)' }}>جارٍ التحميل…</div>}
 
       {conflict && (
-        <div style={{ border: '1px solid #E8C77A', background: 'var(--c-pending-bg)', borderRadius: 6, padding: 12, marginBottom: 14, fontSize: 13, lineHeight: 1.7 }}>
-          <div style={{ fontWeight: 800, marginBottom: 4 }}>{conflict.message}</div>
-          <div style={{ color: 'var(--c-text-2)' }}>
-            التسجيل القائم: {typeLabel(conflict.existing_record?.type)} الساعة {fmtTime(conflict.existing_record?.recorded_at)}.
-            عند الاستبدال يبقى محفوظاً في السجل لكن لا يُحتسب، ويُعاد حساب ساعات العمل.
-          </div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <Button onClick={() => decide('approve', true)} disabled={busy !== null}>
-              {busy === 'approve' && <Loader2 size={14} className="animate-spin" />} استبدال واعتماد
-            </Button>
-            <Button variant="ghost" onClick={() => setConflict(null)}>إلغاء</Button>
+        <div className="sn-note is-warn sn-conflict">
+          <AlertTriangle size={14} />
+          <div>
+            <b>{conflict.message}</b>
+            <p>
+              التسجيل القائم: {typeLabel(conflict.existing_record?.type)} الساعة {fmtTime(conflict.existing_record?.recorded_at)}.
+              عند الاستبدال يبقى محفوظاً في السجل لكن لا يُحتسب، ويُعاد حساب ساعات العمل.
+            </p>
+            <div className="sn-btnrow">
+              <Button size="sm" onClick={() => decide('approve', true)} disabled={busy !== null}>
+                {busy === 'approve' && <Loader2 size={14} className="animate-spin" />} استبدال واعتماد
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setConflict(null)}>إلغاء</Button>
+            </div>
           </div>
         </div>
       )}
 
       {j && a && (
         <>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
-            <Chip tones={STATUS_TONES[j.status]}>{j.status_label}</Chip>
-            <Chip tones={GEO_TONES[a.geo_status]}>{a.geo_status_label}</Chip>
-            {a.is_mocked && <Chip tones={GEO_TONES.outside}>موقع وهمي</Chip>}
+          <div className="sn-person sn-empcard-head">
+            <Avatar name={a.user?.name ?? '؟'} tone={toneFor(a.user?.name ?? '')} />
+            <div className="sn-titlecell">
+              <b>{a.user?.name ?? '—'}</b>
+              <small>{unitOf(a.user) || '—'}</small>
+            </div>
           </div>
 
-          <Row label="المحاولة">{typeLabel(a.type)} — {fmtTime(a.attempted_at)}</Row>
-          <Row label="مكان العمل">{wl?.name ?? '—'}</Row>
-          <Row label="المسافة / النطاق">{metres(a.distance_m)} / {metres(wl?.radius_m)}</Row>
-          <Row label="دقة الموقع / الحد">{metres(a.accuracy_m)} / {metres(wl?.max_accuracy_m)}</Row>
-          {a.geo_reason_label && <Row label="سبب النتيجة">{a.geo_reason_label}</Row>}
-          {a.location_error && <Row label="خطأ الموقع">{a.location_error_label ?? a.location_error}</Row>}
+          <div className="sn-pillrow">
+            <Chip tone={GEO_TONES[a.geo_status]}>{a.geo_status_label}</Chip>
+            {a.is_mocked && <Chip tone="rose">موقع وهمي</Chip>}
+          </div>
 
-          <div style={{ marginTop: 14 }}>
-            {(wl?.latitude != null || a.latitude != null) ? (
-              <Suspense fallback={<div style={{ height: 240 }} />}>
+          <dl className="sn-kvrows">
+            <Row label="المحاولة">{typeLabel(a.type)} · {fmtTime(a.attempted_at)}</Row>
+            <Row label="مكان العمل">{wl?.name ?? '—'}</Row>
+            <Row label="المسافة / النطاق">{metres(a.distance_m)} / {metres(wl?.radius_m)}</Row>
+            <Row label="دقة الموقع / الحد">{metres(a.accuracy_m)} / {metres(wl?.max_accuracy_m)}</Row>
+            {a.geo_reason_label && <Row label="سبب النتيجة">{a.geo_reason_label}</Row>}
+            {a.location_error && <Row label="خطأ الموقع">{a.location_error_label ?? a.location_error}</Row>}
+          </dl>
+
+          {(wl?.latitude != null || a.latitude != null) ? (
+            <div className="sn-reviewmap">
+              <Suspense fallback={<div style={{ height: 200 }} />}>
                 <LocationMap
                   latitude={wl?.latitude} longitude={wl?.longitude} radius={wl?.radius_m}
                   reading={a.latitude != null ? { latitude: a.latitude, longitude: a.longitude, accuracy: a.accuracy_m } : null}
-                  height={240}
+                  height={200}
                 />
               </Suspense>
-            ) : (
-              <div style={{ fontSize: 12.5, color: 'var(--c-text-3)', display: 'flex', gap: 6, alignItems: 'center' }}>
-                <MapPin size={14} /> لا توجد قراءة موقع لهذه المحاولة.
-              </div>
-            )}
-            <div style={{ fontSize: 11.5, color: 'var(--c-text-3)', marginTop: 6 }}>
-              الدائرة الخضراء: نطاق مكان العمل · النقطة الحمراء: موقع الموظف ودائرة دقته
+              <p className="sn-hint">الدائرة الخضراء: نطاق مكان العمل · النقطة الحمراء: موقع الموظف ودائرة دقته</p>
             </div>
-          </div>
+          ) : (
+            <p className="sn-hint" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <MapPin size={14} /> لا توجد قراءة موقع لهذه المحاولة.
+            </p>
+          )}
 
-          <h3 style={{ margin: '20px 0 8px', fontSize: 14, fontWeight: 800 }}>التبرير</h3>
-          <Row label="السبب">{j.category_label}</Row>
-          <Row label="أُرسل">{fmtTime(j.submitted_at)}</Row>
-          <p style={{ margin: '10px 0', fontSize: 13.5, lineHeight: 1.8, whiteSpace: 'pre-wrap', color: 'var(--c-text)' }}>{j.explanation}</p>
-          {j.has_attachment && (
-            <Button variant="ghost" onClick={() => openAttachment(j.id).catch(e => setError(formError(e)))} style={{ height: 34, fontSize: 12.5 }}>
-              <Paperclip size={14} /> {j.attachment_name || 'عرض المرفق'}
-            </Button>
-          )}
-          {a.selfie_url && (
-            <div style={{ marginTop: 12 }}>
-              <img src={a.selfie_url} alt="صورة المحاولة" style={{ width: 120, height: 120, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--c-border)' }} />
-            </div>
-          )}
+          <h3 className="sn-subhead">شرح الموظف</h3>
+          <dl className="sn-kvrows" style={{ marginBottom: 8 }}>
+            <Row label="السبب">{j.category_label}</Row>
+            <Row label="أُرسل">{fmtTime(j.submitted_at)}</Row>
+          </dl>
+          <p className="sn-explain">{j.explanation}</p>
+          <div className="sn-btnrow">
+            {j.has_attachment && (
+              <Button size="sm" variant="ghost" onClick={() => openAttachment(j.id).catch(e => setError(formError(e)))}>
+                <Paperclip size={14} /> {j.attachment_name || 'عرض المرفق'}
+              </Button>
+            )}
+          </div>
+          {a.selfie_url && <img className="sn-reviewselfie" src={a.selfie_url} alt="صورة المحاولة" />}
 
           {j.status === 'withdrawn' && (
             <>
-              <h3 style={{ margin: '20px 0 8px', fontSize: 14, fontWeight: 800 }}>القرار</h3>
-              <Row label="الحالة">سحب الموظف التبرير مع محاولته قبل المراجعة.</Row>
+              <h3 className="sn-subhead">القرار</h3>
+              <p className="sn-hint">سحب الموظف التبرير مع محاولته قبل المراجعة.</p>
             </>
           )}
 
           {!pending && j.status !== 'withdrawn' && (
             <>
-              <h3 style={{ margin: '20px 0 8px', fontSize: 14, fontWeight: 800 }}>القرار</h3>
-              <Row label="المراجِع">{j.reviewer?.name ?? '—'}</Row>
-              <Row label="التاريخ">{fmtTime(j.reviewed_at)}</Row>
-              {j.review_note && <Row label="الملاحظة">{j.review_note}</Row>}
-              {j.superseded_record_id && <Row label="استبدال">استُبدل تسجيل سابق لنفس اليوم</Row>}
+              <h3 className="sn-subhead">القرار</h3>
+              <dl className="sn-kvrows">
+                <Row label="المراجِع">{j.reviewer?.name ?? '—'}</Row>
+                <Row label="التاريخ">{fmtTime(j.reviewed_at)}</Row>
+                {j.review_note && <Row label="الملاحظة">{j.review_note}</Row>}
+                {j.superseded_record_id && <Row label="استبدال">استُبدل تسجيل سابق لنفس اليوم</Row>}
+              </dl>
             </>
           )}
 
           {data.same_day_attempts?.length > 0 && (
             <>
-              <h3 style={{ margin: '20px 0 8px', fontSize: 14, fontWeight: 800 }}>محاولات أخرى في اليوم نفسه</h3>
-              {data.same_day_attempts.map(o => (
-                <Row key={o.id} label={`${typeLabel(o.type)} ${fmtTime(o.attempted_at)}`}>
-                  {o.status_label} · {o.geo_status_label}{o.distance_m != null ? ` · ${metres(o.distance_m)}` : ''}
-                </Row>
-              ))}
+              <h3 className="sn-subhead">محاولات أخرى في اليوم نفسه</h3>
+              <dl className="sn-kvrows">
+                {data.same_day_attempts.map(o => (
+                  <Row key={o.id} label={`${typeLabel(o.type)} ${fmtTime(o.attempted_at)}`}>
+                    {o.status_label} · {o.geo_status_label}{o.distance_m != null ? ` · ${metres(o.distance_m)}` : ''}
+                  </Row>
+                ))}
+              </dl>
             </>
+          )}
+
+          {pending && (
+            <div className="sn-decide">
+              <div className="sn-field" style={{ marginBottom: 12 }}>
+                <label htmlFor="review-note">ملاحظة المراجعة</label>
+                <textarea
+                  id="review-note" className="sn-input" rows={2} maxLength={1000}
+                  value={note} onChange={e => setNote(e.target.value)}
+                  placeholder="أضف ملاحظة… (مطلوبة عند الرفض)"
+                />
+              </div>
+              <div className="sn-btnrow">
+                <Button onClick={() => decide('approve')} disabled={busy !== null}>
+                  {busy === 'approve' ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} اعتماد
+                </Button>
+                <Button variant="ghost" className="sn-btn-reject" onClick={() => decide('reject')} disabled={busy !== null || note.trim().length < 3}>
+                  {busy === 'reject' ? <Loader2 size={14} className="animate-spin" /> : <Ban size={14} />} رفض
+                </Button>
+              </div>
+            </div>
           )}
         </>
       )}
-    </Drawer>
+    </section>
   )
 }
 
@@ -285,133 +302,112 @@ export default function AttendanceJustificationsPage() {
 
   const labels = data?.labels ?? { status: {}, category: {} }
   const summary = data?.summary ?? {}
-  const rows = data?.justifications?.data ?? []
+  const page_ = data?.justifications
+  const rows = page_?.data ?? []
+  const anyFilter = Boolean(filters.from || filters.to || filters.type || filters.category || filters.work_location_id || filters.search)
+  const countFor = key => (key ? Number(summary[key] ?? 0) : Object.values(summary).reduce((s, n) => s + Number(n), 0))
 
   return (
-    <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 1300, margin: '0 auto' }}>
-      <div style={{ marginBottom: 18 }}>
-        <h1 style={{ margin: '0 0 5px', fontSize: 26, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.5 }}>تبريرات الحضور والانصراف</h1>
-        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.6, maxWidth: 780 }}>
-          محاولات رُفضت لأن الموظف كان خارج نطاق مكان عمله أو تعذر التحقق من موقعه، مع التبرير الذي أرسله.
-          القبول يعتمد التسجيل بوقت المحاولة الأصلي ووفق قواعد الحضور نفسها.
-        </p>
-      </div>
+    <Page>
+      <PageHeader
+        title="تبريرات الحضور"
+        subtitle="محاولات رُفضت لأن الموظف كان خارج نطاق مكان عمله أو تعذّر التحقق من موقعه، مع التبرير الذي أرسله. القبول يعتمد التسجيل بوقت المحاولة الأصلي ووفق قواعد الحضور نفسها."
+      />
 
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-        {[['pending', 'قيد المراجعة'], ['approved', 'مقبولة'], ['rejected', 'مرفوضة'], ['withdrawn', 'مسحوبة'], ['', 'الكل']].map(([key, label]) => {
-          const on = filters.status === key
-          const count = key ? Number(summary[key] ?? 0) : Object.values(summary).reduce((s, n) => s + Number(n), 0)
-          return (
-            <button key={key || 'all'} onClick={() => set('status', key)} style={{
-              display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, minWidth: 120,
-              padding: '10px 14px', borderRadius: 6, cursor: 'pointer', fontFamily: 'var(--font-sans)',
-              border: on ? '2px solid var(--c-primary)' : '1px solid var(--c-border)', background: 'var(--c-card)',
-            }}>
-              <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--c-text)' }}>{count}</span>
-              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)' }}>{label}</span>
-            </button>
-          )
-        })}
-      </div>
+      <Toolbar>
+        <SearchField value={filters.search} onChange={v => set('search', v)} placeholder="ابحث باسم الموظف" label="بحث باسم الموظف" />
+        <FilterSelect label="النوع" value={filters.type} onChange={v => set('type', v)}>
+          <option value="">كل الأنواع</option>
+          <option value="check_in">حضور</option>
+          <option value="check_out">انصراف</option>
+        </FilterSelect>
+        <FilterSelect label="السبب" value={filters.category} onChange={v => set('category', v)}>
+          <option value="">كل الأسباب</option>
+          {Object.entries(labels.category).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </FilterSelect>
+        <FilterSelect label="مكان العمل" value={filters.work_location_id} onChange={v => set('work_location_id', v)}>
+          <option value="">كل أماكن العمل</option>
+          {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </FilterSelect>
+        <div className="sn-range" aria-label="الفترة">
+          <input type="date" className="sn-date" value={filters.from} max={filters.to || undefined} onChange={e => set('from', e.target.value)} aria-label="من" />
+          <span>—</span>
+          <input type="date" className="sn-date" value={filters.to} min={filters.from || undefined} onChange={e => set('to', e.target.value)} aria-label="إلى" />
+        </div>
+        {anyFilter && (
+          <Button variant="ghost"
+            onClick={() => { setFilters(f => ({ ...f, from: '', to: '', type: '', category: '', work_location_id: '', search: '' })); setPage(1) }}>
+            <X size={14} /> مسح الفلاتر
+          </Button>
+        )}
+      </Toolbar>
 
-      <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
-        <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)' }}>من</label>
-          <input type="date" value={filters.from} max={filters.to || undefined} onChange={e => set('from', e.target.value)} style={filterInput} />
-          <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)' }}>إلى</label>
-          <input type="date" value={filters.to} min={filters.from || undefined} onChange={e => set('to', e.target.value)} style={filterInput} />
-          <select value={filters.type} onChange={e => set('type', e.target.value)} style={{ ...filterInput, cursor: 'pointer' }}>
-            <option value="">النوع: الكل</option>
-            <option value="check_in">حضور</option>
-            <option value="check_out">انصراف</option>
-          </select>
-          <select value={filters.category} onChange={e => set('category', e.target.value)} style={{ ...filterInput, cursor: 'pointer' }}>
-            <option value="">السبب: الكل</option>
-            {Object.entries(labels.category).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-          <select value={filters.work_location_id} onChange={e => set('work_location_id', e.target.value)} style={{ ...filterInput, cursor: 'pointer' }}>
-            <option value="">مكان العمل: الكل</option>
-            {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
-          <div style={{ position: 'relative' }}>
-            <Search size={14} style={{ position: 'absolute', insetInlineStart: 10, top: 12, color: 'var(--c-text-3)' }} />
-            <input value={filters.search} onChange={e => set('search', e.target.value)} placeholder="بحث باسم الموظف" style={{ ...filterInput, width: 190, paddingInlineStart: 30 }} />
-          </div>
-          {(filters.from || filters.to || filters.type || filters.category || filters.work_location_id || filters.search) && (
-            <Button variant="ghost" style={{ height: 38, fontSize: 12 }}
-              onClick={() => { setFilters(f => ({ ...f, from: '', to: '', type: '', category: '', work_location_id: '', search: '' })); setPage(1) }}>
-              <X size={13} /> مسح
-            </Button>
+      <div className={`sn-review${openId ? ' is-open' : ''}`}>
+        <TableCard
+          title="طلبات التبرير"
+          subtitle={loading && !data ? ' ' : `${countFor(filters.status).toLocaleString('ar-EG')} طلب`}
+          action={(
+            <Tabs
+              label="حالة التبرير" value={filters.status} onChange={v => set('status', v)}
+              items={STATUS_TABS.map(([key, label]) => ({ value: key, label, count: data ? countFor(key) : undefined }))}
+            />
           )}
-        </div>
+          banner={error && <div className="sn-banner is-error"><AlertTriangle size={14} />{error}</div>}
+          footer={rows.length > 0 && (
+            <TableFoot
+              shown={rows.length} total={page_?.total}
+              page={page_?.current_page ?? page} lastPage={page_?.last_page ?? 1} onPage={setPage}
+            />
+          )}
+        >
+          {!loading && rows.length === 0 && !error ? (
+            <EmptyState icon={FileCheck2} title="لا توجد تبريرات مطابقة" />
+          ) : (
+            <table className="sn-table">
+              <thead><tr>{COLS.map(c => <th key={c}>{c}</th>)}</tr></thead>
+              <tbody>
+                {loading && rows.length === 0 && <SkeletonRows cols={COLS.length} />}
+                {rows.map(j => {
+                  const a = j.attempt
+                  const open = () => setOpenId(j.id)
+                  return (
+                    <tr
+                      key={j.id} tabIndex={0} aria-selected={openId === j.id}
+                      className={`is-click${openId === j.id ? ' is-selected' : ''}`}
+                      onClick={open} onKeyDown={e => { if (e.key === 'Enter') open() }}
+                    >
+                      <td><PersonCell name={a?.user?.name} sub={unitOf(a?.user) || '—'} /></td>
+                      <td style={{ whiteSpace: 'nowrap' }}>{fmtTime(a?.attempted_at)}</td>
+                      <td>{typeLabel(a?.type)}</td>
+                      <td>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          {j.category_label}
+                          {j.has_attachment && <Paperclip size={12} className="sn-muted" aria-label="مرفق" />}
+                        </span>
+                      </td>
+                      <td><Chip tone={GEO_TONES[a?.geo_status]}>{a?.geo_status_label}</Chip></td>
+                      <td><Chip tone={STATUS_TONES[j.status]}>{j.status_label}</Chip></td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
+        </TableCard>
 
-        {error && (
-          <div style={{ margin: 14, padding: '10px 12px', borderRadius: 4, background: 'var(--c-rejected-bg)', color: 'var(--c-rejected)', fontSize: 12.5, fontWeight: 700 }}>{error}</div>
-        )}
-
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ background: 'var(--c-surface)' }}>
-                {COLS.map(c => (
-                  <th key={c} style={{ padding: '11px 14px', textAlign: 'right', fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', borderBottom: '1px solid var(--c-border)', whiteSpace: 'nowrap' }}>{c}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {loading && rows.length === 0 && (
-                <tr><td colSpan={COLS.length} style={{ padding: 28, textAlign: 'center', fontSize: 13, color: 'var(--c-text-3)' }}>جارٍ التحميل…</td></tr>
-              )}
-              {!loading && rows.length === 0 && !error && (
-                <tr><td colSpan={COLS.length} style={{ padding: 28, textAlign: 'center', fontSize: 13, color: 'var(--c-text-3)' }}>
-                  <FileCheck2 size={18} style={{ display: 'block', margin: '0 auto 6px' }} />
-                  لا توجد تبريرات مطابقة.
-                </td></tr>
-              )}
-              {rows.map(j => {
-                const a = j.attempt
-                return (
-                  <tr key={j.id} onClick={() => setOpenId(j.id)} style={{ borderBottom: '1px solid var(--c-border)', cursor: 'pointer' }}>
-                    <td style={{ padding: '10px 14px', minWidth: 170 }}>
-                      <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--c-text)' }}>{a?.user?.name ?? '—'}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--c-text-3)' }}>
-                        {[a?.user?.department, a?.user?.section, a?.user?.office].filter(Boolean).join(' / ') || '—'}
-                      </div>
-                    </td>
-                    <td style={{ padding: '10px 14px', fontSize: 12.5, whiteSpace: 'nowrap' }}>{fmtTime(a?.attempted_at)}</td>
-                    <td style={{ padding: '10px 14px', fontSize: 12.5 }}>{typeLabel(a?.type)}</td>
-                    <td style={{ padding: '10px 14px', fontSize: 12.5 }}>
-                      {j.category_label}
-                      {j.has_attachment && <Paperclip size={12} style={{ marginInlineStart: 6, color: 'var(--c-text-3)' }} />}
-                    </td>
-                    <td style={{ padding: '10px 14px' }}><Chip tones={GEO_TONES[a?.geo_status]}>{a?.geo_status_label}</Chip></td>
-                    <td style={{ padding: '10px 14px', fontSize: 12.5, whiteSpace: 'nowrap' }}>{metres(a?.distance_m)} / {metres(a?.work_location?.radius_m)}</td>
-                    <td style={{ padding: '10px 14px', fontSize: 12.5, whiteSpace: 'nowrap' }}>{fmtTime(j.submitted_at)}</td>
-                    <td style={{ padding: '10px 14px' }}><Chip tones={STATUS_TONES[j.status]}>{j.status_label}</Chip></td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        {data?.justifications?.last_page > 1 && (
-          <div style={{ display: 'flex', gap: 8, padding: '12px 20px', alignItems: 'center', borderTop: '1px solid var(--c-border)' }}>
-            <Button variant="ghost" disabled={page <= 1} onClick={() => setPage(p => p - 1)} style={{ height: 32 }}>السابق</Button>
-            <span style={{ fontSize: 12, color: 'var(--c-text-2)' }}>{data.justifications.current_page} / {data.justifications.last_page}</span>
-            <Button variant="ghost" disabled={page >= data.justifications.last_page} onClick={() => setPage(p => p + 1)} style={{ height: 32 }}>التالي</Button>
-          </div>
+        {openId ? (
+          <JustificationPanel
+            key={openId}
+            id={openId}
+            onClose={() => setOpenId(null)}
+            onDecided={() => { setOpenId(null); load() }}
+          />
+        ) : (
+          <section className="sn-card sn-reviewpanel is-empty">
+            <EmptyState icon={FileCheck2} title="اختر طلباً لمراجعته" hint="تظهر هنا تفاصيل المحاولة والموقع وشرح الموظف، مع أزرار الاعتماد والرفض." />
+          </section>
         )}
       </div>
-
-      {openId && (
-        <JustificationDrawer
-          key={openId}
-          id={openId}
-          onClose={() => setOpenId(null)}
-          onDecided={() => { setOpenId(null); load() }}
-        />
-      )}
-    </div>
+    </Page>
   )
 }

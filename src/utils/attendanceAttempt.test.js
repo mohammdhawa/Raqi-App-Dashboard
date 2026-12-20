@@ -12,10 +12,10 @@ test('an older backend without /attendance/context reads as disabled', () => {
 
 test('the context is read, not assumed', () => {
   const ctx = readAttendanceContext({
-    mode: 'monitoring', online_only: true, shows_geo_result: false, max_fix_age_s: 90,
+    mode: 'monitoring', mode_label: 'مراقبة', online_only: true, shows_geo_result: false, max_fix_age_s: 90,
     work_location: { name: 'مكتب حلب', radius_m: 80, max_accuracy_m: 40 },
   })
-  assert.deepEqual([ctx.mode, ctx.onlineOnly, ctx.maxFixAgeS, ctx.workLocation.radius_m], ['monitoring', true, 90, 80])
+  assert.deepEqual([ctx.mode, ctx.modeLabel, ctx.onlineOnly, ctx.maxFixAgeS, ctx.workLocation.radius_m], ['monitoring', 'مراقبة', true, 90, 80])
 })
 
 test('fix age is a difference of the same clock', () => {

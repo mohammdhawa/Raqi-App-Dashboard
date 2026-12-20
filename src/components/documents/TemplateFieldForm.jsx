@@ -77,9 +77,9 @@ function TextField({ value, onChange, type = 'text', error, placeholder }) {
   return (
     <div style={{
       display: 'flex', alignItems: 'center', height: 42,
-      background: 'var(--c-surface)',
-      border: `1.5px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
-      borderRadius: 4, padding: '0 12px',
+      background: 'var(--c-card)',
+      border: `1px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
+      borderRadius: 'var(--r-md)', padding: '0 12px',
     }}>
       <input
         type={type} value={value ?? ''} onChange={e => onChange(e.target.value)}
@@ -98,9 +98,9 @@ function TextField({ value, onChange, type = 'text', error, placeholder }) {
 function TextareaField({ value, onChange, error, rows = 3 }) {
   return (
     <div style={{
-      background: 'var(--c-surface)',
-      border: `1.5px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
-      borderRadius: 4, padding: '10px 12px',
+      background: 'var(--c-card)',
+      border: `1px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
+      borderRadius: 'var(--r-md)', padding: '10px 12px',
     }}>
       <textarea
         value={value ?? ''} onChange={e => onChange(e.target.value)} rows={rows}
@@ -120,9 +120,9 @@ function SelectField({ value, onChange, options, error }) {
       <select
         value={value ?? ''} onChange={e => onChange(e.target.value)}
         style={{
-          width: '100%', height: 42, borderRadius: 4, boxSizing: 'border-box',
-          border: `1.5px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
-          background: 'var(--c-surface)', padding: '0 36px 0 12px',
+          width: '100%', height: 42, borderRadius: 'var(--r-md)', boxSizing: 'border-box',
+          border: `1px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
+          background: 'var(--c-card)', padding: '0 36px 0 12px',
           fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--c-text)',
           direction: 'rtl', appearance: 'none', WebkitAppearance: 'none', cursor: 'pointer',
         }}
@@ -160,8 +160,8 @@ function TableField({ columns, value, onChange, error }) {
     <div>
       <div style={{ overflowX: 'auto' }}>
       <div style={{
-        border: `1.5px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
-        borderRadius: 4, overflow: 'hidden', minWidth: cols.length > 3 ? cols.length * 110 : undefined,
+        border: `1px solid ${error ? 'var(--c-rejected)' : 'var(--c-border)'}`,
+        borderRadius: 'var(--r-md)', overflow: 'hidden', minWidth: cols.length > 3 ? cols.length * 110 : undefined,
       }}>
         <div style={{
           display: 'grid', gridTemplateColumns: gridCols,
@@ -222,7 +222,7 @@ function TableField({ columns, value, onChange, error }) {
       <button
         type="button" onClick={addRow}
         style={{
-          marginTop: 8, width: '100%', height: 36, borderRadius: 4,
+          marginTop: 8, width: '100%', height: 36, borderRadius: 'var(--r-md)',
           border: '1.5px dashed var(--c-border)', background: 'transparent',
           cursor: 'pointer', fontFamily: 'var(--font-sans)',
           fontSize: 12, fontWeight: 700, color: 'var(--c-text-3)',

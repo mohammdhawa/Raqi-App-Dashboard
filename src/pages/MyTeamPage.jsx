@@ -4,9 +4,13 @@
 // person still has exactly one direct manager; this is the wider scope.)
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { Users, Search, UserRound, RefreshCw } from 'lucide-react'
+import { Users, Search, RefreshCw } from 'lucide-react'
 import api from '../services/api'
 import { extractErrorMessage } from '../components/documents/shared'
+import Button from '../components/ui/Button'
+import { Card, Avatar } from '../components/ui/sunaa'
+import { toneFor } from '../components/ui/sunaaMeta'
+import { Page, PageHeader, Toolbar, SearchField, FilterSelect, EmptyState } from '../components/ui/page'
 
 const MANAGER_OF = { office: 'مدير المكتب', section: 'مدير القسم', department: 'مدير الإدارة' }
 const UNIT_LABEL = { office: 'المكتب', section: 'القسم', department: 'الإدارة', general_management: 'الإدارة العامة' }
@@ -16,51 +20,39 @@ function placementOf(m) {
   return [m.office?.name, m.section?.name, m.department?.name].filter(Boolean).slice(0, 2).join(' · ')
 }
 
-function Initial({ name, accent }) {
+function MemberCard({ member }) {
   return (
-    <div style={{
-      width: 38, height: 38, borderRadius: '50%', flexShrink: 0,
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: accent ? 'var(--c-accent-soft)' : 'var(--c-surface-2)',
-      color: 'var(--c-primary)', fontWeight: 800, fontSize: 15,
-    }}>
-      {(name ?? '?').trim().charAt(0) || '?'}
-    </div>
-  )
-}
-
-function MemberRow({ member, last }) {
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px',
-      borderBottom: last ? 'none' : '1px solid var(--c-border)',
-    }}>
-      <Initial name={member.name} accent={Boolean(member.managed_unit)} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--c-text)' }}>{member.name}</div>
-        <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>{placementOf(member) || '—'}</div>
-      </div>
-      {!member.direct_report && member.direct_manager && (
-        <div style={{ fontSize: 12, color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>
-          يتبع: <strong style={{ fontWeight: 700 }}>{member.direct_manager.name}</strong>
+    <article className="sn-member">
+      <div className="sn-person">
+        <Avatar name={member.name} tone={toneFor(member.name)} size={38} />
+        <div className="sn-titlecell" style={{ minWidth: 0 }}>
+          <b>{member.name}</b>
+          <small>{placementOf(member) || '—'}</small>
         </div>
-      )}
-      <div style={{ fontSize: 12, color: 'var(--c-text-2)', direction: 'ltr' }}>{member.email}</div>
-    </div>
+      </div>
+      <dl className="sn-kvrows">
+        <div>
+          <dt>علاقة الإشراف</dt>
+          <dd>{member.direct_report ? 'مباشرة' : 'ضمن النطاق'}</dd>
+        </div>
+        {!member.direct_report && member.direct_manager && (
+          <div><dt>المدير المباشر</dt><dd>{member.direct_manager.name}</dd></div>
+        )}
+        <div><dt>الإدارة</dt><dd>{member.department?.name ?? '—'}</dd></div>
+        {member.email && <div><dt>البريد</dt><dd className="num">{member.email}</dd></div>}
+      </dl>
+    </article>
   )
 }
 
 function Group({ title, members }) {
   if (members.length === 0) return null
   return (
-    <div style={{ marginBottom: 18 }}>
-      <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--c-text)', margin: '0 2px 8px' }}>
-        {title} <span style={{ color: 'var(--c-text-3)', fontWeight: 600 }}>({members.length})</span>
+    <Card title={title} subtitle={`${members.length.toLocaleString('ar-EG')} ${members.length === 1 ? 'موظف' : members.length === 2 ? 'موظفان' : 'موظفين'}`}>
+      <div className="sn-membergrid">
+        {members.map(m => <MemberCard key={m.id} member={m} />)}
       </div>
-      <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
-        {members.map((m, i) => <MemberRow key={m.id} member={m} last={i === members.length - 1} />)}
-      </div>
-    </div>
+    </Card>
   )
 }
 
@@ -110,73 +102,54 @@ export default function MyTeamPage() {
   const unit = team?.unit
 
   return (
-    <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 980, margin: '0 auto' }}>
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ margin: '0 0 5px', fontSize: 26, fontWeight: 800, color: 'var(--c-text)' }}>فريقي</h1>
-        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.7 }}>
-          {unit
-            ? <>كل من في {UNIT_LABEL[unit.type] ?? 'الوحدة'} «{unit.name}» والوحدات التابعة لها، بصفتك مديرها المعتمد. من يتبعك مباشرة أولاً، ثم بقية نطاق إشرافك مع مديره المباشر.</>
-            : 'كل من في الوحدة التي تديرها والوحدات التابعة لها.'}
-        </p>
-      </div>
-
-      {loading && !team && <div style={{ fontSize: 13, color: 'var(--c-text-2)' }}>جارٍ التحميل...</div>}
+    <Page>
+      <PageHeader
+        title="فريقي"
+        subtitle={unit
+          ? `${UNIT_LABEL[unit.type] ?? 'الوحدة'} «${unit.name}» والوحدات التابعة لها · نطاق الإشراف`
+          : 'كل من في الوحدة التي تديرها والوحدات التابعة لها.'}
+      />
 
       {error && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 6, background: 'var(--c-rejected-bg)', color: 'var(--c-rejected)', fontSize: 13 }}>
-          {error}
-          <button onClick={reload} style={{ marginInlineStart: 'auto', border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', display: 'inline-flex', gap: 5, alignItems: 'center', fontFamily: 'var(--font-sans)' }}>
-            <RefreshCw size={13} /> إعادة المحاولة
-          </button>
+        <div className="sn-note is-error" style={{ marginBottom: 13, alignItems: 'center' }}>
+          <span style={{ flex: 1 }}>{error}</span>
+          <Button variant="ghost" size="sm" onClick={reload}><RefreshCw size={13} /> إعادة المحاولة</Button>
         </div>
       )}
 
+      {loading && !team && (
+        <Card><div className="sn-membergrid">{[0, 1].map(i => <span key={i} className="sn-skel" style={{ height: 150 }} />)}</div></Card>
+      )}
+
       {team && (team.members ?? []).length === 0 && (
-        <div style={{ textAlign: 'center', padding: '48px 16px', color: 'var(--c-text-2)', fontSize: 13.5 }}>
-          <Users size={36} style={{ color: 'var(--c-text-3)', marginBottom: 10 }} />
-          <div>{unit ? 'لا يوجد أحد ضمن نطاق إشرافك حالياً.' : 'لست المدير المعتمد لأي وحدة تنظيمية، فلا يتبعك أحد.'}</div>
-        </div>
+        <section className="sn-card">
+          <EmptyState
+            icon={Users}
+            title={unit ? 'لا يوجد أحد ضمن نطاق إشرافك حالياً.' : 'لست المدير المعتمد لأي وحدة تنظيمية، فلا يتبعك أحد.'}
+          />
+        </section>
       )}
 
       {team && (team.members ?? []).length > 0 && (
         <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
-            {[
-              { label: 'ضمن نطاق إشرافك', value: total, Icon: Users },
-              { label: 'يتبعونك مباشرة', value: directTotal, Icon: UserRound },
-            ].map(({ label, value, Icon }) => (
-              <div key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, padding: '9px 14px' }}>
-                <Icon size={15} style={{ color: 'var(--c-primary)' }} />
-                <span style={{ fontSize: 17, fontWeight: 800 }}>{value}</span>
-                <span style={{ fontSize: 12, color: 'var(--c-text-2)', fontWeight: 600 }}>{label}</span>
-              </div>
-            ))}
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--c-text-2)', cursor: 'pointer' }}>
-              <input type="checkbox" checked={directOnly} onChange={e => setDirectOnly(e.target.checked)} />
-              المباشرون فقط
-            </label>
-            <div style={{ position: 'relative', flex: '1 1 240px', maxWidth: 360 }}>
-              <Search size={14} style={{ position: 'absolute', insetInlineStart: 12, top: 14, color: 'var(--c-text-3)' }} />
-              <input
-                value={query} onChange={e => setQuery(e.target.value)}
-                placeholder="ابحث بالاسم أو البريد أو الوحدة…"
-                style={{
-                  width: '100%', boxSizing: 'border-box', height: 42, paddingInlineStart: 34, paddingInlineEnd: 12,
-                  background: 'var(--c-card)', border: '1.5px solid var(--c-border)', borderRadius: 6, outline: 'none',
-                  fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--c-text)',
-                }}
-              />
-            </div>
-          </div>
+          <Toolbar>
+            <SearchField value={query} onChange={setQuery} placeholder="ابحث بالاسم أو البريد أو الوحدة" />
+            <FilterSelect value={directOnly ? 'direct' : ''} onChange={v => setDirectOnly(v === 'direct')} label="نطاق العرض">
+              <option value="">الجميع ({total.toLocaleString('ar-EG')})</option>
+              <option value="direct">المباشرون فقط ({directTotal.toLocaleString('ar-EG')})</option>
+            </FilterSelect>
+          </Toolbar>
 
           {direct.length + indirect.length === 0
-            ? <div style={{ fontSize: 13, color: 'var(--c-text-2)' }}>لا نتائج مطابقة.</div>
-            : <>
-                <Group title="يتبعونك مباشرة" members={direct} />
+            ? <section className="sn-card"><EmptyState icon={Search} title="لا نتائج مطابقة." /></section>
+            : (
+              <div className="sn-stack">
+                <Group title="يتبعونك مباشرةً" members={direct} />
                 <Group title="ضمن نطاق إشرافك" members={indirect} />
-              </>}
+              </div>
+            )}
         </>
       )}
-    </div>
+    </Page>
   )
 }

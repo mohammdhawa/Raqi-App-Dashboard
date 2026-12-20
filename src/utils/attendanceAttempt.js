@@ -12,6 +12,7 @@ export function readAttendanceContext(data) {
   if (!data || typeof data !== 'object') return LEGACY_CONTEXT
   return {
     mode: data.mode ?? 'disabled',
+    modeLabel: typeof data.mode_label === 'string' ? data.mode_label : '',
     onlineOnly: Boolean(data.online_only),
     showsGeoResult: Boolean(data.shows_geo_result),
     maxFixAgeS: Number.isFinite(data.max_fix_age_s) ? data.max_fix_age_s : 60,
@@ -20,7 +21,7 @@ export function readAttendanceContext(data) {
 }
 
 export const LEGACY_CONTEXT = Object.freeze({
-  mode: 'disabled', onlineOnly: false, showsGeoResult: false, maxFixAgeS: 60, workLocation: null,
+  mode: 'disabled', modeLabel: '', onlineOnly: false, showsGeoResult: false, maxFixAgeS: 60, workLocation: null,
 })
 
 /** Whole seconds since the fix was taken; never negative. */

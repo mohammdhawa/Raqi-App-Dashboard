@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import {
   Clock, CheckCircle2, XCircle, LayoutTemplate, Bell, Hourglass, Info,
 } from 'lucide-react'
@@ -95,9 +94,9 @@ export function formatDateTime(value) {
 // ── Document status badge ────────────────────────────────────────────────────
 
 export const STATUS_META = {
-  pending:  { label: 'قيد الاعتماد', icon: Clock,        color: 'var(--c-pending)',  bg: 'var(--c-pending-bg)' },
-  approved: { label: 'معتمد',        icon: CheckCircle2, color: 'var(--c-approved)', bg: 'var(--c-approved-bg)' },
-  rejected: { label: 'مرفوض',        icon: XCircle,      color: 'var(--c-rejected)', bg: 'var(--c-rejected-bg)' },
+  pending:  { label: 'قيد الاعتماد', icon: Clock,        tone: 'sand', color: 'var(--c-pending)',  bg: 'var(--c-pending-bg)' },
+  approved: { label: 'معتمد',        icon: CheckCircle2, tone: 'sage', color: 'var(--c-approved)', bg: 'var(--c-approved-bg)' },
+  rejected: { label: 'مرفوض',        icon: XCircle,      tone: 'rose', color: 'var(--c-rejected)', bg: 'var(--c-rejected-bg)' },
 }
 
 export const STATUS_OPTIONS = [
@@ -109,19 +108,7 @@ export const STATUS_OPTIONS = [
 export function StatusBadge({ status }) {
   const meta = STATUS_META[status]
   if (!meta) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
-  const Icon = meta.icon
-  return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 6,
-      padding: '5px 11px', borderRadius: 2,
-      fontSize: 12, fontWeight: 700, color: meta.color,
-      background: meta.bg, border: `1px solid color-mix(in srgb, ${meta.color} 13%, transparent)`,
-      whiteSpace: 'nowrap',
-    }}>
-      <Icon size={12} />
-      {meta.label}
-    </span>
-  )
+  return <span className={`sn-pill sn-tone-${meta.tone}`}>{meta.label}</span>
 }
 
 // ── Origin / template tag ────────────────────────────────────────────────────
@@ -176,17 +163,10 @@ export function getApprovalContext(doc, userId) {
   return { myRow, isMyTurn: isRowTurn(doc, myRow), alreadyActed: false }
 }
 
-function Pill({ icon: Icon, label, color, bg, emphasis }) {
+function Pill({ icon: Icon, label, tone, emphasis }) {
   return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 6,
-      padding: '5px 11px', borderRadius: 2,
-      fontSize: 12, fontWeight: 700, color,
-      background: bg, border: `1px solid color-mix(in srgb, ${color} 13%, transparent)`,
-      whiteSpace: 'nowrap',
-      ...(emphasis ? { boxShadow: `0 0 0 3px color-mix(in srgb, ${color} 10%, transparent)` } : {}),
-    }}>
-      {Icon && <Icon size={12} />}
+    <span className={`sn-pill sn-pill-icon sn-tone-${tone} ${emphasis ? 'is-emphasis' : ''}`}>
+      {Icon && <Icon size={12} aria-hidden="true" />}
       {label}
     </span>
   )
@@ -199,17 +179,17 @@ export function TurnBadge({ doc, userId }) {
 
   if (alreadyActed) {
     return myRow.status === 'approved'
-      ? <Pill icon={CheckCircle2} label="موافقتك مسجّلة" color="var(--c-approved)" bg="var(--c-approved-bg)" />
-      : <Pill icon={XCircle} label="رفضك مسجّل" color="var(--c-rejected)" bg="var(--c-rejected-bg)" />
+      ? <Pill icon={CheckCircle2} label="موافقتك مسجّلة" tone="sage" />
+      : <Pill icon={XCircle} label="رفضك مسجّل" tone="rose" />
   }
 
   if (doc.status !== 'pending') {
-    return <Pill icon={Info} label="انتهى المستند" color="var(--c-text-2)" bg="var(--c-surface-2)" />
+    return <Pill icon={Info} label="انتهى المستند" tone="muted" />
   }
 
   return isMyTurn
-    ? <Pill icon={Bell} label="بانتظار اعتمادك الآن" color="var(--c-pending)" bg="var(--c-pending-bg)" emphasis />
-    : <Pill icon={Hourglass} label="بانتظار دورك" color="var(--c-text-2)" bg="var(--c-surface-2)" />
+    ? <Pill icon={Bell} label="بانتظار اعتمادك الآن" tone="sand" emphasis />
+    : <Pill icon={Hourglass} label="بانتظار دورك" tone="muted" />
 }
 
 // ── Toolbar / filter primitives ──────────────────────────────────────────────
@@ -220,7 +200,7 @@ export const chevronStyle = {
 
 export function selectStyle(value) {
   return {
-    height: 38, paddingRight: 10, paddingLeft: 32, borderRadius: 4,
+    height: 38, paddingRight: 12, paddingLeft: 32, borderRadius: 8,
     background: 'var(--c-card)', border: '1px solid var(--c-border)',
     fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
     color: value ? 'var(--c-text)' : 'var(--c-text-2)',
@@ -232,20 +212,10 @@ export function selectStyle(value) {
 // ── Generic row action button ────────────────────────────────────────────────
 
 export function RowBtn({ children, onClick, title, danger, disabled }) {
-  const [hov, setHov] = useState(false)
   return (
     <button
-      onClick={onClick} title={title} disabled={disabled}
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        width: 32, height: 32, borderRadius: 4,
-        border: `1px solid ${danger ? (hov ? 'var(--c-rejected-border)' : 'var(--c-border)') : (hov ? 'var(--c-primary)' : 'var(--c-border)')}`,
-        background: danger ? (hov ? 'var(--c-rejected-bg)' : 'var(--c-card)') : (hov ? 'var(--c-primary)' : 'var(--c-card)'),
-        color: danger ? (hov ? 'var(--c-rejected)' : 'var(--c-text-2)') : (hov ? 'var(--c-on-primary)' : 'var(--c-text-2)'),
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        cursor: disabled ? 'default' : 'pointer', transition: 'all .14s',
-        opacity: disabled ? 0.5 : 1,
-      }}
+      type="button" onClick={onClick} title={title} aria-label={title} disabled={disabled}
+      className={`sn-iconbtn ${danger ? 'is-danger' : ''}`}
     >
       {children}
     </button>
@@ -259,7 +229,7 @@ export function PagBtn({ children, active, disabled, onClick }) {
     <button
       onClick={onClick} disabled={disabled}
       style={{
-        width: 32, height: 32, borderRadius: 4,
+        width: 32, height: 32, borderRadius: 8,
         cursor: disabled ? 'default' : 'pointer',
         border: active ? 'none' : '1px solid var(--c-border)',
         background: active ? 'var(--c-primary)' : 'var(--c-card)',

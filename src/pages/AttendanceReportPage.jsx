@@ -4,10 +4,14 @@ import api from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../components/ui/Toast'
 import {
-  Calendar, CalendarOff, X, MapPin, LogIn, LogOut, UserCheck,
-  AlertTriangle, Plane, Clock, ImageOff, ExternalLink, Loader2,
-  ShieldCheck, ShieldX, Building2, Layers, ArrowLeft, Undo2, CalendarCheck,
+  CalendarOff, X, MapPin, UserCheck, AlertTriangle, Plane, Clock, ImageOff, ExternalLink, Loader2,
+  ShieldCheck, ShieldX, ArrowLeft, Undo2, CalendarCheck,
 } from 'lucide-react'
+import Button from '../components/ui/Button'
+import { MetricCard } from '../components/ui/sunaa'
+import {
+  Page, PageHeader, Toolbar, Tabs, TableCard, EmptyState, PersonCell, SkeletonRows, IconButton,
+} from '../components/ui/page'
 import { DepartmentSelect, SectionSelect, SearchInput, WorkLocationSelect } from '../components/attendance/filters'
 import GeoIndicators from '../components/attendance/GeoIndicators'
 import { ExportButton, SortableTh } from '../components/attendance/controls'
@@ -55,96 +59,53 @@ function getRecordId(row) {
   return row?.record_id ?? row?.check_in_id ?? row?.checkin_id ?? row?.attendance_id ?? row?.id ?? null
 }
 
-// ── Section / status meta (consistent colors across the report) ──────────────
+// ── Section / status meta (consistent colours across the report) ─────────────
 const SECTIONS = [
-  { key: 'present',          label: 'الحاضرون',       icon: UserCheck,     color: 'var(--c-primary)',  bg: 'var(--c-primary-light)' },
-  { key: 'checked_in',       label: 'داخل الآن',       icon: LogIn,         color: 'var(--c-info)',           bg: 'var(--c-info-bg)' },
-  { key: 'checked_out',      label: 'أكملوا الدوام',   icon: LogOut,        color: 'var(--c-approved)', bg: 'var(--c-approved-bg)' },
-  { key: 'missing_checkout', label: 'خروج غير مسجّل', icon: AlertTriangle, color: 'var(--c-pending)',   bg: 'var(--c-pending-bg)' },
-  { key: 'on_leave',         label: 'في إجازة',        icon: Plane,         color: 'var(--c-primary)',  bg: 'var(--c-accent-tint)' },
+  { key: 'present',          label: 'الحاضرون' },
+  { key: 'checked_in',       label: 'داخل الآن' },
+  { key: 'checked_out',      label: 'أكملوا الدوام' },
+  { key: 'missing_checkout', label: 'خروج غير مسجّل' },
+  { key: 'on_leave',         label: 'في إجازة' },
   // Disjoint from on_leave: an absence HR justified after the fact appears only
   // here, never among the planned-leave rows.
-  { key: 'excused',          label: LEAVE_COPY.excusedStatus, icon: ShieldCheck, color: EXCUSED_META.color, bg: EXCUSED_META.bg },
+  { key: 'excused',          label: LEAVE_COPY.excusedStatus },
   // Days whose check-in HR refused and the employee has not re-recorded. They
   // appear in no other section and count as absent everywhere else.
-  {
-    key: 'rejected', label: REJECTION_COPY.section, icon: ShieldX,
-    color: 'var(--c-rejected)', bg: 'var(--c-rejected-bg)',
-    title: REJECTION_COPY.sectionHint,
-  },
+  { key: 'rejected', label: REJECTION_COPY.section, title: REJECTION_COPY.sectionHint },
+]
+
+// The design's four figures; every section keeps its count on its tab.
+const METRICS = [
+  { key: 'present',          label: 'الحاضرون',        icon: UserCheck,     tone: 'sage' },
+  { key: 'checked_in',       label: 'داخل الآن',        icon: Clock,         tone: 'sky' },
+  { key: 'on_leave',         label: 'في إجازة',         icon: Plane,         tone: 'sand' },
+  { key: 'missing_checkout', label: 'خروج غير مسجّل',  icon: AlertTriangle, tone: 'rose' },
 ]
 
 const STATUS_META = {
-  present:          { label: 'حاضر',          color: 'var(--c-primary)',  bg: 'var(--c-primary-light)', icon: UserCheck },
-  checked_in:       { label: 'داخل الآن',      color: 'var(--c-info)',           bg: 'var(--c-info-bg)',                icon: LogIn },
-  checked_out:      { label: 'أكمل الدوام',    color: 'var(--c-approved)', bg: 'var(--c-approved-bg)',   icon: LogOut },
-  missing_checkout: { label: 'خروج غير مسجّل', color: 'var(--c-pending)',  bg: 'var(--c-pending-bg)',    icon: AlertTriangle },
-  on_leave:         { label: 'في إجازة',       color: 'var(--c-primary)',  bg: 'var(--c-accent-tint)',   icon: Plane },
-  excused:          { label: EXCUSED_META.label, color: EXCUSED_META.color, bg: EXCUSED_META.bg,         icon: ShieldCheck },
+  present:          { label: 'حاضر',          tone: 'sage' },
+  checked_in:       { label: 'في العمل',       tone: 'sage' },
+  checked_out:      { label: 'مكتمل',          tone: 'muted' },
+  missing_checkout: { label: 'خروج غير مسجّل', tone: 'sand' },
+  on_leave:         { label: 'في إجازة',       tone: 'sky' },
+  excused:          { label: EXCUSED_META.label, tone: 'lav' },
   // Derived, never a raw record's `status` — a refusal lives in `rejected_at`.
-  rejected:         { label: REJECTION_COPY.dayStatus, color: 'var(--c-rejected)', bg: 'var(--c-rejected-bg)', icon: ShieldX },
+  rejected:         { label: REJECTION_COPY.dayStatus, tone: 'rose' },
 }
 
 // ── Small atoms ──────────────────────────────────────────────────────────────
-function InitialsTag({ name, size = 34 }) {
-  const initials = (name ?? '؟').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('')
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: 'var(--c-primary)',
-      color: 'var(--c-on-primary)', fontWeight: 800, fontSize: size * 0.34,
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-    }}>
-      {initials}
-    </div>
-  )
-}
-
 function StatusBadge({ status }) {
   const m = STATUS_META[status]
-  if (!m) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
-  const Icon = m.icon
-  return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 6,
-      padding: '5px 11px', borderRadius: 2,
-      fontSize: 12, fontWeight: 700, color: m.color,
-      background: m.bg, border: `1px solid color-mix(in srgb, ${m.color} 13%, transparent)`, whiteSpace: 'nowrap',
-    }}>
-      <Icon size={12} />
-      {m.label}
-    </span>
-  )
-}
-
-function EmployeeCell({ name, email }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <InitialsTag name={name} />
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--c-text)' }}>{name ?? '—'}</div>
-        <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>{email ?? '—'}</div>
-      </div>
-    </div>
-  )
+  if (!m) return <span className="sn-muted">—</span>
+  return <span className={`sn-pill sn-tone-${m.tone}`}>{m.label}</span>
 }
 
 function DeptSectionCell({ department, section }) {
-  if (!department && !section) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
+  if (!department && !section) return <span className="sn-muted">—</span>
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {department && (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--c-text-2)' }}>
-          <Building2 size={12} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-          {department}
-        </span>
-      )}
-      {section && (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--c-text-3)' }}>
-          <Layers size={11} style={{ flexShrink: 0 }} />
-          {section}
-        </span>
-      )}
+    <div className="sn-titlecell" style={{ whiteSpace: 'nowrap' }}>
+      <b style={{ fontWeight: 600 }}>{department ?? '—'}</b>
+      {section && <small>{section}</small>}
     </div>
   )
 }
@@ -154,12 +115,10 @@ function MapLink({ loc }) {
   if (lat == null || lng == null) return null
   return (
     <a
-      href={`https://www.google.com/maps?q=${lat},${lng}`} target="_blank" rel="noopener noreferrer"
-      title="عرض الموقع على الخريطة"
-      className="text-[var(--c-text-3)] hover:text-[var(--c-primary)]"
-      style={{ display: 'inline-flex', alignItems: 'center', transition: 'color .14s' }}
+      className="sn-iconbtn" href={`https://www.google.com/maps?q=${lat},${lng}`}
+      target="_blank" rel="noopener noreferrer" title="عرض الموقع على الخريطة" aria-label="عرض الموقع على الخريطة"
     >
-      <MapPin size={13} />
+      <MapPin size={14} />
     </a>
   )
 }
@@ -168,27 +127,11 @@ function SelfieThumb({ url, onClick }) {
   const [err, setErr] = useState(false)
   if (!url) return null
   if (err) {
-    return (
-      <span style={{
-        width: 30, height: 30, borderRadius: 4, flexShrink: 0,
-        background: 'var(--c-surface-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-      }}>
-        <ImageOff size={13} style={{ color: 'var(--c-text-3)' }} />
-      </span>
-    )
+    return <span className="sn-thumb is-broken" title="تعذّر تحميل الصورة"><ImageOff size={13} /></span>
   }
   return (
-    <button
-      onClick={onClick} title="عرض الصورة"
-      style={{
-        width: 30, height: 30, borderRadius: 4, padding: 0, flexShrink: 0,
-        border: '1px solid var(--c-border)', cursor: 'pointer', overflow: 'hidden', background: 'none',
-      }}
-    >
-      <img
-        src={url} alt="صورة" onError={() => setErr(true)}
-        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-      />
+    <button type="button" className="sn-thumb" onClick={onClick} title="عرض الصورة" aria-label="عرض الصورة">
+      <img src={url} alt="" onError={() => setErr(true)} />
     </button>
   )
 }
@@ -196,86 +139,47 @@ function SelfieThumb({ url, onClick }) {
 // Check-in / check-out compound cell: time + selfie thumb + map pin.
 function PunchCell({ time, selfie, loc, onViewSelfie, label, missing }) {
   const t = fmtTime(time)
-  if (!t && missing) {
-    return (
-      <span style={{
-        display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700,
-        color: 'var(--c-pending)', background: 'var(--c-pending-bg)', padding: '4px 9px', borderRadius: 2,
-        border: '1px solid color-mix(in srgb, var(--c-pending) 13%, transparent)', whiteSpace: 'nowrap',
-      }}>
-        <AlertTriangle size={11} />
-        لم يُسجَّل
-      </span>
-    )
-  }
-  if (!t) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
+  if (!t && missing) return <span className="sn-pill sn-tone-sand">لم يُسجَّل</span>
+  if (!t) return <span className="sn-muted">—</span>
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--c-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{t}</div>
-      </div>
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
-        <SelfieThumb url={selfie} onClick={() => onViewSelfie({ url: selfie, label, time })} />
-        <MapLink loc={loc} />
-      </div>
-    </div>
+    <span className="sn-timecell">
+      <b style={{ fontWeight: 600 }}>{t}</b>
+      <SelfieThumb url={selfie} onClick={() => onViewSelfie({ url: selfie, label, time })} />
+      <MapLink loc={loc} />
+    </span>
   )
 }
 
 // Display only `work_hours_formatted` from the API ("8h 30m"); it is null until
 // the check-out row exists (work still in progress). No client-side formatting.
 function WorkHoursCell({ formatted }) {
-  if (formatted == null) {
-    return <span style={{ fontSize: 12, color: 'var(--c-text-3)' }}>غير مكتمل</span>
-  }
-  return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700,
-      color: 'var(--c-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
-    }}>
-      <Clock size={12} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-      {formatted}
-    </span>
-  )
+  if (formatted == null) return <span className="sn-muted">غير مكتمل</span>
+  return <span className="num" style={{ fontWeight: 600 }}>{formatted}</span>
 }
 
 // The `rejection` block of a refused row: the grounds (rendered from the
 // payload's own `reason_label`, never re-derived), the note, and who refused it
 // when. This is the audit trail HR will be asked about.
 function RejectionCell({ rejection }) {
-  if (!rejection) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
+  if (!rejection) return <span className="sn-muted">—</span>
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxWidth: 280 }}>
-      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-rejected)', lineHeight: 1.5 }}>
-        {rejection.label}
-      </span>
-      {rejection.note && (
-        <span style={{ fontSize: 12, color: 'var(--c-text-2)', lineHeight: 1.5 }} title={rejection.note}>
-          {REJECTION_COPY.note}: {rejection.note}
-        </span>
-      )}
-      <span style={{ fontSize: 12, color: 'var(--c-text-3)', lineHeight: 1.5 }}>
+    <div className="sn-titlecell" style={{ maxWidth: 280 }}>
+      <b style={{ color: 'var(--c-rejected)', fontSize: 12.5 }}>{rejection.label}</b>
+      {rejection.note && <small title={rejection.note}>{REJECTION_COPY.note}: {rejection.note}</small>}
+      <small>
         {rejection.by ? `${REJECTION_COPY.by}: ${rejection.by}` : ''}
         {rejection.by && rejection.at ? ' · ' : ''}
         {rejection.at ? formatRejectedAt(rejection.at) : ''}
-      </span>
+      </small>
     </div>
   )
 }
 
-const rowActionStyle = (bg, color) => ({
-  display: 'inline-flex', alignItems: 'center', gap: 6,
-  height: 32, padding: '0 12px', borderRadius: 4, border: 'none',
-  background: bg, color, fontFamily: 'var(--font-sans)',
-  fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap',
-})
-
 // ── Attendance report row ────────────────────────────────────────────────────
 function AttendanceRow({
-  row, last, onViewSelfie, onCorrect, onReject, onUndoReject,
+  row, onViewSelfie, onCorrect, onReject, onUndoReject,
   showActions, showCorrection, showRejection, canReject,
 }) {
-  const [hov, setHov] = useState(false)
   const correction = readCorrection(row)
   const rejection = readRejection(row)
   // A refused day has no check-out to be missing — it has no attendance at all,
@@ -283,79 +187,46 @@ function AttendanceRow({
   const isMissing = !rejection
     && (row.status === 'missing_checkout' || (row.check_in_time && !row.check_out_time))
   return (
-    <tr
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        borderBottom: last ? 'none' : '1px solid var(--c-border)',
-        background: rejection
-          ? 'rgba(179,38,30,0.045)'
-          : isMissing ? 'rgba(133,114,69,0.05)' : hov ? 'rgba(29,84,70,0.015)' : 'transparent',
-        transition: 'background .1s',
-      }}
-    >
-      <td style={{ padding: '12px 16px' }}><EmployeeCell name={row.name} email={row.email} /></td>
-      <td style={{ padding: '12px 16px' }}><DeptSectionCell department={row.department} section={row.section} /></td>
-      <td style={{ padding: '12px 16px' }}>
+    <tr className={rejection ? 'is-rejected' : undefined}>
+      <td><PersonCell name={row.name} sub={row.email} /></td>
+      <td><DeptSectionCell department={row.department} section={row.section} /></td>
+      <td>
         <PunchCell time={row.check_in_time} selfie={row.check_in_selfie} loc={row.check_in_location}
           onViewSelfie={onViewSelfie} label="صورة الدخول" />
       </td>
-      <td style={{ padding: '12px 16px' }}>
+      <td>
         <PunchCell time={row.check_out_time} selfie={row.check_out_selfie} loc={row.check_out_location}
           onViewSelfie={onViewSelfie} label="صورة الخروج" missing={isMissing} />
         {correction && (
-          <span title={correctionTooltip(correction)} style={{
-            display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 5,
-            fontSize: 12, fontWeight: 700, color: 'var(--c-approved)', cursor: 'help',
-          }}>
-            <ShieldCheck size={11} />
-            تم التصحيح
-          </span>
+          <small className="sn-corrected" title={correctionTooltip(correction)}>
+            <ShieldCheck size={11} /> تم التصحيح
+          </small>
         )}
       </td>
-      <td style={{ padding: '12px 16px' }}><WorkHoursCell formatted={row.work_hours_formatted} /></td>
-      <td style={{ padding: '12px 16px' }}><StatusBadge status={row.status} /></td>
-      {showRejection && (
-        <td style={{ padding: '12px 16px' }}><RejectionCell rejection={rejection} /></td>
-      )}
+      <td><WorkHoursCell formatted={row.work_hours_formatted} /></td>
+      <td><StatusBadge status={row.status} /></td>
+      {showRejection && <td><RejectionCell rejection={rejection} /></td>}
       {showActions && (
-        <td style={{ padding: '12px 16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <td>
+          <div className="sn-rowactions">
             {showCorrection && isMissing && !correction && (
-              <button
-                onClick={() => onCorrect(row)}
-                style={rowActionStyle('var(--c-primary)', 'var(--c-on-primary)')}
-                className="hover:opacity-90"
-              >
-                <Clock size={12} />
-                تصحيح الخروج
-              </button>
+              <Button size="sm" onClick={() => onCorrect(row)}>
+                <Clock size={13} /> تصحيح الخروج
+              </Button>
             )}
             {/* A refusal is offered on rows that still stand, undo on the ones
                 already refused — never both, and neither on a row this viewer
                 cannot reach (it could only come back 403). */}
             {canReject && (rejection ? (
-              <button
-                onClick={() => onUndoReject(row)}
-                style={rowActionStyle('var(--c-surface-2)', 'var(--c-text-2)')}
-                className="hover:opacity-90"
-              >
-                <ShieldCheck size={12} />
-                {REJECTION_COPY.undo}
-              </button>
+              <Button variant="ghost" size="sm" onClick={() => onUndoReject(row)}>
+                <ShieldCheck size={13} /> {REJECTION_COPY.undo}
+              </Button>
             ) : (
-              <button
-                onClick={() => onReject(row)}
-                title="رفض تسجيل غير مطابق — الموقع أو الصورة"
-                style={rowActionStyle('var(--c-rejected-bg)', 'var(--c-rejected)')}
-                className="hover:opacity-90"
-              >
-                <ShieldX size={12} />
-                {REJECTION_COPY.reject}
-              </button>
+              <Button variant="ghost" size="sm" className="sn-btn-reject" onClick={() => onReject(row)} title="رفض تسجيل غير مطابق — الموقع أو الصورة">
+                <ShieldX size={13} /> {REJECTION_COPY.reject}
+              </Button>
             ))}
-            {showCorrection && correction && (
-              <span style={{ fontSize: 12, color: 'var(--c-text-3)' }}>{fmtDateTime(correction.at)}</span>
-            )}
+            {showCorrection && correction && <span className="sn-muted" style={{ fontSize: 12 }}>{fmtDateTime(correction.at)}</span>}
           </div>
         </td>
       )}
@@ -367,37 +238,21 @@ function AttendanceRow({
 // Serves both leave sections. On an excused row the `excuse` block behind the
 // absence — its reason and who recorded it — is the audit trail HR needs, so it
 // gets its own columns rather than a tooltip.
-function LeaveReportRow({ row, last, showExcuse, onUndoExcuse, onReturnToWork }) {
-  const [hov, setHov] = useState(false)
+function LeaveReportRow({ row, showExcuse, onUndoExcuse, onReturnToWork }) {
   const excuse = row.excuse ?? null
   const deducts = deductsBalance(row)
   return (
-    <tr
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        borderBottom: last ? 'none' : '1px solid var(--c-border)',
-        background: hov ? 'rgba(29,84,70,0.015)' : 'transparent', transition: 'background .1s',
-      }}
-    >
-      <td style={{ padding: '12px 16px' }}><EmployeeCell name={row.name} email={row.email} /></td>
-      <td style={{ padding: '12px 16px' }}><DeptSectionCell department={row.department} section={row.section} /></td>
-      <td style={{ padding: '12px 16px' }}>
+    <tr>
+      <td><PersonCell name={row.name} sub={row.email} /></td>
+      <td><DeptSectionCell department={row.department} section={row.section} /></td>
+      <td>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 5 }}>
-          <span style={{
-            display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 2,
-            fontSize: 12, fontWeight: 700, background: 'var(--c-surface-2)', color: 'var(--c-text-2)', whiteSpace: 'nowrap',
-          }}>
-            {leaveTypeName(row)}
-          </span>
+          <span className="sn-pill sn-tone-sky">{leaveTypeName(row)}</span>
           {deducts === false && <DeductsBalanceBadge deducts={false} compact short />}
         </div>
       </td>
-      <td style={{ padding: '12px 16px' }}>
-        <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--c-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-          {fmtDate(row.start_date)} — {fmtDate(row.end_date)}
-        </span>
-      </td>
-      <td style={{ padding: '12px 16px' }}>
+      <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(row.start_date)} — {fmtDate(row.end_date)}</td>
+      <td>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <LeaveStatusBadge status='approved_leave' />
           {row.is_excuse && <LeaveExcuseBadge compact />}
@@ -405,34 +260,24 @@ function LeaveReportRow({ row, last, showExcuse, onUndoExcuse, onReturnToWork })
       </td>
       {showExcuse && (
         <>
-          <td style={{ padding: '12px 16px' }}>
+          <td>
             {excuse?.reason
-              ? <div style={{ fontSize: 12, color: 'var(--c-text-2)', lineHeight: 1.5, maxWidth: 260 }} title={excuse.reason}>{excuse.reason}</div>
-              : <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>}
+              ? <div className="sn-clamp2" style={{ fontSize: 12.5, maxWidth: 260 }} title={excuse.reason}>{excuse.reason}</div>
+              : <span className="sn-muted">—</span>}
           </td>
-          <td style={{ padding: '12px 16px' }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>
-              {excuse?.recorded_by ?? 'الموارد البشرية'}
-            </span>
-          </td>
+          <td style={{ whiteSpace: 'nowrap' }}>{excuse?.recorded_by ?? 'الموارد البشرية'}</td>
           {/* Only an HR-filed excuse can be undone — an employee's own request
               is decided through its approval chain and the endpoint answers 422
               for one. The section is excuses by definition, so `is_excuse` is
               belt and braces against a row that arrived without its block. */}
-          <td style={{ padding: '12px 16px' }}>
-            {row.is_excuse && excuse?.leave_request_id ? (
-              <button
-                onClick={() => onUndoExcuse(row)} title={LEAVE_COPY.undoExcuseTitle}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px',
-                  borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
-                  fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800,
-                  color: 'var(--c-text-2)', whiteSpace: 'nowrap', cursor: 'pointer',
-                }}
-              >
-                <Undo2 size={13} /> {LEAVE_COPY.undoExcuse}
-              </button>
-            ) : <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>}
+          <td>
+            <div className="sn-rowactions">
+              {row.is_excuse && excuse?.leave_request_id ? (
+                <Button variant="ghost" size="sm" onClick={() => onUndoExcuse(row)} title={LEAVE_COPY.undoExcuseTitle}>
+                  <Undo2 size={13} /> {LEAVE_COPY.undoExcuse}
+                </Button>
+              ) : <span className="sn-muted">—</span>}
+            </div>
           </td>
         </>
       )}
@@ -441,69 +286,17 @@ function LeaveReportRow({ row, last, showExcuse, onUndoExcuse, onReturnToWork })
           what frees today for a check-in, which is why it belongs on the daily
           board and not only in the leave register. */}
       {!showExcuse && (
-        <td style={{ padding: '12px 16px' }}>
-          {row.leave_request_id ? (
-            <button
-              onClick={() => onReturnToWork(row)} title={LEAVE_COPY.returnToWorkTitle}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px',
-                borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
-                fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800,
-                color: 'var(--c-text-2)', whiteSpace: 'nowrap', cursor: 'pointer',
-              }}
-            >
-              <CalendarCheck size={13} /> {LEAVE_COPY.returnToWork}
-            </button>
-          ) : <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>}
+        <td>
+          <div className="sn-rowactions">
+            {row.leave_request_id ? (
+              <Button variant="ghost" size="sm" onClick={() => onReturnToWork(row)} title={LEAVE_COPY.returnToWorkTitle}>
+                <CalendarCheck size={13} /> {LEAVE_COPY.returnToWork}
+              </Button>
+            ) : <span className="sn-muted">—</span>}
+          </div>
         </td>
       )}
     </tr>
-  )
-}
-
-// ── Skeleton ─────────────────────────────────────────────────────────────────
-function SkeletonRow({ count }) {
-  const pulse = { animation: 'pulse 1.5s ease-in-out infinite', background: 'var(--c-surface-2)' }
-  return (
-    <tr>
-      {Array.from({ length: count }, (_, i) => (
-        <td key={i} style={{ padding: '12px 16px' }}>
-          <div style={{ ...pulse, height: i === 0 ? 34 : 16, width: i === 0 ? 160 : 90, borderRadius: i === 0 ? 17 : 7, animationDelay: `${i * 0.08}s` }} />
-        </td>
-      ))}
-    </tr>
-  )
-}
-
-// ── Summary tile (also the section switcher) ─────────────────────────────────
-function SummaryTile({ meta, count, active, onClick }) {
-  const Icon = meta.icon
-  return (
-    <button
-      onClick={onClick} title={meta.title}
-      style={{
-        flex: 1, minWidth: 150, display: 'flex', alignItems: 'center', gap: 12,
-        padding: '13px 15px', borderRadius: 8, cursor: 'pointer', textAlign: 'right',
-        background: 'var(--c-card)', fontFamily: 'var(--font-sans)',
-        border: active ? `1.5px solid ${meta.color}` : '1px solid var(--c-border)',
-        boxShadow: active ? `0 0 0 3px color-mix(in srgb, ${meta.color} 10%, transparent)` : 'none',
-        transition: 'border-color .14s, box-shadow .14s',
-      }}
-    >
-      <div style={{
-        width: 40, height: 40, borderRadius: 4, flexShrink: 0,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: meta.bg, color: meta.color,
-      }}>
-        <Icon size={19} />
-      </div>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>{meta.label}</div>
-        <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--c-text)', lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>
-          {count}
-        </div>
-      </div>
-    </button>
   )
 }
 
@@ -517,54 +310,33 @@ function SelfiePreview({ data, onClose }) {
   }, [onClose])
 
   return (
-    <div
-      onClick={onClose}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 55, background: 'rgba(14,22,19,0.5)',
-        backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
-      }}
-    >
-      <div onClick={e => e.stopPropagation()} style={{ width: 'min(420px, 100%)', background: 'var(--c-card)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card-lg)' }}>
-        <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+    <div className="sn-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="sn-dialog sn-photo" role="dialog" aria-modal="true" aria-label={data.label ?? 'الصورة'}>
+        <div className="sn-photo-head">
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--c-text)' }}>{data.label ?? 'الصورة'}</div>
-            <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>{fmtDateTime(data.time)}</div>
+            <b>{data.label ?? 'الصورة'}</b>
+            <small>{fmtDateTime(data.time)}</small>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <div className="sn-rowactions">
             {status === 'loaded' && (
-              <button
-                onClick={() => window.open(data.url, '_blank', 'noopener,noreferrer')} title="فتح في تبويب جديد"
-                style={{ width: 34, height: 34, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-              >
+              <IconButton label="فتح في تبويب جديد" onClick={() => window.open(data.url, '_blank', 'noopener,noreferrer')}>
                 <ExternalLink size={15} />
-              </button>
+              </IconButton>
             )}
-            <button
-              onClick={onClose}
-              style={{ width: 34, height: 34, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-            >
-              <X size={16} />
-            </button>
+            <IconButton label="إغلاق" onClick={onClose}><X size={16} /></IconButton>
           </div>
         </div>
-        <div style={{ position: 'relative', aspectRatio: '1 / 1', background: 'var(--c-surface)' }}>
+        <div className="sn-photo-frame">
           {status === 'loading' && (
-            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-              <Loader2 size={24} className="animate-spin" style={{ color: 'var(--c-text-3)' }} />
-              <span style={{ fontSize: 12.5, color: 'var(--c-text-3)' }}>جارٍ تحميل الصورة...</span>
-            </div>
+            <div className="sn-photo-state"><Loader2 size={24} className="animate-spin" /><span>جارٍ تحميل الصورة...</span></div>
           )}
           {status === 'error' && (
-            <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-              <ImageOff size={28} style={{ color: 'var(--c-text-3)' }} />
-              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-text-2)' }}>تعذّر تحميل الصورة</span>
-            </div>
+            <div className="sn-photo-state"><ImageOff size={28} /><span>تعذّر تحميل الصورة</span></div>
           )}
           <img
             src={data.url} alt={data.label ?? 'صورة'}
             onLoad={() => setStatus('loaded')} onError={() => setStatus('error')}
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: status === 'loaded' ? 'block' : 'none' }}
+            style={{ display: status === 'loaded' ? 'block' : 'none' }}
           />
         </div>
       </div>
@@ -573,10 +345,6 @@ function SelfiePreview({ data, onClose }) {
 }
 
 // ── Main page ────────────────────────────────────────────────────────────────
-const dateInputStyle = {
-  height: 38, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
-  padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)', color: 'var(--c-text-2)', outline: 'none', cursor: 'pointer',
-}
 
 export default function AttendanceReportPage() {
   const { user, canViewLocations } = useAuth()
@@ -696,12 +464,12 @@ export default function AttendanceReportPage() {
   // behind the absence, which planned leave has nothing to put in.
   const cols = isLeaveSection
     ? (isExcusedSection
-        ? [...LEAVE_COLS, { label: 'سبب العذر' }, { label: 'مسجّل بواسطة' }, { label: 'إجراءات' }]
-        : [...LEAVE_COLS, { label: 'إجراءات' }])
+        ? [...LEAVE_COLS, { label: 'سبب العذر' }, { label: 'مسجّل بواسطة' }, { label: '' }]
+        : [...LEAVE_COLS, { label: '' }])
     : [
         ...ATT_COLS,
         ...(isRejectedSection ? [{ label: 'تفاصيل الرفض' }] : []),
-        ...(showActions ? [{ label: 'إجراءات' }] : []),
+        ...(showActions ? [{ label: '' }] : []),
       ]
 
   const activeMeta = SECTIONS.find(s => s.key === section)
@@ -732,191 +500,135 @@ export default function AttendanceReportPage() {
     fetchReport()
   }
 
-  return (
-    <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 1240, margin: '0 auto' }}>
-      {/* Header */}
-      <div style={{ marginBottom: 22 }}>
-        <h1 style={{ margin: '0 0 5px', fontSize: 26, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.5 }}>
-          التقرير اليومي للحضور
-        </h1>
-        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
-          ملخّص حضور اليوم: الحاضرون، من أكمل الدوام، من نسي تسجيل الخروج، الموظفون في إجازة معتمدة،
-          من سُجّل عذر عن غيابه، ومن رُفض تسجيله.
-        </p>
-      </div>
+  const sectionHint = section === 'missing_checkout' && countFor('missing_checkout') > 0
+    ? 'يُغلق اليوم تلقائياً الساعة 22:00، صحّح الخروج لاحتساب ساعات العمل'
+    : isExcusedSection ? LEAVE_COPY.excusedSectionHint : null
 
-      {/* Toolbar */}
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 18,
-      }}>
-        <SearchInput value={search} onChange={setSearch} />
+  return (
+    <Page>
+      <PageHeader
+        title="التقرير اليومي"
+        subtitle={reportDate
+          ? `ملخّص يوم العمل وتفاصيل الحضور لكل موظف · ${fmtDate(reportDate)}`
+          : 'ملخّص يوم العمل وتفاصيل الحضور لكل موظف.'}
+        actions={(
+          /* The unrestricted workbook has 8 sheets (الحضور، لم ينصرفوا بعد،
+             المنصرفون، انصراف مفقود، الإجازات، الغياب بعذر، تسجيلات مرفوضة،
+             الملخص); report_section restricts it to the active tab's sheet plus
+             the summary, so the file matches what's on screen. `excused` is a
+             valid section as of v9.1, `rejected` as of the refusal release —
+             which also added a `تسجيلات مرفوضة` row to the summary sheet.
+             Nothing here reads the file back, so there is no fixed index to
+             update. */
+          <ExportButton
+            url="/attendance/report" params={{ ...buildParams(), report_section: section }}
+            filename="attendance-daily-report.xlsx"
+          />
+        )}
+      />
+
+      {!nonWorkingDay && (
+        <div className="sn-metricgrid">
+          {METRICS.map(m => (
+            <MetricCard
+              key={m.key} label={m.label} icon={m.icon} tone={m.tone} loading={loading}
+              value={countFor(m.key).toLocaleString('en-US', { minimumIntegerDigits: 2 })}
+            />
+          ))}
+        </div>
+      )}
+
+      <Toolbar>
+        <SearchInput value={search} onChange={setSearch} placeholder="اسم الموظف أو بريده" />
+        <input type="date" className="sn-date" value={date} onChange={e => setDate(e.target.value)} aria-label="اليوم" />
         {hasFullAccess && <DepartmentSelect departments={departments} value={departmentId} onChange={setDepartmentId} />}
         {/* A department manager sees it too — fed from the department they run */}
         {showSections && <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={hasFullAccess && !departmentId} />}
         {canViewLocations && <WorkLocationSelect value={workLocationId} onChange={setWorkLocationId} />}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Calendar size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-          <input type="date" value={date} onChange={e => setDate(e.target.value)} style={dateInputStyle} />
-        </div>
         {hasFilters && (
-          <button
-            onClick={() => { setDate(''); setDepartmentId(''); setSectionId(''); setSearch(''); setWorkLocationId('') }}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6, height: 38, padding: '0 12px', borderRadius: 4,
-              background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-              fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', cursor: 'pointer',
-            }}
-          >
-            <X size={13} />
-            مسح الفلاتر
-          </button>
+          <Button variant="ghost" onClick={() => { setDate(''); setDepartmentId(''); setSectionId(''); setSearch(''); setWorkLocationId('') }}>
+            <X size={14} /> مسح الفلاتر
+          </Button>
         )}
-        {/* The unrestricted workbook has 8 sheets (الحضور، لم ينصرفوا بعد،
-            المنصرفون، انصراف مفقود، الإجازات، الغياب بعذر، تسجيلات مرفوضة،
-            الملخص); report_section restricts it to the active tile's sheet plus
-            the summary, so the file matches what's on screen. `excused` is a
-            valid section as of v9.1, `rejected` as of the refusal release —
-            which also added a `تسجيلات مرفوضة` row to the summary sheet.
-            Nothing here reads the file back, so there is no fixed index to
-            update. */}
-        <ExportButton
-          url="/attendance/report" params={{ ...buildParams(), report_section: section }}
-          filename="attendance-daily-report.xlsx"
-        />
-        <div style={{ flex: 1 }} />
-        {reportDate && (
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--c-text-2)', background: 'var(--c-surface-2)', borderRadius: 2, padding: '6px 12px' }}>
-            ليوم {fmtDate(reportDate)}
-          </span>
-        )}
-      </div>
+      </Toolbar>
 
       {nonWorkingDay ? (
         /* Non-working day per the server's `working_day` (a configured
            holiday) — no attendance expected */
-        <div style={{
-          background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8,
-          boxShadow: 'var(--sh-card)', padding: '56px 24px', textAlign: 'center',
-        }}>
-          <CalendarOff size={36} style={{ color: 'var(--c-text-3)', marginBottom: 14 }} />
-          <p style={{ margin: '0 0 4px', color: 'var(--c-text)', fontSize: 16, fontWeight: 800 }}>
-            يوم عطلة
-          </p>
-          <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 13.5, lineHeight: 1.6 }}>
-            هذا اليوم ليس يوم عمل — لا يُتوقع تسجيل حضور.
-          </p>
-        </div>
+        <section className="sn-card">
+          <EmptyState icon={CalendarOff} title="يوم عطلة" hint="هذا اليوم ليس يوم عمل، لا يُتوقع تسجيل حضور." />
+        </section>
       ) : (
-      <>
-      <GeoIndicators geo={report?.geo} daily />
+        <>
+          <GeoIndicators geo={report?.geo} daily />
 
-      {/* Summary tiles / section switcher */}
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
-        {SECTIONS.map(meta => (
-          <SummaryTile
-            key={meta.key} meta={meta} count={countFor(meta.key)}
-            active={section === meta.key} onClick={() => setSection(meta.key)}
-          />
-        ))}
-      </div>
-
-      {/* Active section table */}
-      <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
-        {/* Section heading */}
-        <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--c-border)', display: 'flex', alignItems: 'center', gap: 10 }}>
-          {activeMeta && (
-            <span style={{ width: 30, height: 30, borderRadius: 4, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: activeMeta.bg, color: activeMeta.color, flexShrink: 0 }}>
-              <activeMeta.icon size={16} />
-            </span>
-          )}
-          <span style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--c-text)' }}>{activeMeta?.label}</span>
-          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', background: 'var(--c-surface-2)', borderRadius: 2, padding: '2px 9px' }}>
-            {countFor(section)}
-          </span>
-          {section === 'missing_checkout' && countFor('missing_checkout') > 0 && (
-            <span style={{ fontSize: 12, color: 'var(--c-text-3)', marginInlineStart: 'auto' }}>
-              يُغلق اليوم تلقائياً الساعة 22:00 — صحّح الخروج لاحتساب ساعات العمل
-            </span>
-          )}
-          {isExcusedSection && (
-            <span style={{ fontSize: 12, color: 'var(--c-text-3)', marginInlineStart: 'auto' }}>
-              {LEAVE_COPY.excusedSectionHint}
-            </span>
-          )}
-          {/* Two refusals are deliberately absent from this section: a day the
-              employee re-recorded correctly (they are in `present` now) and a
-              check-out refused on its own (its check-in still stands, so they
-              are still in `checked_in`). Both are in the records table. */}
-          {isRejectedSection && (
-            <div style={{
-              marginInlineStart: 'auto', display: 'flex', alignItems: 'center',
-              gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end',
-            }}>
-              <span
-                title={REJECTION_COPY.sectionHint}
-                style={{ fontSize: 12, color: 'var(--c-text-3)', cursor: 'help' }}
-              >
-                {REJECTION_COPY.sectionHintShort}
-              </span>
-              <Link
-                to="/admin/attendance?rejected=1"
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0,
-                  fontSize: 12, fontWeight: 800, color: 'var(--c-primary)', textDecoration: 'none',
-                }}
-              >
-                {REJECTION_COPY.allRejectedLink}
-                <ArrowLeft size={13} />
-              </Link>
-            </div>
-          )}
-        </div>
-
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ background: 'var(--c-surface)' }}>
-                {cols.map(c => (
-                  <SortableTh key={c.label} label={c.label} field={c.field} sort={sort} onSort={setSort} />
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {loading
-                ? [0, 1, 2, 3, 4].map(i => <SkeletonRow key={i} count={cols.length} />)
-                : isLeaveSection
-                  ? rows.map((r, idx) => (
-                      <LeaveReportRow
-                        key={r.leave_request_id ?? r.excuse?.leave_request_id ?? r.user_id ?? idx} row={r}
-                        last={idx === rows.length - 1} showExcuse={isExcusedSection}
-                        onUndoExcuse={setUndoingExcuse}
-                        onReturnToWork={setReturningToWork}
-                      />
-                    ))
-                  : rows.map((r, idx) => (
-                      <AttendanceRow
-                        key={getRecordId(r) ?? r.user_id ?? idx} row={r} last={idx === rows.length - 1}
-                        onViewSelfie={setSelfie} onCorrect={setCorrecting}
-                        onReject={row => setRejecting({ row, mode: 'reject' })}
-                        onUndoReject={row => setRejecting({ row, mode: 'undo' })}
-                        showActions={showActions} showCorrection={showCorrection}
-                        showRejection={isRejectedSection}
-                        canReject={canRejectRecord(user, r) && getRecordId(r) != null}
-                      />
-                    ))
-              }
-            </tbody>
-          </table>
-        </div>
-
-        {!loading && rows.length === 0 && (
-          <div className="site-grid-light" style={{ padding: '56px 20px', textAlign: 'center' }}>
-            {activeMeta && <activeMeta.icon size={32} style={{ color: 'var(--c-text-3)', marginBottom: 12 }} />}
-            <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 14, fontWeight: 600 }}>{emptyLabel}</p>
-          </div>
-        )}
-      </div>
-      </>
+          <TableCard
+            title="تفاصيل يوم العمل"
+            subtitle={sectionHint ?? (loading ? ' ' : `${countFor(section).toLocaleString('ar-EG')} · ${activeMeta?.label ?? ''}`)}
+            action={(
+              <Tabs
+                label="قسم التقرير"
+                value={section}
+                onChange={setSection}
+                items={SECTIONS.map(s => ({
+                  value: s.key, label: s.label, title: s.title,
+                  count: loading ? undefined : countFor(s.key),
+                }))}
+              />
+            )}
+            banner={isRejectedSection && (
+              /* Two refusals are deliberately absent from this section: a day the
+                 employee re-recorded correctly (they are in `present` now) and a
+                 check-out refused on its own (its check-in still stands, so they
+                 are still in `checked_in`). Both are in the records table. */
+              <div className="sn-banner is-info" title={REJECTION_COPY.sectionHint}>
+                <span>{REJECTION_COPY.sectionHintShort}</span>
+                <Link to="/admin/attendance?rejected=1" className="sn-link" style={{ marginInlineStart: 'auto' }}>
+                  {REJECTION_COPY.allRejectedLink}
+                  <ArrowLeft size={13} />
+                </Link>
+              </div>
+            )}
+          >
+            {!loading && rows.length === 0 ? (
+              <EmptyState icon={isLeaveSection ? Plane : UserCheck} title={emptyLabel} />
+            ) : (
+              <table className="sn-table">
+                <thead>
+                  <tr>
+                    {cols.map((c, i) => (
+                      <SortableTh key={c.label || i} label={c.label} field={c.field} sort={sort} onSort={setSort} />
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading
+                    ? <SkeletonRows cols={cols.length} />
+                    : isLeaveSection
+                      ? rows.map((r, idx) => (
+                          <LeaveReportRow
+                            key={r.leave_request_id ?? r.excuse?.leave_request_id ?? r.user_id ?? idx} row={r}
+                            showExcuse={isExcusedSection}
+                            onUndoExcuse={setUndoingExcuse}
+                            onReturnToWork={setReturningToWork}
+                          />
+                        ))
+                      : rows.map((r, idx) => (
+                          <AttendanceRow
+                            key={getRecordId(r) ?? r.user_id ?? idx} row={r}
+                            onViewSelfie={setSelfie} onCorrect={setCorrecting}
+                            onReject={row => setRejecting({ row, mode: 'reject' })}
+                            onUndoReject={row => setRejecting({ row, mode: 'undo' })}
+                            showActions={showActions} showCorrection={showCorrection}
+                            showRejection={isRejectedSection}
+                            canReject={canRejectRecord(user, r) && getRecordId(r) != null}
+                          />
+                        ))}
+                </tbody>
+              </table>
+            )}
+          </TableCard>
+        </>
       )}
 
       {selfie && <SelfiePreview data={selfie} onClose={() => setSelfie(null)} />}
@@ -994,6 +706,6 @@ export default function AttendanceReportPage() {
           onDone={fetchReport}
         />
       )}
-    </div>
+    </Page>
   )
 }

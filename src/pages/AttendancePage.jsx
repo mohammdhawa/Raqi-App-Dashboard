@@ -4,12 +4,14 @@ import api from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../components/ui/Toast'
 import {
-  Fingerprint, Calendar, LogIn, LogOut,
-  MapPin, Camera, X, User as UserIcon, UserX, Building2,
-  Loader2, ImageOff, ExternalLink, Plane, CalendarOff,
-  Layers, AlertTriangle, ShieldCheck, ShieldX, Clock,
-  ShieldPlus, Undo2, CalendarCheck,
+  Fingerprint, MapPin, Camera, X, UserX, Loader2, ImageOff, ExternalLink, Plane, CalendarOff,
+  AlertTriangle, ShieldCheck, ShieldX, Clock, ShieldPlus, Undo2, CalendarCheck, SlidersHorizontal,
+  ChevronDown,
 } from 'lucide-react'
+import Button from '../components/ui/Button'
+import {
+  Page, PageHeader, Toolbar, Tabs, TableCard, TableFoot, EmptyState, PersonCell, SkeletonRows, IconButton,
+} from '../components/ui/page'
 import LeaveStatusBadge from '../components/ui/LeaveStatusBadge'
 import LeaveExcuseBadge from '../components/ui/LeaveExcuseBadge'
 import ExcuseLeaveModal from '../components/leave/ExcuseLeaveModal'
@@ -58,15 +60,8 @@ function readApiError(err) {
 }
 
 const TYPE_META = {
-  check_in:  { label: 'تسجيل دخول', icon: LogIn,  color: 'var(--c-approved)', bg: 'var(--c-approved-bg)' },
-  check_out: { label: 'تسجيل خروج', icon: LogOut, color: 'var(--c-rejected)', bg: 'var(--c-rejected-bg)' },
-}
-
-const ROLE_META = {
-  admin:    { label: 'مدير النظام',   bg: 'var(--c-primary)',     color: 'var(--c-on-primary)' },
-  chief:    { label: 'الرئيس الأعلى', bg: 'var(--c-accent-tint)', color: 'var(--c-accent-text)' },
-  manager:  { label: 'مدير',          bg: 'rgba(29,84,70,0.09)', color: 'var(--c-primary)' },
-  employee: { label: 'موظف',          bg: 'var(--c-surface-2)',   color: 'var(--c-text-2)' },
+  check_in:  { label: 'دخول', tone: 'sage' },
+  check_out: { label: 'خروج', tone: 'sand' },
 }
 
 // Column defs: `field` marks a header as sortable and must stay inside the
@@ -77,18 +72,17 @@ const TABLE_COLS = [
   { label: 'الموظف', field: 'employee_name' },
   { label: 'القسم', field: 'department' },
   { label: 'النوع', field: 'type' },
-  { label: 'التاريخ والوقت', field: 'recorded_at' },
-  { label: 'الموقع' },
-  { label: 'الصورة' },
-  { label: 'حالة الرفض', field: 'rejected_at' },
-  { label: 'إجراءات' },
+  { label: 'الوقت', field: 'recorded_at' },
+  { label: 'مكان العمل' },
+  { label: 'الحالة', field: 'rejected_at' },
+  { label: '' },
 ]
 const TABLE_COLS_ABSENT = [
   { label: 'الموظف', field: 'name' },
   { label: 'الدور', field: 'role' },
   { label: 'الإدارة', field: 'department' },
   { label: 'الحالة' },
-  { label: '—' },
+  { label: '' },
 ]
 const TABLE_COLS_LEAVE = [
   { label: 'الموظف', field: 'employee_name' },
@@ -100,100 +94,46 @@ const TABLE_COLS_LEAVE = [
   { label: 'مسجّل بواسطة' },
   // Only ever an excuse's undo — the planned-leave rows in this same table are
   // an approver's decision, not HR's entry, and have nothing to undo here.
-  { label: 'إجراءات' },
+  { label: '' },
 ]
 
-const dateInputStyle = {
-  height: 38, borderRadius: 4, border: '1px solid var(--c-border)',
-  background: 'var(--c-card)', padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)',
-  color: 'var(--c-text-2)', outline: 'none', cursor: 'pointer',
+/** A native <select> as a SUNAA filter pill. */
+function Pill({ value, onChange, label, children }) {
+  return (
+    <span className={`sn-filter ${value ? 'is-set' : ''}`} style={{ minWidth: 150 }}>
+      <select value={value} onChange={e => onChange(e.target.value)} aria-label={label}>{children}</select>
+      <ChevronDown size={15} aria-hidden="true" />
+    </span>
+  )
 }
 
-const deptSelectStyle = {
-  height: 38, padding: '0 10px', borderRadius: 4, minWidth: 140,
-  background: 'var(--c-card)', border: '1px solid var(--c-border)',
-  fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600,
-  cursor: 'pointer', direction: 'rtl', outline: 'none',
-}
+const ROLE_TONES = { admin: 'sage', chief: 'sand', manager: 'sky', employee: 'muted' }
+const ROLE_LABELS = { admin: 'مدير النظام', chief: 'الرئيس الأعلى', manager: 'مدير', employee: 'موظف' }
 
 // ── Badges ────────────────────────────────────────────────────────────────────
 
 function TypeBadge({ type }) {
   const meta = TYPE_META[type]
-  if (!meta) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
-  const Icon = meta.icon
-  return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 6,
-      padding: '5px 11px', borderRadius: 2,
-      fontSize: 12, fontWeight: 700, color: meta.color,
-      background: meta.bg, border: `1px solid color-mix(in srgb, ${meta.color} 13%, transparent)`,
-      whiteSpace: 'nowrap',
-    }}>
-      <Icon size={12} />
-      {meta.label}
-    </span>
-  )
+  if (!meta) return <span className="sn-muted">—</span>
+  return <span className={`sn-pill sn-tone-${meta.tone}`}>{meta.label}</span>
 }
 
 function RoleBadge({ role }) {
-  const m = ROLE_META[role] ?? ROLE_META.employee
-  return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 2,
-      fontSize: 12, fontWeight: 700, lineHeight: 1.5, whiteSpace: 'nowrap',
-      background: m.bg, color: m.color,
-    }}>
-      {m.label}
-    </span>
-  )
-}
-
-function AbsentBadge() {
-  return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 6,
-      padding: '5px 11px', borderRadius: 2,
-      fontSize: 12, fontWeight: 700, color: 'var(--c-rejected)',
-      background: 'var(--c-rejected-bg)', border: '1px solid color-mix(in srgb, var(--c-rejected) 13%, transparent)',
-      whiteSpace: 'nowrap',
-    }}>
-      <UserX size={12} />
-      غائب
-    </span>
-  )
-}
-
-function InitialsTag({ name, size = 34 }) {
-  const initials = (name ?? '؟').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('')
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: 'var(--c-primary)',
-      color: 'var(--c-on-primary)', fontWeight: 800, fontSize: size * 0.34,
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-    }}>
-      {initials}
-    </div>
-  )
+  const key = ROLE_LABELS[role] ? role : 'employee'
+  return <span className={`sn-pill sn-tone-${ROLE_TONES[key]}`}>{ROLE_LABELS[key]}</span>
 }
 
 // ── Location / selfie cells ───────────────────────────────────────────────────
 
-function LocationCell({ lat, lng }) {
-  if (lat == null || lng == null) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
-  const url = `https://www.google.com/maps?q=${lat},${lng}`
+function LocationLink({ lat, lng }) {
+  if (lat == null || lng == null) return null
   return (
     <a
-      href={url} target="_blank" rel="noopener noreferrer"
-      className="text-[var(--c-text-2)] hover:text-[var(--c-primary)]"
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12,
-        textDecoration: 'none', fontVariantNumeric: 'tabular-nums', transition: 'color .14s',
-      }}
+      className="sn-iconbtn" href={`https://www.google.com/maps?q=${lat},${lng}`}
+      target="_blank" rel="noopener noreferrer"
+      title={`${Number(lat).toFixed(4)}, ${Number(lng).toFixed(4)}`} aria-label="عرض موقع التسجيل على الخريطة"
     >
-      <MapPin size={12} style={{ flexShrink: 0 }} />
-      {Number(lat).toFixed(4)}, {Number(lng).toFixed(4)}
+      <MapPin size={15} />
     </a>
   )
 }
@@ -201,19 +141,15 @@ function LocationCell({ lat, lng }) {
 // The work location the record was made against (a snapshot — moving the
 // employee later doesn't change it) and how it was accepted, when not the
 // ordinary automatic way. Records from before geographic attendance have no
-// location, and show nothing here.
+// location, and show a dash.
 function RecordPlace({ record }) {
   const place = record.work_location?.name
   const special = record.origin && record.origin !== 'auto' ? ORIGIN_LABELS[record.origin] : null
-  if (!place && !special) return null
+  if (!place && !special) return <span className="sn-muted">—</span>
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3, flexWrap: 'wrap' }}>
-      {place && <span style={{ fontSize: 11.5, color: 'var(--c-text-3)' }}>{place}</span>}
-      {special && (
-        <span style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--c-primary)', background: 'var(--c-primary-light)', borderRadius: 3, padding: '1px 6px' }}>
-          {special}
-        </span>
-      )}
+    <div className="sn-titlecell">
+      {place && <b style={{ fontWeight: 600 }}>{place}</b>}
+      {special && <small><span className="sn-pill sn-tone-sky" style={{ padding: '0 8px' }}>{special}</span></small>}
     </div>
   )
 }
@@ -227,28 +163,6 @@ const GEO_STATUS_OPTIONS = [
   ['unavailable', 'تعذر التحقق'],
   ['not_checked', 'لم يُتحقق'],
 ]
-
-function SelfieTag({ record, onView }) {
-  // Gate on the public URL (null for admin-created checkouts), not selfie_path.
-  if (!record.selfie_url) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
-  return (
-    <button
-      onClick={() => onView(record)} title="عرض الصورة"
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 6,
-        padding: '4px 10px', borderRadius: 2, fontSize: 12, fontWeight: 700,
-        background: 'var(--c-surface-2)', color: 'var(--c-text-2)', whiteSpace: 'nowrap',
-        border: 'none', cursor: 'pointer', fontFamily: 'var(--font-sans)',
-        transition: 'background .12s, color .12s',
-      }}
-      onMouseEnter={e => { e.currentTarget.style.background = 'var(--c-primary)'; e.currentTarget.style.color = 'var(--c-on-primary)' }}
-      onMouseLeave={e => { e.currentTarget.style.background = 'var(--c-surface-2)'; e.currentTarget.style.color = 'var(--c-text-2)' }}
-    >
-      <Camera size={12} />
-      صورة مرفقة
-    </button>
-  )
-}
 
 // ── Selfie preview modal ──────────────────────────────────────────────────────
 
@@ -264,84 +178,34 @@ function SelfiePreviewModal({ record, onClose }) {
   }, [onClose])
 
   return (
-    <div
-      onClick={onClose}
-      style={{
-        position: 'fixed', inset: 0, zIndex: 50,
-        background: 'rgba(14,22,19,0.5)',
-        backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
-      }}
-    >
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{
-          width: 'min(420px, 100%)', background: 'var(--c-card)', borderRadius: 8,
-          overflow: 'hidden', boxShadow: 'var(--sh-card-lg)',
-        }}
-      >
-        {/* Header */}
-        <div style={{
-          padding: '14px 18px', borderBottom: '1px solid var(--c-border)',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-        }}>
+    <div className="sn-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="sn-dialog sn-photo" role="dialog" aria-modal="true" aria-label={`صورة ${u?.name ?? ''}`}>
+        <div className="sn-photo-head">
           <div style={{ minWidth: 0 }}>
-            <div style={{
-              fontSize: 14, fontWeight: 800, color: 'var(--c-text)',
-              whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-            }}>
-              {u?.name ?? '—'}
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>
-              {formatDate(record.recorded_at)} — {formatTime(record.recorded_at)}
-            </div>
+            <b>{u?.name ?? '—'}</b>
+            <small>{formatDate(record.recorded_at)} — {formatTime(record.recorded_at)}</small>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <div className="sn-rowactions">
             {url && status === 'loaded' && (
-              <button
-                onClick={() => window.open(url, '_blank', 'noopener,noreferrer')} title="فتح في تبويب جديد"
-                style={{
-                  width: 34, height: 34, borderRadius: 4,
-                  border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)',
-                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-                }}
-              >
+              <IconButton label="فتح في تبويب جديد" onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}>
                 <ExternalLink size={15} />
-              </button>
+              </IconButton>
             )}
-            <button
-              onClick={onClose} title="إغلاق"
-              style={{
-                width: 34, height: 34, borderRadius: 4,
-                border: '1px solid var(--c-border)', background: 'var(--c-card)', color: 'var(--c-text-2)',
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-              }}
-            >
-              <X size={16} />
-            </button>
+            <IconButton label="إغلاق" onClick={onClose}><X size={16} /></IconButton>
           </div>
         </div>
 
-        {/* Image */}
-        <div style={{ position: 'relative', aspectRatio: '1 / 1', background: 'var(--c-surface)' }}>
+        <div className="sn-photo-frame">
           {status === 'loading' && (
-            <div style={{
-              position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
-              alignItems: 'center', justifyContent: 'center', gap: 10,
-            }}>
-              <Loader2 size={24} className="animate-spin" style={{ color: 'var(--c-text-3)' }} />
-              <span style={{ fontSize: 12.5, color: 'var(--c-text-3)' }}>جارٍ تحميل الصورة...</span>
+            <div className="sn-photo-state">
+              <Loader2 size={24} className="animate-spin" />
+              <span>جارٍ تحميل الصورة...</span>
             </div>
           )}
           {status === 'error' && (
-            <div style={{
-              position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
-              alignItems: 'center', justifyContent: 'center', gap: 10,
-            }}>
-              <ImageOff size={28} style={{ color: 'var(--c-text-3)' }} />
-              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-text-2)' }}>
-                تعذّر تحميل الصورة
-              </span>
+            <div className="sn-photo-state">
+              <ImageOff size={28} />
+              <span>تعذّر تحميل الصورة</span>
             </div>
           )}
           {url && (
@@ -349,132 +213,66 @@ function SelfiePreviewModal({ record, onClose }) {
               src={url} alt="صورة تسجيل الحضور"
               onLoad={() => setStatus('loaded')}
               onError={() => setStatus('error')}
-              style={{
-                width: '100%', height: '100%', objectFit: 'cover',
-                display: status === 'loaded' ? 'block' : 'none',
-              }}
+              style={{ display: status === 'loaded' ? 'block' : 'none' }}
             />
           )}
         </div>
 
-        {/* Footer */}
-        <div style={{ padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <div className="sn-photo-foot">
           <TypeBadge type={record.type} />
-          <LocationCell lat={record.latitude} lng={record.longitude} />
+          <LocationLink lat={record.latitude} lng={record.longitude} />
         </div>
       </div>
     </div>
   )
 }
 
-// ── Skeleton row ──────────────────────────────────────────────────────────────
+// ── Record row ────────────────────────────────────────────────────────────────
 
-const SKELETON_CELLS = [[170, 34, 17], [80, 22, 7], [100, 26, 7], [90, 16, 7], [110, 16, 7], [90, 22, 7], [80, 22, 7], [100, 32, 9]]
-const SKELETON_CELLS_ABSENT = [[170, 34, 17], [80, 22, 7], [120, 16, 7], [70, 26, 7], [110, 30, 8]]
-const SKELETON_CELLS_LEAVE = [[170, 34, 17], [120, 16, 7], [70, 22, 7], [140, 16, 7], [50, 16, 7], [90, 22, 7], [110, 16, 7], [100, 31, 9]]
-
-function SkeletonRow({ cells = SKELETON_CELLS }) {
-  const pulse = { animation: 'pulse 1.5s ease-in-out infinite', background: 'var(--c-surface-2)' }
-  return (
-    <tr>
-      {cells.map(([w, h, r], i) => (
-        <td key={i} style={{ padding: '12px 16px' }}>
-          <div style={{ ...pulse, height: h, width: w, borderRadius: r, animationDelay: `${i * 0.08}s` }} />
-        </td>
-      ))}
-    </tr>
-  )
-}
-
-// ── Record row (separated to avoid hook-in-loop) ─────────────────────────────
-
-function RecordRow({ record, last, onViewSelfie, onReject, onUndoReject, canReject }) {
-  const [hov, setHov] = useState(false)
+function RecordRow({ record, onViewSelfie, onReject, onUndoReject, canReject }) {
   const u = record.user
   // The backend counts none of a refused event, so its time and hours are
   // struck through and muted — a plain row here would read as counted work.
   const rejected = isRejected(record)
   return (
-    <tr
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        borderBottom: last ? 'none' : '1px solid var(--c-border)',
-        background: rejected
-          ? 'rgba(179,38,30,0.045)'
-          : hov ? 'rgba(29,84,70,0.015)' : 'transparent',
-        transition: 'background .1s',
-      }}
-    >
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <InitialsTag name={u?.name} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--c-text)' }}>{u?.name ?? '—'}</div>
-            <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>{u?.email ?? '—'}</div>
-          </div>
+    <tr className={rejected ? 'is-rejected' : undefined}>
+      <td><PersonCell name={u?.name} sub={u?.email} /></td>
+      <td><DeptSectionCell department={u?.department?.name} section={u?.section?.name} /></td>
+      <td style={{ opacity: rejected ? 0.55 : 1 }}><TypeBadge type={record.type} /></td>
+      <td>
+        <div className={`sn-titlecell ${rejected ? 'is-struck' : ''}`}>
+          <b style={{ fontWeight: 600 }}>{formatTime(record.recorded_at)}</b>
+          <small>
+            {formatDate(record.recorded_at)}
+            {record.work_hours != null && ` · ${record.work_hours_formatted ?? `${record.work_hours} س`}`}
+          </small>
         </div>
       </td>
-      <td style={{ padding: '12px 16px' }}>
-        <DeptSectionCell department={u?.department?.name} section={u?.section?.name} />
-      </td>
-      <td style={{ padding: '12px 16px', opacity: rejected ? 0.55 : 1 }}>
-        <TypeBadge type={record.type} />
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{
-          fontSize: 12.5, fontWeight: 600,
-          color: rejected ? 'var(--c-text-3)' : 'var(--c-text)',
-          textDecoration: rejected ? 'line-through' : 'none',
-        }}>
-          {formatDate(record.recorded_at)}
-        </div>
-        <div style={{
-          fontSize: 12, color: 'var(--c-text-3)', marginTop: 2, fontVariantNumeric: 'tabular-nums',
-          textDecoration: rejected ? 'line-through' : 'none',
-        }}>
-          {formatTime(record.recorded_at)}
-          {record.work_hours != null && ` · ${record.work_hours_formatted ?? `${record.work_hours} س`}`}
-        </div>
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <LocationCell lat={record.latitude} lng={record.longitude} />
-        <RecordPlace record={record} />
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <SelfieTag record={record} onView={onViewSelfie} />
-      </td>
-      <td style={{ padding: '12px 16px' }}>
+      <td><RecordPlace record={record} /></td>
+      <td>
         {rejected
           ? <RejectedBadge source={record} compact />
-          : <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>}
+          : <span className="sn-pill sn-tone-sage">مقبول</span>}
       </td>
-      <td style={{ padding: '12px 16px' }}>
-        {/* Hidden where it could only 403 (out of scope), and never offered
-            alongside its own undo. */}
-        {canReject && (rejected ? (
-          <button
-            onClick={() => onUndoReject(record)}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6, height: 32, padding: '0 11px',
-              borderRadius: 4, border: 'none', background: 'var(--c-surface-2)', color: 'var(--c-text-2)',
-              fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', cursor: 'pointer',
-            }}
-          >
-            <ShieldCheck size={13} /> {REJECTION_COPY.undo}
-          </button>
-        ) : (
-          <button
-            onClick={() => onReject(record)}
-            title="رفض تسجيل غير مطابق — الموقع أو الصورة"
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6, height: 32, padding: '0 11px',
-              borderRadius: 4, border: 'none', background: 'var(--c-rejected-bg)', color: 'var(--c-rejected)',
-              fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', cursor: 'pointer',
-            }}
-          >
-            <ShieldX size={13} /> {REJECTION_COPY.reject}
-          </button>
-        ))}
+      <td>
+        <div className="sn-rowactions">
+          {/* Gate on the public URL (null for admin-created checkouts), not selfie_path. */}
+          {record.selfie_url && (
+            <IconButton label="عرض الصورة" onClick={() => onViewSelfie(record)}><Camera size={15} /></IconButton>
+          )}
+          <LocationLink lat={record.latitude} lng={record.longitude} />
+          {/* Hidden where it could only 403 (out of scope), and never offered
+              alongside its own undo. */}
+          {canReject && (rejected ? (
+            <Button variant="ghost" size="sm" onClick={() => onUndoReject(record)}>
+              <ShieldCheck size={13} /> {REJECTION_COPY.undo}
+            </Button>
+          ) : (
+            <Button variant="ghost" size="sm" className="sn-btn-reject" onClick={() => onReject(record)} title="رفض تسجيل غير مطابق — الموقع أو الصورة">
+              <ShieldX size={13} /> {REJECTION_COPY.reject}
+            </Button>
+          ))}
+        </div>
       </td>
     </tr>
   )
@@ -482,83 +280,36 @@ function RecordRow({ record, last, onViewSelfie, onReject, onUndoReject, canReje
 
 // ── Absent row ────────────────────────────────────────────────────────────────
 
-function AbsentRow({ user, last, onExcuse }) {
-  const [hov, setHov] = useState(false)
+function AbsentRow({ user, onExcuse }) {
   return (
-    <tr
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        borderBottom: last ? 'none' : '1px solid var(--c-border)',
-        background: hov ? 'rgba(29,84,70,0.015)' : 'transparent',
-        transition: 'background .1s',
-      }}
-    >
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <InitialsTag name={user?.name} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--c-text)' }}>{user?.name ?? '—'}</div>
-            <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>{user?.email ?? '—'}</div>
-          </div>
+    <tr>
+      <td><PersonCell name={user?.name} sub={user?.email} /></td>
+      <td><RoleBadge role={user?.role} /></td>
+      <td>{user?.department?.name ?? <span className="sn-muted">—</span>}</td>
+      <td><span className="sn-pill sn-tone-rose">غائب</span></td>
+      <td>
+        <div className="sn-rowactions">
+          <Button variant="ghost" size="sm" onClick={() => onExcuse(user)}>
+            <ShieldPlus size={13} /> تسجيل عذر / إجازة
+          </Button>
         </div>
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <RoleBadge role={user?.role} />
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        {user?.department?.name ? (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--c-text-2)' }}>
-            <Building2 size={12} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-            {user.department.name}
-          </span>
-        ) : (
-          <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
-        )}
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <AbsentBadge />
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <button onClick={() => onExcuse(user)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 32, padding: '0 11px', borderRadius: 4, border: 'none', background: 'var(--c-primary-light)', color: 'var(--c-primary)', fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', cursor: 'pointer' }}>
-          <ShieldPlus size={13} /> تسجيل عذر / إجازة
-        </button>
       </td>
     </tr>
   )
 }
 
-// Department + section stacked cell — same design as the daily report page.
+// Department over section, the same cell the daily report uses.
 function DeptSectionCell({ department, section }) {
-  if (!department && !section) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
+  if (!department && !section) return <span className="sn-muted">—</span>
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {department && (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--c-text-2)' }}>
-          <Building2 size={12} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-          {department}
-        </span>
-      )}
-      {section && (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--c-text-3)' }}>
-          <Layers size={11} style={{ flexShrink: 0 }} />
-          {section}
-        </span>
-      )}
+    <div className="sn-titlecell">
+      <b style={{ fontWeight: 600 }}>{department ?? '—'}</b>
+      {section && <small>{section}</small>}
     </div>
   )
 }
 
 // ── Approved-leave row ────────────────────────────────────────────────────────
-
-function DeptCell({ name }) {
-  if (!name) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
-  return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--c-text-2)' }}>
-      <Building2 size={12} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-      {name}
-    </span>
-  )
-}
 
 // Label from the row's resolved type, policy from the row's own
 // `deducts_balance` snapshot — the raw `leave_type` string is never switched on
@@ -567,189 +318,97 @@ function LeaveTypePill({ item }) {
   const deducts = deductsBalance(item)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
-      <span style={{
-        display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 2,
-        fontSize: 12, fontWeight: 700, lineHeight: 1.5, whiteSpace: 'nowrap',
-        background: 'var(--c-surface-2)', color: 'var(--c-text-2)',
-      }}>
-        {leaveTypeName(item)}
-      </span>
+      <span className="sn-pill sn-tone-sky">{leaveTypeName(item)}</span>
       {deducts === false && <DeductsBalanceBadge deducts={false} compact short />}
     </div>
   )
 }
 
-function LeaveRow({ item, last, onUndoExcuse, onReturnToWork }) {
-  const [hov, setHov] = useState(false)
+function LeaveRow({ item, onUndoExcuse, onReturnToWork }) {
   const u = getLeaveUser(item)
   const start = getLeaveStart(item)
   const end = getLeaveEnd(item)
   const days = getLeaveDays(item)
   return (
-    <tr
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        borderBottom: last ? 'none' : '1px solid var(--c-border)',
-        background: hov ? 'rgba(29,84,70,0.015)' : 'transparent',
-        transition: 'background .1s',
-      }}
-    >
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <InitialsTag name={u?.name} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--c-text)' }}>{u?.name ?? '—'}</div>
-            <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>{u?.email ?? '—'}</div>
-          </div>
-        </div>
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <DeptCell name={u?.department?.name} />
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <LeaveTypePill item={item} />
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--c-text)', fontVariantNumeric: 'tabular-nums' }}>
-          {formatDate(start)} — {formatDate(end)}
-        </div>
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--c-text)', fontVariantNumeric: 'tabular-nums' }}>
-          {days != null ? `${days} يوم` : '—'}
-        </span>
-      </td>
-      <td style={{ padding: '12px 16px' }}>
+    <tr>
+      <td><PersonCell name={u?.name} sub={u?.email} /></td>
+      <td>{u?.department?.name ?? <span className="sn-muted">—</span>}</td>
+      <td><LeaveTypePill item={item} /></td>
+      <td style={{ whiteSpace: 'nowrap' }}>{formatDate(start)} — {formatDate(end)}</td>
+      <td>{days != null ? `${days.toLocaleString('ar-EG')} يوم` : '—'}</td>
+      <td>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <LeaveStatusBadge status='approved_leave' />
           {item.is_excuse && <LeaveExcuseBadge compact />}
         </div>
       </td>
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ fontSize: 12, color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>
-          {item.is_excuse ? (item.creator?.name ?? 'الموارد البشرية') : (item.manager?.name ?? '—')}
-        </div>
+      <td style={{ whiteSpace: 'nowrap' }}>
+        {item.is_excuse ? (item.creator?.name ?? 'الموارد البشرية') : (item.manager?.name ?? '—')}
       </td>
       {/* Each half of the list gets the action that fits it, and never the
           other's. An excuse is an HR entry that can be retracted outright; a
           planned leave a named manager granted is not HR's to withdraw — what
           HR can record is that the employee turned up anyway, which ends the
           leave at the days actually taken and frees the day for a check-in. */}
-      <td style={{ padding: '12px 16px' }}>
-        {item.id == null ? (
-          <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
-        ) : item.is_excuse ? (
-          <button
-            onClick={() => onUndoExcuse(item)} title={LEAVE_COPY.undoExcuseTitle}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px',
-              borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
-              fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800,
-              color: 'var(--c-text-2)', whiteSpace: 'nowrap', cursor: 'pointer',
-            }}
-          >
-            <Undo2 size={13} /> {LEAVE_COPY.undoExcuse}
-          </button>
-        ) : (
-          <button
-            onClick={() => onReturnToWork(item)} title={LEAVE_COPY.returnToWorkTitle}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6, height: 31, padding: '0 10px',
-              borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
-              fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 800,
-              color: 'var(--c-text-2)', whiteSpace: 'nowrap', cursor: 'pointer',
-            }}
-          >
-            <CalendarCheck size={13} /> {LEAVE_COPY.returnToWork}
-          </button>
-        )}
+      <td>
+        <div className="sn-rowactions">
+          {item.id == null ? (
+            <span className="sn-muted">—</span>
+          ) : item.is_excuse ? (
+            <Button variant="ghost" size="sm" onClick={() => onUndoExcuse(item)} title={LEAVE_COPY.undoExcuseTitle}>
+              <Undo2 size={13} /> {LEAVE_COPY.undoExcuse}
+            </Button>
+          ) : (
+            <Button variant="ghost" size="sm" onClick={() => onReturnToWork(item)} title={LEAVE_COPY.returnToWorkTitle}>
+              <CalendarCheck size={13} /> {LEAVE_COPY.returnToWork}
+            </Button>
+          )}
+        </div>
       </td>
     </tr>
   )
 }
 
-// ── Pagination button ─────────────────────────────────────────────────────────
+// ── Unit and employee pickers (shared by every tab) ──────────────────────────
+// Department(s) → dependent section(s) cascade and the employee multi-select.
+// The department picker is for viewers who see everyone (admins, HR, the
+// General Manager); the section picker also shows for a department manager,
+// fed from the department they run. The server scopes every list to the people
+// the viewer supervises (D2), so section and office managers get neither.
 
-function PagBtn({ children, active, disabled, onClick }) {
-  return (
-    <button
-      onClick={onClick} disabled={disabled}
-      style={{
-        width: 32, height: 32, borderRadius: 4,
-        cursor: disabled ? 'default' : 'pointer',
-        border: active ? 'none' : '1px solid var(--c-border)',
-        background: active ? 'var(--c-primary)' : 'var(--c-card)',
-        color: active ? 'var(--c-on-primary)' : disabled ? 'var(--c-text-3)' : 'var(--c-text-2)',
-        fontFamily: 'var(--font-sans)', fontWeight: active ? 700 : 400,
-        fontSize: active ? 12.5 : 14,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        opacity: disabled ? 0.5 : 1,
-      }}
-    >
-      {children}
-    </button>
-  )
-}
-
-
-
-
-// ── Single-date filters (shared by the absent + approved-leave tabs) ─────────
-// Mirrors the records filter set: department(s) → dependent section(s) cascade,
-// employee multi-select, a name/email search box, and a single date. The
-// department picker is for viewers who see everyone (admins, HR, the General
-// Manager); the section picker also shows for a department manager, fed from
-// the department they run. The server scopes every list to the people the
-// viewer supervises (D2), so section and office managers get neither.
-
-function SingleDateFilters({
+function UnitFilters({
   hasFullAccess, showSections, departments, departmentIds, setDepartmentIds,
-  sections, sectionIds, setSectionIds,
-  employees, userIds, setUserIds,
-  search, setSearch, date, setDate,
+  sections, sectionIds, setSectionIds, employees, userIds, setUserIds,
 }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-      <SearchInput value={search} onChange={setSearch} />
+    <>
       {hasFullAccess && (
-        <MultiSelect
-          icon={Building2} label="الإدارة" options={departments}
-          values={departmentIds} onChange={setDepartmentIds}
-        />
+        <MultiSelect label="الإدارة" options={departments} values={departmentIds} onChange={setDepartmentIds} />
       )}
       {showSections && (
         <MultiSelect
-          icon={Layers} label="القسم" options={sections}
-          values={sectionIds} onChange={setSectionIds}
+          label="القسم" options={sections} values={sectionIds} onChange={setSectionIds}
           disabled={hasFullAccess && !departmentIds.length} disabledTitle="اختر الإدارة أولاً"
         />
       )}
       {employees.length > 0 && (
-        <MultiSelect
-          icon={UserIcon} label="الموظف" options={employees}
-          values={userIds} onChange={setUserIds}
-        />
+        <MultiSelect label="الموظف" options={employees} values={userIds} onChange={setUserIds} />
       )}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <Calendar size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-        <input type="date" value={date} onChange={e => setDate(e.target.value)} style={dateInputStyle} />
-        {date && (
-          <button
-            onClick={() => setDate('')} title="العودة إلى اليوم"
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6,
-              height: 38, padding: '0 12px', borderRadius: 4,
-              background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-              fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700,
-              color: 'var(--c-text-2)', cursor: 'pointer',
-            }}
-          >
-            <X size={13} />
-            اليوم
-          </button>
-        )}
-      </div>
-    </div>
+    </>
+  )
+}
+
+// A single day for the absent and approved-leave tabs; empty means today.
+function SingleDate({ date, setDate }) {
+  return (
+    <>
+      <input type="date" className="sn-date" value={date} onChange={e => setDate(e.target.value)} aria-label="اليوم" />
+      {date && (
+        <Button variant="ghost" onClick={() => setDate('')} title="العودة إلى اليوم">
+          <X size={14} /> اليوم
+        </Button>
+      )}
+    </>
   )
 }
 
@@ -1144,367 +803,217 @@ export default function AttendancePage() {
       ? `${activeTotal} في إجازة`
       : `${activeTotal} سجلاً`
 
+  // Filters past the main row live behind «فلاتر إضافية»; the button carries
+  // how many of them are on, so a narrowed list never looks complete.
+  const extraActive = [
+    type, workLocationId, origin, geoStatus, missingCheckout, isCorrected,
+    rejectedOnly, rejectionReason, whMin !== '', whMax !== '', monthValue,
+  ].filter(Boolean).length
+  const [showExtra, setShowExtra] = useState(() => extraActive > 0)
+
+  const cols = isAbsent ? TABLE_COLS_ABSENT : isLeave ? TABLE_COLS_LEAVE : TABLE_COLS
+  const unitProps = {
+    hasFullAccess, showSections, departments, departmentIds, setDepartmentIds,
+    sections, sectionIds, setSectionIds, employees, userIds, setUserIds,
+  }
+  const resolvedDay = isAbsent ? resolvedDate : isLeave ? leaveResolvedDate : ''
+  const cardSubtitle = activeLoading
+    ? ' '
+    : resolvedDay
+      ? `${tabCountLabel} · ليوم ${formatDate(resolvedDay)}`
+      : !isAbsent && !isLeave && noDateFilter
+        ? `${tabCountLabel} · يُعرض حضور اليوم، حدّد تاريخاً لعرض سجلات أخرى`
+        : tabCountLabel
+
   // ── Render ───────────────────────────────────────────────────────────────
   return (
-    <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 1240, margin: '0 auto' }}>
+    <Page>
+      <PageHeader
+        title="الحضور والانصراف"
+        subtitle={hasFullAccess
+          ? 'سجلات حضور وانصراف جميع الموظفين، مع موقع التسجيل والصورة الموثّقة لكل عملية.'
+          : 'سجلات حضور وانصراف الموظفين الذين تشرف عليهم، مع موقع التسجيل والصورة الموثّقة لكل عملية.'}
+        actions={isAbsent ? (
+          <ExportButton url="/attendance/absent-today" params={buildAbsentFilters()} filename="absent-today.xlsx" />
+        ) : isLeave ? (
+          <ExportButton url="/attendance/approved-leave-users" params={buildLeaveFilters()} filename="approved-leave-users.xlsx" />
+        ) : (
+          /* The records workbook gained five appended columns — مرفوض،
+             سبب الرفض، مرفوض بواسطة، وقت الرفض، ملاحظة الرفض — and its
+             metadata block names the two new filters «سجلات مرفوضة» and
+             «سبب الرفض». Nothing here reads the file back, so there is no
+             fixed index to update. */
+          <ExportButton
+            url="/attendance/records" params={buildRecordFilters()}
+            filename="attendance-records.xlsx" disabled={dateRangeInvalid}
+          />
+        )}
+      />
 
-      {/* ── Page header ─────────────────────────────────────────────────── */}
-      <div style={{ marginBottom: 26 }}>
-        <h1 style={{ margin: '0 0 5px', fontSize: 26, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.5 }}>
-          الحضور والانصراف
-        </h1>
-        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
-          {hasFullAccess
-            ? 'متابعة سجلات حضور وانصراف جميع الموظفين، مع موقع التسجيل والصورة الموثّقة لكل عملية.'
-            : 'متابعة سجلات حضور وانصراف الموظفين الذين تشرف عليهم، مع موقع التسجيل والصورة الموثّقة لكل عملية.'}
-        </p>
-      </div>
-
-      {/* ── Main card ───────────────────────────────────────────────────── */}
-      <div style={{
-        background: 'var(--c-card)', border: '1px solid var(--c-border)',
-        borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)',
-      }}>
-
-        {/* Tabs */}
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 4,
-          padding: '8px 12px', borderBottom: '1px solid var(--c-border)',
-        }}>
-          {[
-            { key: 'records', label: 'سجلات الحضور',  icon: Fingerprint },
-            { key: 'absent',  label: 'الغائبون اليوم', icon: UserX },
-            { key: 'leave',   label: 'في إجازة',       icon: Plane },
-          ].map(t => {
-            const Icon = t.icon
-            const active = view === t.key
-            return (
-              <button
-                key={t.key} onClick={() => setView(t.key)}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 7,
-                  height: 36, padding: '0 14px', borderRadius: 4, border: 'none',
-                  background: active ? 'var(--c-primary)' : 'transparent',
-                  color: active ? 'var(--c-on-primary)' : 'var(--c-text-2)',
-                  fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700,
-                  cursor: 'pointer', transition: 'background .12s',
-                }}
-              >
-                <Icon size={14} />
-                {t.label}
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Toolbar */}
-        <div style={{
-          padding: '14px 20px', borderBottom: '1px solid var(--c-border)',
-          display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
-            <span style={{
-              fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)',
-              background: 'var(--c-surface-2)', borderRadius: 2, padding: '2px 9px',
-            }}>
-              {tabCountLabel}
-            </span>
-            {isAbsent ? (
-              resolvedDate && (
-                <span style={{ fontSize: 12, color: 'var(--c-text-3)' }}>ليوم {formatDate(resolvedDate)}</span>
-              )
-            ) : isLeave ? (
-              leaveResolvedDate && (
-                <span style={{ fontSize: 12, color: 'var(--c-text-3)' }}>ليوم {formatDate(leaveResolvedDate)}</span>
-              )
-            ) : (
-              noDateFilter && (
-                <span style={{ fontSize: 12, color: 'var(--c-text-3)' }}>
-                  يُعرض حضور اليوم — حدّد تاريخاً لعرض سجلات أخرى
-                </span>
-              )
-            )}
-          </div>
-
-          <div style={{ flex: 1 }} />
-
-          {isAbsent ? (
-            <SingleDateFilters
-              hasFullAccess={hasFullAccess} showSections={showSections} departments={departments}
-              departmentIds={departmentIds} setDepartmentIds={setDepartmentIds}
-              sections={sections} sectionIds={sectionIds} setSectionIds={setSectionIds}
-              employees={employees} userIds={userIds} setUserIds={setUserIds}
-              search={search} setSearch={setSearch}
-              date={absentDate} setDate={setAbsentDate}
-            />
-          ) : isLeave ? (
-            <SingleDateFilters
-              hasFullAccess={hasFullAccess} showSections={showSections} departments={departments}
-              departmentIds={departmentIds} setDepartmentIds={setDepartmentIds}
-              sections={sections} sectionIds={sectionIds} setSectionIds={setSectionIds}
-              employees={employees} userIds={userIds} setUserIds={setUserIds}
-              search={search} setSearch={setSearch}
-              date={leaveDate} setDate={setLeaveDate}
-            />
-          ) : (
-            <>
-              {/* Name/email search */}
-              <SearchInput value={search} onChange={setSearch} />
-
-              {/* Department filter — for viewers who see everyone */}
-              {hasFullAccess && (
-                <MultiSelect
-                  icon={Building2} label="الإدارة" options={departments}
-                  values={departmentIds} onChange={setDepartmentIds}
-                />
-              )}
-
-              {/* Section filter — dependent on the chosen departments for
-                  viewers who see everyone; a department manager gets the
-                  sections of the department they run */}
-              {showSections && (
-                <MultiSelect
-                  icon={Layers} label="القسم" options={sections}
-                  values={sectionIds} onChange={setSectionIds}
-                  disabled={hasFullAccess && !departmentIds.length} disabledTitle="اختر الإدارة أولاً"
-                />
-              )}
-
-              {/* Employee filter (admin users list) */}
-              {employees.length > 0 && (
-                <MultiSelect
-                  icon={UserIcon} label="الموظف" options={employees}
-                  values={userIds} onChange={setUserIds}
-                />
-              )}
-
-              {/* Event type */}
-              <select
-                value={type} onChange={e => setType(e.target.value)}
-                style={{ ...deptSelectStyle, minWidth: 0, color: type ? 'var(--c-text)' : 'var(--c-text-2)' }}
-              >
-                <option value="">النوع: الكل</option>
-                <option value="check_in">تسجيل دخول</option>
-                <option value="check_out">تسجيل خروج</option>
-              </select>
-
-              {/* Geographic attendance: the record's work location (as it was
-                  when recorded), how it was accepted, and — HR only — the
-                  geographic result of the attempt behind it. */}
-              {canViewLocations && <WorkLocationSelect value={workLocationId} onChange={setWorkLocationId} />}
-              <select
-                value={origin} onChange={e => setOrigin(e.target.value)}
-                style={{ ...deptSelectStyle, minWidth: 0, color: origin ? 'var(--c-text)' : 'var(--c-text-2)' }}
-              >
-                <option value="">طريقة الاعتماد: الكل</option>
-                <option value="auto">تلقائي</option>
-                <option value="exception">استثناء معتمد</option>
-                <option value="admin_correction">تصحيح إداري</option>
-              </select>
-              {canViewAttempts && (
-                <select
-                  value={geoStatus} onChange={e => setGeoStatus(e.target.value)}
-                  style={{ ...deptSelectStyle, minWidth: 0, color: geoStatus ? 'var(--c-text)' : 'var(--c-text-2)' }}
-                >
-                  <option value="">النتيجة الجغرافية: الكل</option>
-                  {GEO_STATUS_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              )}
-
-              {/* Date range */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Calendar size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-                <input type="date" value={dateFrom} onChange={e => changeDateFrom(e.target.value)} style={dateInputStyle} />
-                <span style={{ fontSize: 12, color: 'var(--c-text-3)' }}>—</span>
-                <input
-                  type="date" value={dateTo} onChange={e => changeDateTo(e.target.value)}
-                  style={{
-                    ...dateInputStyle,
-                    ...(dateRangeInvalid ? { border: '1px solid var(--c-rejected)', color: 'var(--c-rejected)' } : {}),
-                  }}
-                />
-              </div>
-
-              {/* Calendar-month shorthand (cleared when a date range is set) */}
-              <input
-                type="month" value={monthValue} onChange={e => changeMonth(e.target.value)}
-                title="عرض شهر كامل" style={dateInputStyle}
-              />
-
-              {/* Boolean filters */}
-              <ToggleChip
-                label="خروج غير مسجّل" icon={AlertTriangle}
-                active={missingCheckout} onChange={setMissingCheckout}
-                title="سجلات الدخول التي أُغلقت تلقائياً بدون انصراف"
-              />
-              <ToggleChip
-                label="سجلات مصحّحة" icon={ShieldCheck}
-                active={isCorrected} onChange={setIsCorrected}
-                title="سجلات الانصراف التي أنشأها مشرف تصحيحاً"
-              />
-              {/* Same wording the export's metadata block uses, so the file and
-                  the screen name the filter the same way. */}
-              <ToggleChip
-                label={REJECTION_COPY.rejectedFilter} icon={ShieldX}
-                active={rejectedOnly} onChange={setRejectedOnly}
-                title="التسجيلات التي رفضتها الموارد البشرية — لا تُحتسب حضوراً"
-              />
-              <select
-                value={rejectionReason} onChange={e => setRejectionReason(e.target.value)}
-                title={REJECTION_COPY.reasonFilter}
-                style={{ ...deptSelectStyle, minWidth: 0, color: rejectionReason ? 'var(--c-text)' : 'var(--c-text-2)' }}
-              >
-                <option value="">{REJECTION_COPY.reasonFilter}: الكل</option>
-                {REJECTION_REASON_KEYS.map(key => (
-                  <option key={key} value={key}>{REJECTION_REASONS[key]}</option>
-                ))}
-              </select>
-
-              {/* Work-hours bounds (check-out rows) */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Clock size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-                <input
-                  type="number" min="0" step="0.5" value={whMin} placeholder="ساعات ≥"
-                  onChange={e => setWhMin(e.target.value)}
-                  style={{ ...dateInputStyle, width: 82, cursor: 'text' }}
-                />
-                <span style={{ fontSize: 12, color: 'var(--c-text-3)' }}>—</span>
-                <input
-                  type="number" min="0" step="0.5" value={whMax} placeholder="ساعات ≤"
-                  onChange={e => setWhMax(e.target.value)}
-                  style={{ ...dateInputStyle, width: 82, cursor: 'text' }}
-                />
-              </div>
-
-              {dateRangeInvalid && (
-                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-rejected)', whiteSpace: 'nowrap' }}>
-                  تاريخ النهاية يجب أن يكون مساوياً أو بعد تاريخ البداية
-                </span>
-              )}
-
-              {hasFilters && (
-                <button
-                  onClick={clearFilters}
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 6,
-                    height: 38, padding: '0 12px', borderRadius: 4,
-                    background: 'var(--c-surface)', border: '1px solid var(--c-border)',
-                    fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700,
-                    color: 'var(--c-text-2)', cursor: 'pointer',
-                  }}
-                >
-                  <X size={13} />
-                  مسح الفلاتر
-                </button>
-              )}
-            </>
-          )}
-
-          {/* Page size + Excel export of the active tab's exact query */}
-          <PerPageSelect value={perPage} onChange={setPerPage} />
-          {isAbsent ? (
-            <ExportButton
-              url="/attendance/absent-today" params={buildAbsentFilters()}
-              filename="absent-today.xlsx"
-            />
-          ) : isLeave ? (
-            <ExportButton
-              url="/attendance/approved-leave-users" params={buildLeaveFilters()}
-              filename="approved-leave-users.xlsx"
-            />
-          ) : (
-            /* The records workbook gained five appended columns — مرفوض،
-               سبب الرفض، مرفوض بواسطة، وقت الرفض، ملاحظة الرفض — and its
-               metadata block names the two new filters «سجلات مرفوضة» and
-               «سبب الرفض». Nothing here reads the file back, so there is no
-               fixed index to update. */
-            <ExportButton
-              url="/attendance/records" params={buildRecordFilters()}
-              filename="attendance-records.xlsx" disabled={dateRangeInvalid}
-            />
-          )}
-        </div>
-
-        {/* Table / Holiday Empty State — gated per tab: the leave tab never
-            shows the holiday state (leave spans days off), only records/absent. */}
-        {!activeLoading && !isLeave && activeWorkingDay === false ? (
-          <div style={{ padding: '56px 24px', textAlign: 'center' }}>
-            <CalendarOff size={36} style={{ color: 'var(--c-text-3)', marginBottom: 14 }} />
-            <p style={{ margin: '0 0 4px', color: 'var(--c-text)', fontSize: 16, fontWeight: 800 }}>
-              يوم عطلة
-            </p>
-            <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 13.5, lineHeight: 1.6 }}>
-              هذا اليوم ليس يوم عمل — لا يُتوقع تسجيل حضور.
-            </p>
-          </div>
+      <Toolbar>
+        <SearchInput value={search} onChange={setSearch} placeholder="ابحث باسم الموظف أو بريده" />
+        <UnitFilters {...unitProps} />
+        {isAbsent ? (
+          <SingleDate date={absentDate} setDate={setAbsentDate} />
+        ) : isLeave ? (
+          <SingleDate date={leaveDate} setDate={setLeaveDate} />
         ) : (
           <>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr style={{ background: 'var(--c-surface)' }}>
-                    {(isAbsent ? TABLE_COLS_ABSENT : isLeave ? TABLE_COLS_LEAVE : TABLE_COLS).map(col => (
-                      <SortableTh
-                        key={col.label} label={col.label} field={col.field}
-                        sort={isAbsent ? absentSort : isLeave ? leaveSort : sort}
-                        onSort={isAbsent ? setAbsentSort : isLeave ? setLeaveSort : setSort}
-                      />
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {activeLoading
-                    ? [0, 1, 2, 3, 4].map(i => (
-                        <SkeletonRow key={i} cells={isAbsent ? SKELETON_CELLS_ABSENT : isLeave ? SKELETON_CELLS_LEAVE : SKELETON_CELLS} />
-                      ))
-                    : isAbsent
-                      ? activeRows.map((u, idx) => <AbsentRow key={u.id} user={u} last={idx === activeRows.length - 1} onExcuse={employee => setExcuseTarget({ employee, date: resolvedDate || absentDate })} />)
-                      : isLeave
-                        ? activeRows.map((item, idx) => <LeaveRow key={item.id ?? idx} item={item} last={idx === activeRows.length - 1} onUndoExcuse={setUndoingExcuse} onReturnToWork={setReturningToWork} />)
-                        : activeRows.map((r, idx) => (
-                            <RecordRow
-                              key={r.id} record={r} last={idx === activeRows.length - 1}
-                              onViewSelfie={setSelfiePreview}
-                              onReject={record => setRejecting({ record, mode: 'reject' })}
-                              onUndoReject={record => setRejecting({ record, mode: 'undo' })}
-                              canReject={canRejectRecord(user, r)}
-                            />
-                          ))
-                  }
-                </tbody>
-              </table>
-            </div>
-
-            {/* Empty state */}
-            {!activeLoading && activeRows.length === 0 && (
-              <div className="site-grid-light" style={{ padding: '56px 20px', textAlign: 'center' }}>
-                {isAbsent
-                  ? <UserX size={32} style={{ color: 'var(--c-text-3)', marginBottom: 12 }} />
-                  : isLeave
-                    ? <Plane size={32} style={{ color: 'var(--c-text-3)', marginBottom: 12 }} />
-                    : <Fingerprint size={32} style={{ color: 'var(--c-text-3)', marginBottom: 12 }} />}
-                <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 14, fontWeight: 600 }}>
-                  {emptyMessage}
-                </p>
-              </div>
-            )}
+            <input type="date" className="sn-date" value={dateFrom} onChange={e => changeDateFrom(e.target.value)} aria-label="من تاريخ" />
+            <span className="sn-muted">—</span>
+            <input
+              type="date" className={`sn-date ${dateRangeInvalid ? 'is-invalid' : ''}`} value={dateTo}
+              onChange={e => changeDateTo(e.target.value)} aria-label="إلى تاريخ"
+            />
+            <button
+              type="button" className="sn-chip" aria-pressed={showExtra} aria-expanded={showExtra}
+              onClick={() => setShowExtra(v => !v)}
+            >
+              <SlidersHorizontal size={14} />
+              فلاتر إضافية
+              {extraActive > 0 && <span className="sn-tab-count">{extraActive.toLocaleString('ar-EG')}</span>}
+            </button>
           </>
         )}
+        {!isAbsent && !isLeave && hasFilters && (
+          <Button variant="ghost" onClick={clearFilters}><X size={14} /> مسح الفلاتر</Button>
+        )}
+      </Toolbar>
 
-        {/* Pagination */}
-        {activeLastPage > 1 && (
-          <div style={{
-            padding: '12px 20px', borderTop: '1px solid var(--c-border)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-          }}>
-            <PagBtn disabled={activePage <= 1}             onClick={() => goToPage(activePage - 1)}>‹</PagBtn>
-            {Array.from({ length: activeLastPage }, (_, i) => i + 1).map(p => (
-              <PagBtn key={p} active={p === activePage} onClick={() => goToPage(p)}>{p}</PagBtn>
+      {!isAbsent && !isLeave && showExtra && (
+        <div className="sn-toolbar sn-extrafilters">
+          <Pill value={type} onChange={setType} label="النوع">
+            <option value="">كل الأنواع</option>
+            <option value="check_in">تسجيل دخول</option>
+            <option value="check_out">تسجيل خروج</option>
+          </Pill>
+          {/* Geographic attendance: the record's work location (as it was
+              when recorded), how it was accepted, and — HR only — the
+              geographic result of the attempt behind it. */}
+          {canViewLocations && <WorkLocationSelect value={workLocationId} onChange={setWorkLocationId} />}
+          <Pill value={origin} onChange={setOrigin} label="طريقة الاعتماد">
+            <option value="">كل طرق الاعتماد</option>
+            <option value="auto">تلقائي</option>
+            <option value="exception">استثناء معتمد</option>
+            <option value="admin_correction">تصحيح إداري</option>
+          </Pill>
+          {canViewAttempts && (
+            <Pill value={geoStatus} onChange={setGeoStatus} label="النتيجة الجغرافية">
+              <option value="">كل النتائج الجغرافية</option>
+              {GEO_STATUS_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </Pill>
+          )}
+          {/* Calendar-month shorthand (cleared when a date range is set) */}
+          <input
+            type="month" className="sn-date" value={monthValue} onChange={e => changeMonth(e.target.value)}
+            title="عرض شهر كامل" aria-label="عرض شهر كامل"
+          />
+          <ToggleChip
+            label="خروج غير مسجّل" icon={AlertTriangle}
+            active={missingCheckout} onChange={setMissingCheckout}
+            title="سجلات الدخول التي أُغلقت تلقائياً بدون انصراف"
+          />
+          <ToggleChip
+            label="سجلات مصحّحة" icon={ShieldCheck}
+            active={isCorrected} onChange={setIsCorrected}
+            title="سجلات الانصراف التي أنشأها مشرف تصحيحاً"
+          />
+          {/* Same wording the export's metadata block uses, so the file and
+              the screen name the filter the same way. */}
+          <ToggleChip
+            label={REJECTION_COPY.rejectedFilter} icon={ShieldX}
+            active={rejectedOnly} onChange={setRejectedOnly}
+            title="التسجيلات التي رفضتها الموارد البشرية — لا تُحتسب حضوراً"
+          />
+          <Pill value={rejectionReason} onChange={setRejectionReason} label={REJECTION_COPY.reasonFilter}>
+            <option value="">{REJECTION_COPY.reasonFilter}: الكل</option>
+            {REJECTION_REASON_KEYS.map(key => (
+              <option key={key} value={key}>{REJECTION_REASONS[key]}</option>
             ))}
-            <PagBtn disabled={activePage >= activeLastPage} onClick={() => goToPage(activePage + 1)}>›</PagBtn>
+          </Pill>
+          {/* Work-hours bounds (check-out rows) */}
+          <span className="sn-range">
+            <Clock size={14} aria-hidden="true" />
+            <input
+              type="number" min="0" step="0.5" value={whMin} placeholder="ساعات من"
+              onChange={e => setWhMin(e.target.value)} aria-label="ساعات العمل من"
+            />
+            <span>—</span>
+            <input
+              type="number" min="0" step="0.5" value={whMax} placeholder="إلى"
+              onChange={e => setWhMax(e.target.value)} aria-label="ساعات العمل إلى"
+            />
+          </span>
+        </div>
+      )}
+
+      <TableCard
+        title={isAbsent ? 'الغائبون' : isLeave ? 'في إجازة معتمدة' : 'سجلات الحضور'}
+        subtitle={cardSubtitle}
+        action={(
+          <div className="sn-headactions">
+            <PerPageSelect value={perPage} onChange={setPerPage} />
+            <Tabs
+              label="عرض"
+              value={view}
+              onChange={setView}
+              items={[
+                { value: 'records', label: 'سجلات الحضور' },
+                { value: 'absent', label: 'الغائبون' },
+                { value: 'leave', label: 'في إجازة' },
+              ]}
+            />
           </div>
         )}
-      </div>
+        banner={!isAbsent && !isLeave && dateRangeInvalid && (
+          <div className="sn-banner is-error">تاريخ النهاية يجب أن يكون مساوياً أو بعد تاريخ البداية</div>
+        )}
+        footer={!activeLoading && activeRows.length > 0 && (
+          <TableFoot
+            shown={activeRows.length} total={activeTotal}
+            page={activePage} lastPage={activeLastPage} onPage={goToPage}
+          />
+        )}
+      >
+        {/* Holiday state — gated per tab: the leave tab never shows it (leave
+            spans days off), only records/absent. */}
+        {!activeLoading && !isLeave && activeWorkingDay === false ? (
+          <EmptyState icon={CalendarOff} title="يوم عطلة" hint="هذا اليوم ليس يوم عمل، لا يُتوقع تسجيل حضور." />
+        ) : !activeLoading && activeRows.length === 0 ? (
+          <EmptyState icon={isAbsent ? UserX : isLeave ? Plane : Fingerprint} title={emptyMessage} />
+        ) : (
+          <table className="sn-table">
+            <thead>
+              <tr>
+                {cols.map((col, i) => (
+                  <SortableTh
+                    key={col.label || i} label={col.label} field={col.field}
+                    sort={isAbsent ? absentSort : isLeave ? leaveSort : sort}
+                    onSort={isAbsent ? setAbsentSort : isLeave ? setLeaveSort : setSort}
+                  />
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {activeLoading
+                ? <SkeletonRows cols={cols.length} />
+                : isAbsent
+                  ? activeRows.map(u => <AbsentRow key={u.id} user={u} onExcuse={employee => setExcuseTarget({ employee, date: resolvedDate || absentDate })} />)
+                  : isLeave
+                    ? activeRows.map((item, idx) => <LeaveRow key={item.id ?? idx} item={item} onUndoExcuse={setUndoingExcuse} onReturnToWork={setReturningToWork} />)
+                    : activeRows.map(r => (
+                        <RecordRow
+                          key={r.id} record={r}
+                          onViewSelfie={setSelfiePreview}
+                          onReject={record => setRejecting({ record, mode: 'reject' })}
+                          onUndoReject={record => setRejecting({ record, mode: 'undo' })}
+                          canReject={canRejectRecord(user, r)}
+                        />
+                      ))}
+            </tbody>
+          </table>
+        )}
+      </TableCard>
 
       {selfiePreview && (
         <SelfiePreviewModal record={selfiePreview} onClose={() => setSelfiePreview(null)} />
@@ -1576,6 +1085,6 @@ export default function AttendancePage() {
           onDone={afterRejection}
         />
       )}
-    </div>
+    </Page>
   )
 }

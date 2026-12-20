@@ -49,41 +49,40 @@ export default function GeoModeCard() {
   }
 
   return (
-    <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, padding: '16px 20px', marginBottom: 16, boxShadow: 'var(--sh-card)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <Radar size={16} style={{ color: 'var(--c-primary)' }} />
-        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>وضع التحقق الجغرافي للحضور</h2>
-        {settings && (
-          <span style={{ marginInlineStart: 'auto', fontSize: 12, color: 'var(--c-text-3)' }}>
-            أقصى عمر لقراءة الموقع: {settings.max_fix_age_s} ثانية
-          </span>
-        )}
+    <section className="sn-card is-pad sn-geomode" aria-label="وضع التحقق الجغرافي للحضور">
+      <div className="sn-cardhead">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          <span className="sn-tile sn-tone-sage" aria-hidden="true"><Radar size={17} /></span>
+          <div style={{ minWidth: 0 }}>
+            <h2>وضع التحقق الجغرافي للحضور</h2>
+            {settings && <p>أقصى عمر لقراءة الموقع: <span className="num">{settings.max_fix_age_s}</span> ثانية</p>}
+          </div>
+        </div>
       </div>
 
-      {error && <div style={{ fontSize: 12.5, color: 'var(--c-rejected)' }}>{error}</div>}
-      {!settings && !error && <div style={{ fontSize: 12.5, color: 'var(--c-text-3)' }}>جارٍ التحميل…</div>}
+      {error && <div className="sn-note is-error" role="alert"><AlertTriangle size={14} /><span>{error}</span></div>}
+      {!settings && !error && (
+        <div className="sn-geomode-grid">
+          {[0, 1, 2].map(i => <span key={i} className="sn-skel" style={{ height: 118 }} />)}
+        </div>
+      )}
 
       {settings && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+        <div className="sn-geomode-grid">
           {settings.modes.map(m => {
             const on = m.value === settings.mode
             return (
-              <div key={m.value} style={{
-                border: on ? '2px solid var(--c-primary)' : '1px solid var(--c-border)', borderRadius: 6,
-                padding: on ? 11 : 12, background: on ? 'var(--c-primary-light)' : 'var(--c-card)', opacity: m.available ? 1 : 0.65,
-              }}>
-                <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--c-text)', marginBottom: 4 }}>{m.label}</div>
-                <div style={{ fontSize: 12, color: 'var(--c-text-2)', lineHeight: 1.6, minHeight: 58 }}>{DESCRIPTIONS[m.value]}</div>
-                <div style={{ marginTop: 8 }}>
-                  {on ? (
-                    <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--c-primary)' }}>الوضع الحالي</span>
-                  ) : (
-                    <Button variant="ghost" disabled={!m.available || saving !== null} onClick={() => choose(m.value)} style={{ height: 32, fontSize: 12 }}>
-                      {saving === m.value && <Loader2 size={13} className="animate-spin" />}
-                      تفعيل
-                    </Button>
-                  )}
-                </div>
+              <div key={m.value} className={`sn-geomode-opt${on ? ' is-on' : ''}${m.available ? '' : ' is-unavailable'}`}>
+                <b>{m.label}</b>
+                <p>{DESCRIPTIONS[m.value]}</p>
+                {on ? (
+                  <span className="sn-pill sn-tone-sage">الوضع الحالي</span>
+                ) : (
+                  <Button variant="ghost" size="sm" disabled={!m.available || saving !== null} onClick={() => choose(m.value)}>
+                    {saving === m.value && <Loader2 size={13} className="animate-spin" />}
+                    تفعيل
+                  </Button>
+                )}
               </div>
             )
           })}
@@ -91,13 +90,13 @@ export default function GeoModeCard() {
       )}
 
       {settings?.enforcement_blockers?.length > 0 && (
-        <div style={{ display: 'flex', gap: 8, marginTop: 12, fontSize: 12.5, color: 'var(--c-pending)', lineHeight: 1.7 }}>
-          <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 3 }} />
+        <div className="sn-note is-warn" style={{ marginTop: 12, marginBottom: 0 }}>
+          <AlertTriangle size={14} />
           <span>
             قبل الوضع الإلزامي يجب إكمال إعداد: {settings.enforcement_blockers.map(b => `${b.name} (${b.users_count} موظفاً)`).join('، ')}.
           </span>
         </div>
       )}
-    </div>
+    </section>
   )
 }

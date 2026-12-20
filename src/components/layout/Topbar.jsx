@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useLocation, useMatch, useNavigate } from 'react-router-dom'
 import {
-  Bell, BellOff, CheckCheck, RefreshCw, Menu, Check, ShieldX,
+  Bell, BellOff, CheckCheck, RefreshCw, Menu, ShieldX,
   LayoutGrid, ChevronLeft, CalendarDays, Sun, Moon,
 } from 'lucide-react'
 import api from '../../services/api'
@@ -20,7 +20,6 @@ const ACTION_LABELS = {
   '/admin/departments': '+ إدارة جديدة',
   '/admin/sections':    '+ قسم جديد',
   '/admin/org-structure': '+ إدارة جديدة',
-  '/admin/templates':   '+ قالب جديد',
 }
 
 const IconBtn = ({ children, ...props }) => (
@@ -417,18 +416,7 @@ export default function Topbar({ onMenuToggle }) {
 
       {/* Actions — last in DOM = leftmost in RTL */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-        {isBuilder ? (
-          <span className="hidden sm:inline-flex">
-            <Button
-              variant="primary"
-              style={{ height: 34, fontSize: 12.5 }}
-              onClick={() => window.dispatchEvent(new CustomEvent('topbar:builder-save'))}
-            >
-              حفظ القالب
-              <Check size={14} />
-            </Button>
-          </span>
-        ) : actionLabel && (
+        {actionLabel && (
           <span className="hidden sm:inline-flex">
             <Button
               variant="primary" style={{ height: 34, fontSize: 12.5 }}

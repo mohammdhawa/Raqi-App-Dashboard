@@ -3,10 +3,13 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import {
-  CalendarRange, Users, UserCheck, Plane, UserX, AlertTriangle,
-  Clock, Building2, Layers, ChevronLeft, ShieldCheck,
+  CalendarRange, Users, UserCheck, Plane, UserX, AlertTriangle, Clock, ChevronLeft,
 } from 'lucide-react'
-import { EXCUSED_META, LEAVE_COPY } from '../utils/leave'
+import { LEAVE_COPY } from '../utils/leave'
+import { MetricCard } from '../components/ui/sunaa'
+import {
+  Page, PageHeader, Toolbar, TableCard, TableFoot, EmptyState, PersonCell, SkeletonRows,
+} from '../components/ui/page'
 import { REJECTION_COPY } from '../utils/attendanceRejection'
 import { DepartmentSelect, SectionSelect, SearchInput, WorkLocationSelect } from '../components/attendance/filters'
 import GeoIndicators from '../components/attendance/GeoIndicators'
@@ -55,6 +58,13 @@ function fmtHours(value) {
   return `${Math.floor(mins / 60)}h ${mins % 60}m`
 }
 
+// Decimal work-hours → "H:MM" for the metric card, as the design shows it.
+function clockHours(value) {
+  if (value == null) return '—'
+  const mins = Math.round(Number(value) * 60)
+  return `${Math.floor(mins / 60).toLocaleString('en-US')}:${String(mins % 60).padStart(2, '0')}`
+}
+
 // Inclusive day span (to − from + 1) for the client-side 92-day cap check.
 function spanDays(from, to) {
   if (!from || !to) return 0
@@ -72,182 +82,61 @@ function readApiError(err) {
   return 'تعذّر تحميل التقرير، حاول مرة أخرى'
 }
 
-const dateInputStyle = {
-  height: 38, borderRadius: 4, border: '1px solid var(--c-border)', background: 'var(--c-card)',
-  padding: '0 10px', fontSize: 12, fontFamily: 'var(--font-sans)', color: 'var(--c-text-2)', outline: 'none', cursor: 'pointer',
-}
-
-const presetBtnStyle = (active) => ({
-  height: 38, padding: '0 12px', borderRadius: 4, whiteSpace: 'nowrap',
-  border: active ? 'none' : '1px solid var(--c-border)',
-  background: active ? 'var(--c-primary)' : 'var(--c-card)',
-  color: active ? 'var(--c-on-primary)' : 'var(--c-text-2)',
-  fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
-})
-
 // ── Atoms ────────────────────────────────────────────────────────────────────
-function InitialsTag({ name, size = 34 }) {
-  const initials = (name ?? '؟').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('')
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: '50%', flexShrink: 0,
-      background: 'var(--c-primary)',
-      color: 'var(--c-on-primary)', fontWeight: 800, fontSize: size * 0.34,
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-    }}>
-      {initials}
-    </div>
-  )
-}
-
 function DeptSectionCell({ department, section }) {
-  if (!department && !section) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
+  if (!department && !section) return <span className="sn-muted">—</span>
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {department && (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--c-text-2)' }}>
-          <Building2 size={12} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-          {department}
-        </span>
-      )}
-      {section && (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--c-text-3)' }}>
-          <Layers size={11} style={{ flexShrink: 0 }} />
-          {section}
-        </span>
-      )}
+    <div className="sn-titlecell" style={{ whiteSpace: 'nowrap' }}>
+      <b style={{ fontWeight: 600 }}>{department ?? '—'}</b>
+      {section && <small>{section}</small>}
     </div>
   )
 }
 
-// Attendance-rate pill: present/expected %, color-banded; null → "—".
+// Attendance-rate pill: present/expected %, colour-banded; null → "—".
 function RatePill({ rate }) {
-  if (rate == null) return <span style={{ color: 'var(--c-text-3)', fontSize: 12.5 }}>—</span>
+  if (rate == null) return <span className="sn-muted">—</span>
   const v = Number(rate)
-  const [color, bg] = v >= 85
-    ? ['var(--c-approved)', 'var(--c-approved-bg)']
-    : v >= 60
-      ? ['var(--c-pending)', 'var(--c-pending-bg)']
-      : ['var(--c-rejected)', 'var(--c-rejected-bg)']
+  const tone = v >= 85 ? 'sage' : v >= 60 ? 'sand' : 'rose'
+  return <span className={`sn-pill sn-tone-${tone} num`}>{v}%</span>
+}
+
+// A day count; zero reads muted, a non-zero `tone` count reads in that colour.
+function Num({ value, bold, muted, tone }) {
+  const n = value ?? 0
+  const quiet = muted && (n === 0 || value == null)
   return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', padding: '4px 10px', borderRadius: 2,
-      fontSize: 12, fontWeight: 800, color, background: bg, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
-    }}>
-      {v}%
+    <span className={`sn-num${bold ? ' is-bold' : ''}${quiet ? ' is-quiet' : ''}${tone && !quiet ? ` is-${tone}` : ''}`}>
+      {n}
     </span>
   )
 }
 
-function Num({ value, bold, muted }) {
-  return (
-    <span style={{
-      fontSize: 12.5, fontWeight: bold ? 800 : 600,
-      color: muted && (value === 0 || value == null) ? 'var(--c-text-3)' : 'var(--c-text)',
-      fontVariantNumeric: 'tabular-nums',
-    }}>
-      {value ?? 0}
-    </span>
-  )
-}
-
-function SummaryTile({ icon: Icon, label, value, accent, hint }) {
-  return (
-    <div style={{
-      flex: 1, minWidth: 150, display: 'flex', alignItems: 'center', gap: 12,
-      padding: '13px 15px', borderRadius: 8, background: 'var(--c-card)', border: '1px solid var(--c-border)',
-    }}>
-      <div style={{
-        width: 40, height: 40, borderRadius: 4, flexShrink: 0,
-        display: 'flex', alignItems: 'center', justifyContent: 'center', background: accent.bg, color: accent.color,
-      }}>
-        <Icon size={19} />
-      </div>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>{label}</div>
-        <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--c-text)', lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>
-          {value}
-        </div>
-        {hint && (
-          <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2, whiteSpace: 'nowrap' }}>{hint}</div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function EmployeeRow({ row, last, onOpen }) {
-  const [hov, setHov] = useState(false)
+function EmployeeRow({ row, onOpen }) {
+  const open = () => onOpen(row)
   return (
     <tr
-      onClick={() => onOpen(row)}
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        borderBottom: last ? 'none' : '1px solid var(--c-border)',
-        background: hov ? 'rgba(29,84,70,0.025)' : 'transparent',
-        transition: 'background .1s', cursor: 'pointer',
-      }}
+      className="is-click" onClick={open} tabIndex={0}
+      onKeyDown={e => { if (e.key === 'Enter') open() }}
+      title="عرض التفاصيل اليومية"
     >
-      <td style={{ padding: '12px 16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <InitialsTag name={row.name} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--c-text)' }}>{row.name ?? '—'}</div>
-            <div style={{ fontSize: 12, color: 'var(--c-text-3)', marginTop: 2 }}>{row.email ?? '—'}</div>
-          </div>
-        </div>
-      </td>
-      <td style={{ padding: '12px 16px' }}><DeptSectionCell department={row.department} section={row.section} /></td>
-      <td style={{ padding: '12px 16px', textAlign: 'center' }}><Num value={row.expected_days} /></td>
-      <td style={{ padding: '12px 16px', textAlign: 'center' }}><Num value={row.present_days} bold /></td>
-      <td style={{ padding: '12px 16px', textAlign: 'center' }}><Num value={row.on_leave_days} muted /></td>
-      <td style={{ padding: '12px 16px', textAlign: 'center' }}>
-        {Number(row.excused_days ?? 0) > 0
-          ? <span style={{ fontSize: 12.5, fontWeight: 800, color: EXCUSED_META.color, fontVariantNumeric: 'tabular-nums' }}>{row.excused_days}</span>
-          : <Num value={0} muted />}
-      </td>
-      <td style={{ padding: '12px 16px', textAlign: 'center' }}><Num value={row.excused_deducted_days} muted /></td>
-      <td style={{ padding: '12px 16px', textAlign: 'center' }}><Num value={row.excused_not_deducted_days} muted /></td>
-      <td style={{ padding: '12px 16px', textAlign: 'center' }}><Num value={row.absent_days} muted /></td>
+      <td><PersonCell name={row.name} sub={row.email} /></td>
+      <td><DeptSectionCell department={row.department} section={row.section} /></td>
+      <td className="is-center"><Num value={row.expected_days} /></td>
+      <td className="is-center"><Num value={row.present_days} bold /></td>
+      <td className="is-center"><Num value={row.on_leave_days} muted /></td>
+      <td className="is-center"><Num value={row.excused_days} muted tone="lav" /></td>
+      <td className="is-center"><Num value={row.excused_deducted_days} muted /></td>
+      <td className="is-center"><Num value={row.excused_not_deducted_days} muted /></td>
+      <td className="is-center"><Num value={row.absent_days} muted /></td>
       {/* Part of the absence count on its right, never an addition to it. */}
-      <td style={{ padding: '12px 16px', textAlign: 'center' }} title={REJECTION_COPY.rejectedDaysHint}>
-        {Number(row.rejected_days ?? 0) > 0
-          ? <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--c-rejected)', fontVariantNumeric: 'tabular-nums' }}>{row.rejected_days}</span>
-          : <Num value={0} muted />}
+      <td className="is-center" title={REJECTION_COPY.rejectedDaysHint}>
+        <Num value={row.rejected_days} muted tone="rose" />
       </td>
-      <td style={{ padding: '12px 16px', textAlign: 'center' }}>
-        {row.missing_checkouts > 0
-          ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 700, color: 'var(--c-pending)', fontVariantNumeric: 'tabular-nums' }}>
-              <AlertTriangle size={12} />{row.missing_checkouts}
-            </span>
-          : <Num value={0} muted />}
-      </td>
-      <td style={{ padding: '12px 16px' }}>
-        <span style={{
-          display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700,
-          color: 'var(--c-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
-        }}>
-          <Clock size={12} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-          {row.total_work_hours_formatted ?? fmtHours(row.total_work_hours)}
-        </span>
-      </td>
-      <td style={{ padding: '12px 16px' }}><RatePill rate={row.attendance_rate} /></td>
-      <td style={{ padding: '12px 16px' }}>
-        <ChevronLeft size={16} style={{ color: 'var(--c-text-3)' }} />
-      </td>
-    </tr>
-  )
-}
-
-function SkeletonRow({ count }) {
-  const pulse = { animation: 'pulse 1.5s ease-in-out infinite', background: 'var(--c-surface-2)' }
-  return (
-    <tr>
-      {Array.from({ length: count }, (_, i) => (
-        <td key={i} style={{ padding: '12px 16px' }}>
-          <div style={{ ...pulse, height: i === 0 ? 34 : 16, width: i === 0 ? 160 : 60, borderRadius: i === 0 ? 17 : 7, animationDelay: `${i * 0.08}s` }} />
-        </td>
-      ))}
+      <td className="is-center"><Num value={row.missing_checkouts} muted tone="sand" /></td>
+      <td><span className="num" style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{row.total_work_hours_formatted ?? fmtHours(row.total_work_hours)}</span></td>
+      <td><RatePill rate={row.attendance_rate} /></td>
+      <td><ChevronLeft size={16} className="sn-muted" /></td>
     </tr>
   )
 }
@@ -453,161 +342,125 @@ export default function AttendanceMonthlyReportPage() {
   }
 
   return (
-    <div style={{ padding: '28px clamp(16px, 4vw, 28px) 48px', maxWidth: 1240, margin: '0 auto' }}>
-      {/* Header */}
-      <div style={{ marginBottom: 22 }}>
-        <h1 style={{ margin: '0 0 5px', fontSize: 26, fontWeight: 800, color: 'var(--c-text)', letterSpacing: -0.5 }}>
-          التقرير الشهري للحضور
-        </h1>
-        <p style={{ margin: 0, fontSize: 13.5, color: 'var(--c-text-2)', lineHeight: 1.6 }}>
-          ملخّص حضور كل موظف خلال فترة محددة: أيام الحضور والإجازة، أيام الغياب بعذر وبدون عذر،
-          وإجمالي ساعات العمل ونسبة الحضور. اضغط على أي موظف لعرض تفاصيله اليومية.
-        </p>
-      </div>
+    <Page>
+      <PageHeader
+        title="التقرير الشهري"
+        subtitle="تتبّع أيام العمل والإجازات والغياب لكل موظف خلال الفترة. اضغط على أي موظف لعرض تفاصيله اليومية."
+        actions={(
+          /* The monthly workbook gained an inserted «منها تسجيلات مرفوضة» column
+             right after «أيام الغياب بدون عذر», shifting every later column by
+             one — the same order as COLS above. Nothing here reads the file
+             back, so there is no fixed index to update. */
+          <ExportButton
+            url="/attendance/report/monthly" params={buildParams()}
+            filename="attendance-monthly-report.xlsx" disabled={Boolean(rangeError)}
+          />
+        )}
+      />
 
-      {/* Toolbar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
-        <SearchInput value={search} onChange={setSearch} />
+      {!rangeError && (
+        <div className="sn-metricgrid is-5">
+          <MetricCard icon={Users} tone="sage" label="الموظفون" loading={loading && !report}
+            value={(totals.employees ?? 0).toLocaleString('en-US')} />
+          <MetricCard icon={UserCheck} tone="sky" label="أيام الحضور" loading={loading && !report}
+            value={(totals.present_days ?? 0).toLocaleString('en-US')} />
+          <MetricCard icon={Plane} tone="sand" label="أيام الإجازة" loading={loading && !report}
+            value={(totals.on_leave_days ?? 0).toLocaleString('en-US')}
+            sub={`${totals.excused_days ?? 0} ${LEAVE_COPY.excusedStatus}`} />
+          {/* The sub-line names the refused days *inside* this figure — they are
+              already counted here, so the card total is never their sum. */}
+          <MetricCard icon={UserX} tone="rose" label={LEAVE_COPY.absentNoExcuse} loading={loading && !report}
+            value={(totals.absent_days ?? 0).toLocaleString('en-US')}
+            sub={`${totals.rejected_days ?? 0} ${REJECTION_COPY.rejectedDays}`} />
+          <MetricCard icon={Clock} tone="lav" label="إجمالي الساعات" loading={loading && !report}
+            value={clockHours(totals.total_work_hours)} />
+        </div>
+      )}
+
+      <Toolbar>
+        <SearchInput value={search} onChange={setSearch} placeholder="ابحث عن موظف" />
+        <div className="sn-range" aria-label="الفترة">
+          <input type="date" className="sn-date" value={from} onChange={e => setRange({ from: e.target.value, to })} aria-label="من" />
+          <span>—</span>
+          <input
+            type="date" className={`sn-date${rangeError ? ' is-invalid' : ''}`}
+            value={to} onChange={e => setRange({ from, to: e.target.value })} aria-label="إلى"
+          />
+        </div>
+        <ToggleChip label="الشهر الماضي" active={isLastMonth} onChange={() => setRange(lastMonthRange())} />
+        <ToggleChip label="هذا الشهر" active={isThisMonth} onChange={() => setRange(thisMonthRange())} />
         {hasFullAccess && <DepartmentSelect departments={departments} value={departmentId} onChange={setDepartmentId} />}
         {/* A department manager sees it too — fed from the department they run */}
         {showSections && <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} disabled={hasFullAccess && !departmentId} />}
         {canViewLocations && <WorkLocationSelect value={workLocationId} onChange={setWorkLocationId} />}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <CalendarRange size={13} style={{ color: 'var(--c-text-3)', flexShrink: 0 }} />
-          <input type="date" value={from} onChange={e => setRange({ from: e.target.value, to })} style={dateInputStyle} />
-          <span style={{ fontSize: 12, color: 'var(--c-text-3)' }}>—</span>
-          <input
-            type="date" value={to} onChange={e => setRange({ from, to: e.target.value })}
-            style={{ ...dateInputStyle, ...(rangeError ? { border: '1px solid var(--c-rejected)', color: 'var(--c-rejected)' } : {}) }}
-          />
-        </div>
-        <button onClick={() => setRange(lastMonthRange())} style={presetBtnStyle(isLastMonth)}>الشهر الماضي</button>
-        <button onClick={() => setRange(thisMonthRange())} style={presetBtnStyle(isThisMonth)}>هذا الشهر</button>
         <ToggleChip
           label="غياب بدون عذر فقط" icon={UserX}
           active={hasAbsences} onChange={setHasAbsences}
-          title="عرض الموظفين الذين لديهم أيام غياب بدون عذر فقط — تُعاد الإجماليات على الصفوف الظاهرة"
+          title="عرض الموظفين الذين لديهم أيام غياب بدون عذر فقط، تُعاد الإجماليات على الصفوف الظاهرة"
         />
         <ToggleChip
           label="انصراف ناقص فقط" icon={AlertTriangle}
           active={hasMissingCheckouts} onChange={setHasMissingCheckouts}
-          title="عرض الموظفين الذين لديهم انصراف غير مسجّل فقط — تُعاد الإجماليات على الصفوف الظاهرة"
+          title="عرض الموظفين الذين لديهم انصراف غير مسجّل فقط، تُعاد الإجماليات على الصفوف الظاهرة"
         />
-        {/* The monthly workbook gained an inserted «منها تسجيلات مرفوضة» column
-            right after «أيام الغياب بدون عذر», shifting every later column by
-            one — the same order as COLS above. Nothing here reads the file
-            back, so there is no fixed index to update. */}
-        <ExportButton
-          url="/attendance/report/monthly" params={buildParams()}
-          filename="attendance-monthly-report.xlsx" disabled={Boolean(rangeError)}
-        />
-        {rangeError && (
-          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-rejected)', whiteSpace: 'nowrap' }}>
-            {rangeError}
-          </span>
-        )}
-        <div style={{ flex: 1 }} />
-        {report && !rangeError && (
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--c-text-2)', background: 'var(--c-surface-2)', borderRadius: 2, padding: '6px 12px', whiteSpace: 'nowrap' }}>
-            {report.working_days} يوم عمل · {fmtDate(report.from)} — {fmtDate(report.to)}
-          </span>
-        )}
-      </div>
-
-      {/* Summary tiles */}
-      {!rangeError && (
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
-          <SummaryTile icon={Users} label="عدد الموظفين" value={totals.employees ?? 0}
-            accent={{ bg: 'var(--c-primary-light)', color: 'var(--c-primary)' }} />
-          <SummaryTile icon={UserCheck} label="أيام الحضور" value={totals.present_days ?? 0}
-            accent={{ bg: 'var(--c-approved-bg)', color: 'var(--c-approved)' }} />
-          <SummaryTile icon={Plane} label="أيام الإجازة" value={totals.on_leave_days ?? 0}
-            accent={{ bg: 'var(--c-accent-tint)', color: 'var(--c-primary)' }} />
-          <SummaryTile
-            icon={ShieldCheck} label={`أيام ${LEAVE_COPY.excusedStatus}`} value={totals.excused_days ?? 0}
-            accent={{ bg: EXCUSED_META.bg, color: EXCUSED_META.color }}
-            hint={`${totals.excused_deducted_days ?? 0} ${LEAVE_COPY.deductedFromBalance}`}
-          />
-          {/* The hint names the refused days *inside* this figure — they are
-              already counted here, so the tile total is never their sum. */}
-          <SummaryTile icon={UserX} label={LEAVE_COPY.absentNoExcuse} value={totals.absent_days ?? 0}
-            accent={{ bg: 'var(--c-rejected-bg)', color: 'var(--c-rejected)' }}
-            hint={`${totals.rejected_days ?? 0} ${REJECTION_COPY.rejectedDays}`} />
-          <SummaryTile icon={Clock} label="إجمالي الساعات" value={fmtHours(totals.total_work_hours)}
-            accent={{ bg: 'var(--c-surface-2)', color: 'var(--c-text-2)' }} />
-        </div>
-      )}
+      </Toolbar>
 
       {!rangeError && <GeoIndicators geo={report?.geo} />}
 
-      {/* Table */}
-      <div style={{ background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 8, overflow: 'hidden', boxShadow: 'var(--sh-card)' }}>
+      <TableCard
+        title="سجل الفترة"
+        subtitle={report && !rangeError
+          ? `${fmtDate(report.from)} — ${fmtDate(report.to)} · ${report.working_days} يوم عمل`
+          : ' '}
+        banner={error && !rangeError && <div className="sn-banner is-error"><AlertTriangle size={14} />{error}</div>}
+        footer={!loading && !rangeError && rows.length > 0 && (
+          <TableFoot shown={rows.length} page={1} lastPage={1} />
+        )}
+      >
         {rangeError ? (
-          <div style={{ padding: '56px 24px', textAlign: 'center' }}>
-            <CalendarRange size={36} style={{ color: 'var(--c-text-3)', marginBottom: 14 }} />
-            <p style={{ margin: '0 0 4px', color: 'var(--c-text)', fontSize: 16, fontWeight: 800 }}>نطاق غير صالح</p>
-            <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 13.5, lineHeight: 1.6 }}>{rangeError}</p>
-          </div>
+          <EmptyState icon={CalendarRange} title="نطاق غير صالح" hint={rangeError} />
+        ) : !loading && rows.length === 0 ? (
+          <EmptyState icon={Users} title={error ? 'تعذّر تحميل التقرير' : 'لا يوجد موظفون مطابقون في هذه الفترة'} />
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ background: 'var(--c-surface)' }}>
-                  {COLS.map((c, i) => (
-                    <SortableTh
-                      key={i} label={c.label} field={c.field} sort={sort} onSort={setSort}
-                      align={c.center ? 'center' : 'right'} title={c.title}
-                    />
-                  ))}
+          <table className="sn-table">
+            <thead>
+              <tr>
+                {COLS.map((c, i) => (
+                  <SortableTh
+                    key={i} label={c.label} field={c.field} sort={sort} onSort={setSort}
+                    align={c.center ? 'center' : 'right'} title={c.title}
+                  />
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {loading
+                ? <SkeletonRows cols={COLS.length} />
+                : rows.map((r, idx) => <EmployeeRow key={r.user_id ?? idx} row={r} onOpen={openEmployee} />)}
+            </tbody>
+            {!loading && rows.length > 0 && (
+              <tfoot>
+                <tr className="sn-totalrow">
+                  <td>الإجمالي · {totals.employees ?? rows.length} موظف</td>
+                  <td />
+                  <td className="is-center"><Num value={totals.expected_days} bold /></td>
+                  <td className="is-center"><Num value={totals.present_days} bold /></td>
+                  <td className="is-center"><Num value={totals.on_leave_days} bold /></td>
+                  <td className="is-center"><Num value={totals.excused_days} bold /></td>
+                  <td className="is-center"><Num value={totals.excused_deducted_days} bold /></td>
+                  <td className="is-center"><Num value={totals.excused_not_deducted_days} bold /></td>
+                  <td className="is-center"><Num value={totals.absent_days} bold /></td>
+                  <td className="is-center" title={REJECTION_COPY.rejectedDaysHint}><Num value={totals.rejected_days} bold /></td>
+                  <td className="is-center"><Num value={totals.missing_checkouts} bold /></td>
+                  <td><span className="num" style={{ whiteSpace: 'nowrap' }}>{fmtHours(totals.total_work_hours)}</span></td>
+                  <td />
+                  <td />
                 </tr>
-              </thead>
-              <tbody>
-                {loading
-                  ? [0, 1, 2, 3, 4].map(i => <SkeletonRow key={i} count={COLS.length} />)
-                  : rows.map((r, idx) => (
-                      <EmployeeRow key={r.user_id ?? idx} row={r} last={idx === rows.length - 1} onOpen={openEmployee} />
-                    ))
-                }
-              </tbody>
-              {!loading && rows.length > 0 && (
-                <tfoot>
-                  <tr style={{ background: 'var(--c-surface)', borderTop: '2px solid var(--c-border)' }}>
-                    <td style={{ padding: '12px 16px', fontSize: 12.5, fontWeight: 800, color: 'var(--c-text)' }}>
-                      الإجمالي · {totals.employees ?? rows.length} موظف
-                    </td>
-                    <td style={{ padding: '12px 16px' }} />
-                    <td style={{ padding: '12px 16px', textAlign: 'center' }}><Num value={totals.expected_days} bold /></td>
-                    <td style={{ padding: '12px 16px', textAlign: 'center' }}><Num value={totals.present_days} bold /></td>
-                    <td style={{ padding: '12px 16px', textAlign: 'center' }}><Num value={totals.on_leave_days} bold /></td>
-                    <td style={{ padding: '12px 16px', textAlign: 'center' }}><Num value={totals.excused_days} bold /></td>
-                    <td style={{ padding: '12px 16px', textAlign: 'center' }}><Num value={totals.excused_deducted_days} bold /></td>
-                    <td style={{ padding: '12px 16px', textAlign: 'center' }}><Num value={totals.excused_not_deducted_days} bold /></td>
-                    <td style={{ padding: '12px 16px', textAlign: 'center' }}><Num value={totals.absent_days} bold /></td>
-                    <td style={{ padding: '12px 16px', textAlign: 'center' }} title={REJECTION_COPY.rejectedDaysHint}>
-                      <Num value={totals.rejected_days} bold />
-                    </td>
-                    <td style={{ padding: '12px 16px', textAlign: 'center' }}><Num value={totals.missing_checkouts} bold /></td>
-                    <td style={{ padding: '12px 16px', fontSize: 12.5, fontWeight: 800, color: 'var(--c-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                      {fmtHours(totals.total_work_hours)}
-                    </td>
-                    <td style={{ padding: '12px 16px' }} />
-                    <td style={{ padding: '12px 16px' }} />
-                  </tr>
-                </tfoot>
-              )}
-            </table>
-          </div>
+              </tfoot>
+            )}
+          </table>
         )}
-
-        {!loading && !rangeError && rows.length === 0 && (
-          <div className="site-grid-light" style={{ padding: '56px 20px', textAlign: 'center' }}>
-            <Users size={32} style={{ color: 'var(--c-text-3)', marginBottom: 12 }} />
-            <p style={{ margin: 0, color: 'var(--c-text-2)', fontSize: 14, fontWeight: 600 }}>
-              {error || 'لا يوجد موظفون مطابقون في هذه الفترة'}
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
+      </TableCard>
+    </Page>
   )
 }
